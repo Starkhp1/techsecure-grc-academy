@@ -1,5 +1,6 @@
 import { check, now, text, uid } from './domain.mjs';
 import { hasSubstantiveEvidence, validateEvidenceFile } from './evidence.mjs';
+import { canonicalResponsible } from './responsible-names.mjs';
 
 const simulationOrigin = 'Dado hipotético da simulação';
 const results = ['Conforme', 'Não conforme', 'Não avaliado', 'Não aplicável'];
@@ -127,7 +128,7 @@ export function createAuditFinding(store, owner, input) {
   const conclusion = required(input.conclusion, 'conclusão da constatação');
   const correction = text(input.correction ?? '');
   const correctiveAction = required(input.correctiveAction, 'ação corretiva', 200);
-  const responsible = required(input.responsible, 'responsável', 200, 2);
+  const responsible = canonicalResponsible(required(input.responsible, 'responsável', 200, 2));
   const deadlineDays = days(input.deadlineDays);
   const expectedEvidence = required(input.expectedEvidence, 'evidência esperada de encerramento');
   return store.transaction(() => {

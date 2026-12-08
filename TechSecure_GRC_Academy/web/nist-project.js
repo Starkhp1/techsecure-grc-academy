@@ -1,6 +1,8 @@
 import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
 import { nistFunctionLabel } from './nist-labels.js';
+import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { renderCoherenceNotes } from './coherence-notes.js';
 
 const eyebrow = 'PROJETO 04 · NIST CSF 2.0';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -87,7 +89,7 @@ function timeline(actions) {
       const days = Number.isInteger(action.deadlineDays) ? action.deadlineDays : null;
       const deadline = days == null ? 'Prazo não informado' : `Dia ${days}`;
       return `<tr><th scope="row"><a class="link" href="${nistPath(action.id)}">${escape(action.title)}</a><span class="sub">${deadline}</span></th>
-        <td>${escape(valueText(action.responsible))}<span class="sub">${escape(valueText(action.expectedEvidence))}</span></td>
+        <td>${escape(valueText(canonicalResponsible(action.responsible)))}<span class="sub">${escape(valueText(action.expectedEvidence))}</span></td>
         <td>${status(action.status)}</td><td><div class="nist-timeline-track" aria-hidden="true">
         ${days == null ? '' : `<span class="nist-timeline-mark" style="--nist-day:${Math.max(0, Math.min(90, days)) / 90 * 100}%"></span>`}</div></td></tr>`;
     }).join('')}</tbody></table></div>` : '<div class="card-body"><p class="muted">As propostas de melhoria são organizadas aqui a partir das lacunas do perfil.</p><a class="link" href="#/nist">Consultar perfil NIST</a></div>'}</section>`;
@@ -146,7 +148,7 @@ function practiceDetail(state, practice, heading, guided) {
       ['Lacuna', current == null || target == null ? 'Não avaliada' : level(target - current)]])}
     <div><h3>Justificativa</h3><p class="nist-copy">${escape(valueText(justification))}</p></div>
     ${assessmentEvidence ? `<div><h3>Evidência simulada da reavaliação</h3><p class="nist-copy">${escape(assessmentEvidence)}</p></div>` : ''}
-    </div></section>${practiceRelations(state, id)}`;
+    </div></section>${renderCoherenceNotes(state, id, escape)}${practiceRelations(state, id)}`;
 }
 
 function actionDetail(state, action, heading) {
@@ -160,7 +162,7 @@ function actionDetail(state, action, heading) {
   <button type="button" class="btn primary" data-action="edit-nist-action" data-id="${escape(id)}">Atualizar ação</button>` + projectExportButtons('nist'))+
     `<section class="card"><div class="card-head"><h2>Execução da melhoria</h2>${status(action.status)}</div><div class="card-body nist-stack">
     <div>${origin(action)}</div>${fieldList([['Ação', id], ['Prazo', deadlineDays == null ? 'Não informado' : `Dia ${deadlineDays}`],
-      ['Responsável proposto', valueText(responsible)], ['Evidência esperada', valueText(expectedEvidence)],
+      ['Responsável proposto', valueText(canonicalResponsible(responsible))], ['Evidência esperada', valueText(expectedEvidence)],
       ['Evidência de encerramento', valueText(closingEvidence)]])}
     <p class="notice">O perfil atual só muda com uma reavaliação da prática acompanhada de evidência simulada.</p></div></section>
     <div class="spaced">${relationList('Práticas relacionadas', practices, state.readOnly)}</div>`;
@@ -179,7 +181,7 @@ export function renderNistProject(state, route, helpers) {
   }
   const view = route.query.get('view');
   const navigation = tabs([['simulacao', 'Perfil da simulação', '#/nist'], ['plano', 'Plano de 90 dias', planPath],
-    ...(state.readOnly ? [] : [['registros', 'Registros legados', '#/nist?view=registros']])], ['plano', 'registros'].includes(view) ? view : 'simulacao');
+    ], ['plano', 'registros'].includes(view) ? view : 'simulacao');
   if (state.readOnly && view === 'registros') return navigation + '<div class="notice"><p>A demonstração reúne as práticas de referência.</p><a class="link" href="#/nist">Abrir perfil NIST</a></div>';
   if (view === 'registros') return navigation + legacy();
   const header = heading(eyebrow, view === 'plano' ? 'Plano de melhorias' : 'Perfil atual e perfil-alvo',

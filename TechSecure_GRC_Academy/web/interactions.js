@@ -2,6 +2,7 @@ import { renderMarkdownSafe } from './rich-text.js';
 import { nistFunctionLabel } from './nist-labels.js';
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
 import { plural, withCodeNotes } from './text-format.js';
+import { canonicalResponsible } from '../src/responsible-names.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -179,7 +180,7 @@ function recordFields(type, record) {
     case 'nist': return [['Função e categoria', `${record.functionCode} · ${record.category}`], ['Perfil atual', format(record.current)],
       ['Perfil-alvo', format(record.target)], ['Lacuna', format(record.current == null || record.target == null ? null : record.target - record.current)],
       ['Justificativa', record.justification]];
-    case 'action': return [['Situação', record.status], ['Responsável proposto', record.responsible],
+    case 'action': return [['Situação', record.status], ['Responsável proposto', canonicalResponsible(record.responsible)],
       ['Prazo', record.deadlineDays == null ? null : plural(record.deadlineDays, 'dia')], ['Evidência esperada', record.expectedEvidence],
       ['Evidência de encerramento', record.closingEvidence]];
     case 'glossary': return [['Definição', record.definition], ['Finalidade', record.purpose], ['Exemplo corporativo', record.corporateExample],

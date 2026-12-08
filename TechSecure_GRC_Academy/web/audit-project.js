@@ -1,6 +1,8 @@
 import { infoTipButton, interactionRecordHref } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
 import { plural, pluralWord } from './text-format.js';
+import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { renderCoherenceNotes } from './coherence-notes.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -125,13 +127,13 @@ function criterionPage(state, catalog, item) {
   const presented = entries.filter(record => record.kind === 'apresentada');
   const closing = entries.filter(record => record.kind === 'encerramento');
   const context = `<p class="audit-origin">${origin(item.origin)} ${status(item.status)}</p>`;
-  return `<div class="audit-stack">${card(escape(item.id + ' · ' + item.title), `${item.id === 'AUD-12'
+  return `<div class="audit-stack">${renderCoherenceNotes(state, item.id, escape)}${card(escape(item.id + ' · ' + item.title), `${item.id === 'AUD-12'
       ? `<div data-tour-target="audit-criterion">${context}${facts([['Critério aplicável', formatted(item.criterion)]])}</div>` : context}
     ${facts([
       ['Referência normativa', `${links('control', item.controlIds)}<p>${formatted(item.references?.join(' · '))}</p>`],
       ['Pergunta de auditoria', formatted(item.question)],
       ['Observações', formatted(item.observations)], ['Riscos associados', links('risk', item.riskIds)],
-      ['Responsável no checklist', formatted(item.owner)], ['Constatação', finding ? auditLink(finding.id, `${finding.id} · ${finding.title}`) : 'Sem constatação registrada'],
+      ['Responsável no checklist', formatted(canonicalResponsible(item.owner))], ['Constatação', finding ? auditLink(finding.id, `${finding.id} · ${finding.title}`) : 'Sem constatação registrada'],
       ['Ação corretiva', action ? auditLink(action.id, `${action.id} · ${action.title}`) : 'Sem ação vinculada'],
       ['Prazo da ação', days(action?.deadlineDays ?? item.dueDays)], ['Status da ação', status(action?.status ?? item.actionStatus)],
       ['Evidência de encerramento', formatted(action?.closingEvidence ?? item.closingEvidence)],
@@ -154,7 +156,7 @@ function findingPage(state, catalog, item) {
     ])}${facts([
       ['Correção imediata', formatted(item.correction)], ['Ação corretiva proposta', formatted(item.correctiveAction ?? action?.title)],
     ], 'audit-finding')}${facts([
-      ['Responsável pela constatação', formatted(item.owner)], ['Prazo da ação', days(action?.deadlineDays ?? item.dueDays)],
+      ['Responsável pela constatação', formatted(canonicalResponsible(item.owner))], ['Prazo da ação', days(action?.deadlineDays ?? item.dueDays)],
       ['Status da ação', status(action?.status ?? item.status)], ['Plano corretivo', action ? auditLink(action.id, `${action.id} · ${action.title}`) : 'Sem ação vinculada'],
       ...(criterion && criterion.status !== item.result ? [['Resultado atual do critério', status(criterion.status)]] : []),
     ])}`)}
@@ -166,7 +168,7 @@ function actionPage(state, item) {
   const closing = (state.auditEvidence ?? []).filter(record => record.criterionId === item.criterionId && record.kind === 'encerramento');
   return `<div class="audit-stack">${card(escape(item.id + ' · ' + item.title), `<p class="audit-origin">${origin(item.origin)} ${status(item.status)}</p>
     ${facts([
-      ['Critério do checklist', auditLink(item.criterionId)], ['Constatação', auditLink(item.findingId)], ['Responsável', formatted(item.responsible)],
+      ['Critério do checklist', auditLink(item.criterionId)], ['Constatação', auditLink(item.findingId)], ['Responsável', formatted(canonicalResponsible(item.responsible))],
       ['Prazo simulado', days(item.deadlineDays)], ['Evidência esperada de encerramento', formatted(item.expectedEvidence)],
       ['Registro de encerramento', formatted(item.closingEvidence)],
     ])}`, button('Editar ação', 'edit-audit-action', item.id, 'primary'))}
@@ -189,7 +191,7 @@ function reportPage(catalog, metrics, entries) {
       const finding = catalog.auditFindings.find(record => record.criterionId === item.id);
       return `<li>${finding ? auditLink(finding.id, `${finding.id} · ${finding.title}`) : `${auditLink(item.id, `${item.id} · ${item.title}`)} · Aguardando registro da constatação`}</li>`;
     }).join('')}</ul>` : '<p>O checklist atual está sem resultados não conformes.</p><a class="link" href="#/audit">Consultar checklist</a>',
-    '10': `<ul>${catalog.auditActions.map(item => `<li>${auditLink(item.id, `${item.id} · ${item.title}`)} · ${formatted(item.responsible)} · ${days(item.deadlineDays)} ${status(item.status)}</li>`).join('')}</ul>`,
+    '10': `<ul>${catalog.auditActions.map(item => `<li>${auditLink(item.id, `${item.id} · ${item.title}`)} · ${formatted(canonicalResponsible(item.responsible))} · ${days(item.deadlineDays)} ${status(item.status)}</li>`).join('')}</ul>`,
     '11': `<p>A amostra simulada registra ${metrics.nonconforming} ${metrics.nonconforming === 1 ? 'critério não conforme' : 'critérios não conformes'} e ${metrics.notEvaluated} sem avaliação conclusiva.</p>
       <p>Os próximos passos incluem acompanhar as ações corretivas e verificar sua eficácia com evidências antes de uma nova avaliação.</p>`,
   };
@@ -238,7 +240,7 @@ export function renderAuditProject(state, route, { metrics, table, legacy, histo
   if (state.readOnly && selected === 'registros') return nav('') + '<div class="notice"><p>A demonstração apresenta o checklist de referência.</p><a class="link" href="#/audit">Abrir checklist</a></div>';
   if (!catalog || selected === 'registros') return nav('registros') + legacy();
   const header = heading('PROJETO 03 · AUDITORIA INTERNA SIMULADA', 'Auditoria ISO 27001', 'TechSecure · Dados hipotéticos da simulação',
-    (state.readOnly ? '' : '<a class="btn" href="#/audit?view=registros">Registros legados</a>') + projectExportButtons('audit'));
+    projectExportButtons('audit'));
   if (route.id) {
     const criterion = findRecord(catalog, 'audit-criterion', route.id);
     if (criterion) return header + nav('checklist') + criterionPage(state, catalog, criterion);

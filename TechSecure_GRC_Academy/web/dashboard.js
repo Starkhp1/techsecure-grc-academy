@@ -5,6 +5,7 @@ import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { renderReadingProgress } from './study.js';
 import { nistFunctionLabel } from './nist-labels.js';
 import { plural, pluralWord } from './text-format.js';
+import { overduePlans } from './plan-deadlines.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -97,33 +98,45 @@ function posture(state) {
     <p class="muted">${number.format(gap.gap)} pontos entre atual e alvo</p>` : '<p class="muted">A lacuna é calculada com pares de níveis atual e alvo.</p><a class="link" href="#/nist">Abrir perfil NIST</a>'}</div>
     <div><h3>${urgencyTip}</h3>${urgentFinding ? `<a class="dashboard-posture-link link" href="${href('audit', urgentFinding.id)}">
       <span class="business-id">${escape(urgentFinding.id)}</span> · ${escape(urgentFinding.title)}</a><p class="muted">
-      ${escape(urgentFinding.priority ?? 'Prioridade não informada')}${urgentFinding.deadlineDays ? ` · ${plural(urgentFinding.deadlineDays, 'dia')}` : ''}</p>` :
+      ${escape(urgentFinding.priority ?? 'Prioridade a definir')}${urgentFinding.deadlineDays ? ` · ${plural(urgentFinding.deadlineDays, 'dia')}` : ''}</p>` :
       '<p class="muted">O checklist atual está sem constatações não conformes.</p><a class="link" href="#/audit">Consultar checklist</a>'}</div></div></section>`;
 }
 
+// Cada indicador: o número abre a lista completa e o detalhe abre o recorte já filtrado.
 function indicators(state) {
   const { projects, policy, audit, treatment } = state.dashboard;
   const results = audit.results;
+  const open = treatment.pending + treatment.inProgress;
+  const overdue = overduePlans(state.plans).length;
+  const planFilter = filters => gridFilterHref('#/plans', 'tratamento', filters);
+  const auditFilter = status => gridFilterHref('#/audit', 'auditoria', { status });
   const items = [
-    ['Projetos elaborados', `${projects.withContent}/${projects.count}`, 'Consultar conteúdo dos projetos', '#/portfolio', contentHelp],
-    ['Riscos cadastrados', state.risks.length, `${state.metrics.evaluated} com nível informado`, '#/matriz',
+    ['Projetos elaborados', `${projects.withContent}/${projects.count}`, '#/portfolio', 'Consultar conteúdo dos projetos', '#/portfolio', contentHelp],
+    ['Riscos cadastrados', state.risks.length, '#/matriz', `${state.metrics.evaluated} com nível informado`, '#/matriz',
       'Conta todos os riscos cadastrados. O nível pode vir dos fatores registrados ou da pontuação consolidada no relatório.'],
-    ['Planos de tratamento', treatment.count, `${treatment.pending + treatment.inProgress} em aberto`, '#/plans',
-      'Total de planos salvos. Abertos são aqueles com situação Pendente ou Em andamento.'],
-    ['Seções da PSI', `${policy.withContent}/${policy.count}`, `${policy.revised} com revisão salva`, '#/policy',
+    ['Planos de tratamento', treatment.count, '#/plans',
+      `${open} em aberto${overdue ? ` · ${plural(overdue, 'atrasado')}` : ''}`,
+      overdue ? planFilter({ deadlineState: 'Atrasado' }) : planFilter({ open: 'Sim' }),
+      'Total de planos salvos. Abertos são aqueles com situação Pendente ou Em andamento. Atrasado: prazo vencido, calculado com a data de hoje.'],
+    ['Seções da PSI', `${policy.withContent}/${policy.count}`, '#/policy', `${policy.revised} com revisão salva`, '#/policy',
       'Seções com conteúdo disponível. Revisões salvas são registros de edição da política.'],
-    ['Controles ISO avaliados', `${audit.controls.evaluated}/${audit.controls.count}`, `${results.evaluated}/${results.criteriaCount} ${pluralWord(results.criteriaCount, 'critério avaliado', 'critérios avaliados')}`, '#/audit',
-      'Controles ISO distintos vinculados a critérios conclusivos. Um critério pode avaliar mais de um controle.'],
-    ['Conformidade da amostra', results.rate == null ? '—' : `${number.format(results.rate)}%`, `${results.conforming} de ${results.evaluated} avaliados`, '#/audit',
+    ['Critérios de auditoria avaliados', `${results.evaluated}/${results.criteriaCount}`, '#/audit',
+      `${audit.controls.evaluated} de ${plural(audit.controls.count, 'controle do Anexo A', 'controles do Anexo A')}`, '#/audit',
+      'Critério é cada item do checklist da auditoria; conclusivo é o critério com resultado Conforme ou Não conforme. Um critério pode verificar mais de um controle do Anexo A da ISO/IEC 27001, por isso a contagem de controles é diferente.'],
+    ['Conformidade da amostra', results.rate == null ? '—' : `${number.format(results.rate)}%`, '#/audit',
+      `${results.conforming} de ${results.evaluated} avaliados`, auditFilter('Conforme'),
       'Conformes ÷ itens com resultado conclusivo × 100. Não representa certificação ISO 27001.'],
-    ['Não conformidades', results.nonconforming, plural(audit.findings, 'constatação vinculada', 'constatações vinculadas'), gridFilterHref('#/audit', 'auditoria', { status: 'Não conforme' }),
+    ['Não conformidades', results.nonconforming, auditFilter('Não conforme'),
+      plural(audit.findings, 'constatação vinculada', 'constatações vinculadas'), '#/audit?view=constatacoes',
       'Critérios atualmente não conformes. Itens não avaliados ficam fora desse total.'],
-    ['Ações corretivas propostas', audit.actions.count, `${audit.actions.completed} com encerramento registrado`, '#/audit?view=acoes',
+    ['Ações corretivas propostas', audit.actions.count, '#/audit?view=acoes',
+      `${audit.actions.completed} com encerramento registrado`, gridFilterHref('#/audit?view=acoes', 'acoes', { status: 'Concluído mediante registro' }),
       'Total de ações corretivas cadastradas na auditoria. A eficácia exige verificação com evidência.'],
   ];
-  return `<div class="stats dashboard-kpis">${items.map(([label, value, detail, link, short]) => `<div class="card stat">
-    ${infoTipButton(label, { title: label, short }, 'term-tip stat-label')}<div class="stat-value">${escape(value)}</div>
-    <a class="link stat-detail" href="${escape(link)}">${escape(detail)}</a></div>`).join('')}</div>`;
+  return `<div class="stats dashboard-kpis">${items.map(([label, value, valueLink, detail, detailLink, short]) => `<div class="card stat">
+    ${infoTipButton(label, { title: label, short }, 'term-tip stat-label')}<a class="stat-value stat-value-link" href="${escape(valueLink)}"
+      aria-label="${escape(label)}: ${escape(value)}">${escape(value)}</a>
+    <a class="link stat-detail" href="${escape(detailLink)}">${escape(detail)}</a></div>`).join('')}</div>`;
 }
 
 function treatmentChart(treatment) {

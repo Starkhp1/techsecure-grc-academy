@@ -23,3 +23,4 @@
 .treatment-plan-details summary{color:var(--accent);cursor:pointer;font-size:12px;font-weight:600}
 .treatment-plan-details h4{margin:12px 0 0;font-size:12px}
 .treatment-plan-details .treatment-plan-notes{color:var(--ink);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.coherence-note{margin-bottom:18px}

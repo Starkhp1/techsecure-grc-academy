@@ -1,5 +1,6 @@
 import { DEFAULT_CRITERIA, riskAssessment } from '../src/grc-calculations.mjs';
 import { infoTipButton } from './interactions.js';
+import { canonicalResponsible } from '../src/responsible-names.mjs';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -51,7 +52,7 @@ export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {
     <section aria-labelledby="risk-treatment-heading"><h3 id="risk-treatment-heading">Tratamento e evidências</h3>
       ${fields([['Controles existentes', risk.existingControls], ['Controles recomendados', risk.controls],
         ['Estratégia de tratamento', risk.strategy, false, 'risk-treatment'],
-        ['Responsável', risk.owner], ['Prioridade', risk.priority], ['Prazo', deadline],
+        ['Responsável', canonicalResponsible(risk.owner)], ['Prioridade', risk.priority], ['Prazo', deadline],
         [risk.training ? 'Situação do exercício' : 'Situação do risco', risk.status], ['Evidências simuladas / referências', risk.evidence],
         ['Última atualização', risk.updatedAt ? formatDate(risk.updatedAt) : null]])}
     </section>

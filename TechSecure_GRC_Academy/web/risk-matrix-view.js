@@ -1,5 +1,6 @@
 import { riskAssessment } from '../src/grc-calculations.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
+import { canonicalResponsible } from '../src/responsible-names.mjs';
 
 export const matrixRoutes = new Set(['matriz','risks','dashboard','portfolio']);
 export const matrixFilterKeys = ['process','owner','planStatus','strategy'];
@@ -12,7 +13,7 @@ export function matrixFilterOptions(state) {
   const options = records => [...new Set(records.filter(value=>typeof value==='string'&&value.trim()))].sort(sortLabels);
   return {
     process:options((state.risks??[]).map(risk=>risk.process)),
-    owner:options((state.risks??[]).map(risk=>risk.owner)),
+    owner:options((state.risks??[]).map(risk=>canonicalResponsible(risk.owner))),
     planStatus:options((state.plans??[]).map(plan=>plan.status)),
     strategy:options([...(state.plans??[]).map(plan=>plan.strategy),...(state.risks??[]).map(risk=>risk.strategy)]),
   };
@@ -35,7 +36,7 @@ export function matrixRiskRows(state, query, { select = true } = {}) {
   return risks.filter(risk=>{
     if (text&&!collate([risk.id,risk.name,risk.asset,risk.description].join(' ')).includes(text)) return false;
     if (severity&&riskAssessment(risk,state.settings.criteria).label!==severity) return false;
-    if ((process&&risk.process!==process)||(owner&&risk.owner!==owner)||(status&&risk.status!==status)) return false;
+    if ((process&&risk.process!==process)||(owner&&canonicalResponsible(risk.owner)!==owner)||(status&&risk.status!==status)) return false;
     if (planStatus||strategy) {
       const linked = plansByRisk.get(risk.id) ?? [];
       const matches = linked.some(plan=>(!planStatus||plan.status===planStatus)&&(!strategy||plan.strategy===strategy));

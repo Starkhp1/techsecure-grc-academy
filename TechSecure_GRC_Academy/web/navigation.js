@@ -10,7 +10,7 @@ const groups = [
   ]],
   ['GESTÃO E RESULTADOS', [
     ['Planos de Tratamento','plans','clipboard'],
-    ['Não Conformidades','audit?view=constatacoes','shield'], ['Planos de Ação','audit?view=acoes','check'],
+    ['Constatações e NCs','audit?view=constatacoes','shield'], ['Planos de Ação','audit?view=acoes','check'],
     ['Indicadores e Relatórios','reports','chart'],
   ]],
   ['ESTUDO E PORTFÓLIO', [

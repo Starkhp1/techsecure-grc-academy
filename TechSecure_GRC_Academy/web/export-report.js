@@ -1,5 +1,6 @@
 import { exportsByKind, list, missing, policySeal, residualNotes } from './export-data.js';
 import { displayDay, plural } from './text-format.js';
+import { canonicalResponsible } from '../src/responsible-names.mjs';
 
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = value => value == null ? 'Não avaliado' : decimal.format(value);
@@ -23,13 +24,13 @@ function riskReport(data, historical = true) {
       ['Ativo',risk.asset],['Ameaça',risk.threat],['Vulnerabilidade',risk.vulnerability],['Descrição',risk.description],['Consequências',risk.consequences],
       ['Probabilidade',risk.probability],['Impacto',risk.impact],['Nível inerente',risk.current.score == null ? 'Não avaliado' : `${risk.current.score}/25 · ${risk.current.label}`],
       ['Origem da avaliação',risk.assessmentSource],['Controles existentes',risk.existingControls],['Controles propostos',risk.controls],
-      ['Responsável',risk.owner],['Prazo',displayDay(risk.deadline)],['Evidência',risk.evidence],
+      ['Responsável',canonicalResponsible(risk.owner)],['Prazo',displayDay(risk.deadline)],['Evidência',risk.evidence],
       ['Residual manual',risk.residualAssessment ? `${risk.residualAssessment.score}/25 · ${risk.residualAssessment.classification}` : 'Não avaliado'],
     ]), ...[risk.probabilityJustification && `Justificativa da probabilidade — ${risk.probabilityJustification}`,
       risk.impactJustification && `Justificativa do impacto — ${risk.impactJustification}`, residualNotes(risk)].filter(Boolean)],
     'Nenhum risco corresponde ao recorte exportado.')),
     section('Planos de tratamento', records(data.plans, plan => [heading(`${plan.riskId} · ${plan.title}`), ...facts([
-      ['Estratégia',plan.strategy],['Responsável',plan.owner],['Prazo',displayDay(plan.deadline)],['Situação do plano',plan.status],
+      ['Estratégia',plan.strategy],['Responsável',canonicalResponsible(plan.owner)],['Prazo',displayDay(plan.deadline)],['Situação do plano',plan.status],
       ['Comprovação da implementação',plan.implementationStatus],['Controles',plan.controls],
       ['Evidência',plan.evidence],['Origem',plan.authorSource ?? plan.source],
     ])], 'Nenhum plano de tratamento corresponde ao recorte exportado.')),
@@ -71,7 +72,7 @@ function auditReport({ audit }) {
       return [`${item.id} · ${item.title} · ${finding?.id ?? 'Constatação não incluída no recorte'}`];
     }, 'O checklist no recorte exportado não contém critérios não conformes.')],
     ['10', records(actions, item => [heading(`${item.id} · ${item.title}`), ...facts([
-      ['Critério',item.criterionId],['Constatação',item.findingId],['Responsável',item.responsible],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
+      ['Critério',item.criterionId],['Constatação',item.findingId],['Responsável',canonicalResponsible(item.responsible)],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
       ['Situação',item.status],['Evidência esperada',item.expectedEvidence],['Evidência de encerramento',item.closingEvidence],['Origem',item.origin],
     ])], 'Nenhuma ação corretiva corresponde ao recorte exportado.')],
     ['11', [`${metrics.total === 1 ? 'Do' : 'Dos'} ${plural(metrics.total, 'critério')} no recorte, ${metrics.evaluated} têm resultado conclusivo e ${metrics.nonconforming} estão não conformes. A eficácia das ações requer verificação com evidência simulada.`]],
@@ -98,7 +99,7 @@ function nistReport({ nist }) {
     ...(item.assessmentEvidence ? [['Evidência de reavaliação',item.assessmentEvidence]] : []),
   ])], 'Nenhuma prática corresponde ao recorte exportado.')),
   section('Plano de melhorias de 90 dias', records(actions, item => [heading(`${item.id} · ${item.title}`), ...facts([
-    ['Práticas',list(item.practiceIds)],['Responsável',item.responsible],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
+    ['Práticas',list(item.practiceIds)],['Responsável',canonicalResponsible(item.responsible)],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
     ['Situação',item.status],['Evidência esperada',item.expectedEvidence],['Evidência de encerramento',item.closingEvidence],['Origem',item.origin],
   ])], 'Nenhuma ação de melhoria corresponde ao recorte exportado.'))];
 }
