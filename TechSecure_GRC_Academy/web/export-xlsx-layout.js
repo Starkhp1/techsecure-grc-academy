@@ -1,9 +1,10 @@
 import { riskLegend } from './risk-palette.js';
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
+import { defaultDocumentAuthor } from './export-data.js';
 
 export const headerRow = 5;
 export const firstRow = headerRow + 1;
-export const workbookAuthor = 'TechSecure GRC Academy (projeto educacional simulado)';
+export const workbookAuthor = defaultDocumentAuthor;
 const severity = riskLegend();
 const riskFills = Object.fromEntries(severity.map(({key,fill})=>[key,fill.slice(1)]));
 export const riskInks = Object.fromEntries(severity.map(({key,ink})=>[key,ink.slice(1)]));

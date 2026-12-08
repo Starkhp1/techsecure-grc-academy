@@ -1,4 +1,10 @@
-export const demoMode = /^\/demo\/?$/.test(globalThis.location?.pathname ?? '');
+// Modo Público: site estático produzido com npm run build:public. O index.html declara o modo e o
+// endereço do JSON de dados numa meta tag (a CSP não permite script inline).
+const modeMeta = globalThis.document?.querySelector?.('meta[name="techsecure-mode"]');
+export const publicMode = modeMeta?.content === 'public' && Boolean(modeMeta.dataset?.state);
+export const demoMode = publicMode || /^\/demo\/?$/.test(globalThis.location?.pathname ?? '');
+// Fonte única dos dados somente leitura: o JSON estático no modo Público e a rota do servidor em /demo.
+export const stateUrl = publicMode ? modeMeta.dataset.state : '/demo/api/state';
 const demoRoutes = new Set(['portfolio', 'dashboard', 'matriz', 'risks', 'risk', 'plans', 'policy', 'audit', 'nist', 'registros', 'reports', 'estudos']);
 export const isDemoRoute = name => demoRoutes.has(name);
 
@@ -21,7 +27,8 @@ export function demoContent(html) {
   }
   for (const link of template.content.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href');
-    if ((href.startsWith('#/') && !isDemoRoute(href.slice(2).split(/[/?]/)[0])) || href.startsWith('/api/')) link.remove();
+    if ((href.startsWith('#/') && !isDemoRoute(href.slice(2).split(/[/?]/)[0])) || href.startsWith('/api/') ||
+      (publicMode && href.startsWith('/'))) link.remove();
   }
   return template.content;
 }

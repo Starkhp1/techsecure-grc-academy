@@ -7,7 +7,7 @@ import {buildReport} from './export-report.js';
 import {excelFilename,workbookBlob} from './export-xlsx.js';
 import {buildWorkbookData} from './export-xlsx-data.js';
 import {policyDocxBlob} from './export-docx.js';
-import {collectExportView,exportButton,exportForm,projectExportButtons} from './export-ui.js';
+import {collectExportView,downloadLinks,exportButton,exportForm,projectExportButtons,usePublicDownloads} from './export-ui.js';
 import {tutorPanel,tutorHistoryPanel,tutorAction,tutorSubmit} from './tutor.js';
 import {renderLesson,lessonAction,updateLessonProgress} from './lesson.js';
 import {renderRiskMatrix,renderRiskDistribution,renderNistRadar,renderNistBars} from './charts.js';
@@ -27,7 +27,7 @@ import {renderReadingProgress,renderStudyCenter,renderStudySchedule} from './stu
 import {interviewHref,mountInterviewClock,renderInterviews,startInterviewSession} from './interviews.js';
 import {renderPortfolio} from './portfolio.js';
 import {renderSidebarMenu} from './navigation.js';
-import {demoMode,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
+import {demoMode,publicMode,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {createGuidedTour} from './tour.js';
 import {nistFunctionLabel} from './nist-labels.js';
 const $=s=>document.querySelector(s),root=$('#app');
@@ -94,7 +94,7 @@ const select=(label,name,options,value='',attrs='')=>`<label class="field"><span
 const empty=(title,sub='',actions='')=>`<div class="empty">${icon('file')}<strong>${e(title)}</strong>${sub?`<p>${e(sub)}</p>`:''}${actions}</div>`;
 function toast(message,error=false){const el=$('#toast');el.textContent=message;el.className=`show ${error?'error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.className='',error?8000:4500)}
 async function request(url,options={}){
-  if(demoMode&&(url!=='/demo/api/state'||(options.method&&options.method!=='GET')))throw new Error('A demonstração é somente leitura.');
+  if(demoMode&&(url!==stateUrl||(options.method&&options.method!=='GET')))throw new Error('A demonstração é somente leitura.');
   const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-TechSecure-View':'display',...(S?.csrf?{'X-CSRF-Token':S.csrf}:{}),...options.headers}});
   const data=await response.json();
   if(!response.ok){if(response.status===401&&S){S=null;await boot()}throw new Error(data.error||'Não foi possível concluir a operação.')}
@@ -104,7 +104,7 @@ async function refresh(){S=await request('/api/state')}
 let referenceRequest;
 function exportReference(){
   if(demoMode)return Promise.resolve(S);
-  referenceRequest??=fetch('/demo/api/state',{credentials:'omit'}).then(response=>{
+  referenceRequest??=fetch(stateUrl,{credentials:'omit'}).then(response=>{
     if(!response.ok)throw new Error('Não foi possível carregar a referência segura para exportação.');
     return response.json();
   }).catch(error=>{referenceRequest=null;throw error});
@@ -126,7 +126,7 @@ async function downloadExcel(kind, view){
   document.body.insertAdjacentHTML('beforeend','<div data-excel-progress class="busy-overlay" role="status"><div><span class="spinner" aria-hidden="true"></span>Gerando planilha Excel…</div></div>');
   try{
     const [latest,reference]=await Promise.all([
-      demoMode?request('/demo/api/state',{credentials:'omit'}):request('/api/state?history=xlsx'),exportReference()
+      demoMode?request(stateUrl,{credentials:'omit'}):request('/api/state?history=xlsx'),exportReference()
     ]);
     await new Promise(resolve=>setTimeout(resolve,0));
     let selection=view?.selection??{};
@@ -154,7 +154,7 @@ function heading(eyebrow,title,sub='',actions=''){return `<div class="page-head"
 function tourStartButton(){return S.tourCopy?btn(e(S.tourCopy.title),'tour-start','','small'):''}
 function shell(content){
   const initials=S.user?.name.split(' ').slice(0,2).map(name=>name[0]).join('');
-  const profile=demoMode?'<a class="btn small" href="/">Sair da demonstração</a>':`<a class="icon-btn activity-link" href="#/history" aria-label="Histórico de atividades">${icon('bell')}</a>
+  const profile=demoMode?(publicMode?'':'<a class="btn small" href="/">Sair da demonstração</a>'):`<a class="icon-btn activity-link" href="#/history" aria-label="Histórico de atividades">${icon('bell')}</a>
     <a class="user" href="#/settings"><div class="avatar">${e(initials)}</div><div><strong>${e(S.user.name)}</strong><small>Analista GRC em formação</small></div></a>`;
   return `<button type="button" class="skip-link" data-action="skip-content">Pular para o conteúdo principal</button>
     <aside class="sidebar" id="primary-sidebar"><a class="brand" href="#/${demoMode?'portfolio':'dashboard'}"><div class="logo-mark">${icon('shield')}</div><div class="console-brand"><strong>TechSecure</strong><small>GRC ACADEMY</small></div></a>
@@ -415,7 +415,7 @@ function reports(){
     ${S.readOnly?'':`<section class="card"><div class="card-head"><h2>Registros de estudo</h2></div><div class="card-body">${renderReadingProgress(S)}</div></section>`}</div>
     <section class="card spaced"><div class="card-head"><h2>Central de exportações</h2>${status('Simulação educacional','blue')}</div>
     ${Object.entries(exportsByKind).map(([kind,item])=>`<div class="list-item"><div><h3>${item.title}</h3></div>
-    <div class="row">${exportButton(kind,'Exportar','small')}${kind==='policy'?exportButton('policy','DOCX','small','docx'):''}</div></div>`).join('')}</section>`;
+    <div class="row">${publicMode?downloadLinks(kind,'small'):exportButton(kind,'Exportar','small')+(kind==='policy'?exportButton('policy','DOCX','small','docx'):'')}</div></div>`).join('')}</section>`;
 }
 function portfolio(){return renderPortfolio(S,{heading,field,btn,icon,status,matrix},{guided:tour.active,noticeInLayout:demoMode})}
 function history(){const risk=route.query.get('risk')||'',historical=S.risks.filter(r=>r.training&&r.stage===4&&(!risk||r.id===risk)),attempts=S.attempts.filter(a=>!risk||a.riskId===risk);return heading('RASTREABILIDADE DA APRENDIZAGEM','Histórico de atividades','Respostas, correções e etapas concluídas preservadas.')+'<section class="card"><div class="card-head"><h2>Exercícios concluídos</h2><a href="#/history" class="link tiny">Todos os registros</a></div><div class="table-wrap"><table><thead><tr><th>EXERCÍCIO</th><th>STATUS</th><th>ORIGEM</th></tr></thead><tbody>'+historical.map(r=>'<tr><td><a class="link" href="#/exercise/'+r.id+'"><strong>'+r.id+' · '+e(r.name)+'</strong></a></td><td>'+status('Concluído')+'</td><td>'+e(r.educationalCompletion?.source||r.source||'Não informada')+'</td></tr>').join('')+'</tbody></table></div></section><section class="card spaced"><div class="card-head"><h2>Tentativas e correções</h2><span>'+attempts.length+' tentativas</span></div><div class="table-wrap"><table><thead><tr><th>RISCO / ETAPA</th><th>DATA</th><th>PARECER</th><th>FONTE</th><th></th></tr></thead><tbody>'+attempts.slice().reverse().map(a=>{const ev=evaluation(a);return '<tr><td><strong>'+a.riskId+'</strong><span class="sub">'+S.meta.stages[a.stage]+'</span></td><td>'+date(a.createdAt)+'</td><td>'+(ev?(ev.data.ready?'Pronto para continuar':'Ajustes necessários'):'Aguardando correção')+'</td><td>'+e(ev?.source||'—')+'</td><td>'+btn('Respostas e correções','attempt','data-id="'+a.id+'"','small')+'</td></tr>'}).join('')+'</tbody></table>'+(attempts.length?'':empty('As tentativas enviadas aparecem nesta lista.','Minha Jornada reúne os exercícios disponíveis.','<a class="btn small" href="#/journey">Abrir Minha Jornada</a>'))+'</div></section>'+tutorHistoryPanel(S,risk)+'<section class="card spaced"><div class="card-head"><h2>Registro de alterações</h2></div>'+S.changes.slice(0,30).map(c=>'<div class="list-item"><div><h3>'+e(c.entity)+' · '+e(c.action)+'</h3><p>'+date(c.createdAt)+'</p></div>'+btn('Detalhes','change','data-id="'+c.id+'"','small')+'</div>').join('')+'</section>'}
@@ -427,6 +427,11 @@ function render(scrollPolicy=true,tourFocus=false){
   route=readRoute();
   if(demoMode&&!isDemoRoute(route.name)){
     window.history.replaceState(null,'','#/portfolio');
+    route=readRoute();
+  }
+  // Registros legados pertencem ao histórico pessoal: a leitura pública abre a visão principal do projeto.
+  if(demoMode&&((['audit','nist'].includes(route.name)&&route.query.get('view')==='registros')||(route.name==='policy'&&route.id==='legado'))){
+    window.history.replaceState(null,'','#/'+route.name);
     route=readRoute();
   }
   const views={
@@ -454,10 +459,11 @@ function authPage(setup){stopInterviewClock?.();stopInterviewClock=null;intervie
 async function boot(){
   try{
     if(demoMode){
-      S=await request('/demo/api/state',{credentials:'omit'});
+      S=await request(stateUrl,{credentials:'omit'});
+      usePublicDownloads(publicMode?S.downloads:null);
       S.tourProgress=loadDemoTourProgress();
       S.guidedLessonProgress=loadDemoLessonProgress();
-      if(!location.hash||!isDemoRoute(readRoute().name))window.history.replaceState(null,'','/demo#/portfolio');
+      if(!location.hash||!isDemoRoute(readRoute().name))window.history.replaceState(null,'',location.pathname+'#/portfolio');
       render();
       return;
     }
@@ -591,7 +597,7 @@ async function handleClick(b){
  if(d.action==='tour-start'){
    await tourWrites;
    if(demoMode){
-     S=await request('/demo/api/state',{credentials:'omit'});
+     S=await request(stateUrl,{credentials:'omit'});
      S.tourProgress=loadDemoTourProgress();
      S.guidedLessonProgress=loadDemoLessonProgress();
    }else await refresh();

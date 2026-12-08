@@ -276,6 +276,6 @@ export function workbookModel(snapshot,kind='portfolio') {
   return { title,sheets,names,day:data.day,version:data.appVersion };
 }
 
-export function workbookBlob(data,kind='portfolio') {
-  return packWorkbook(workbookModel(data,kind));
+export function workbookBlob(data,kind='portfolio',{ author } = {}) {
+  return packWorkbook({ ...workbookModel(data,kind), author });
 }

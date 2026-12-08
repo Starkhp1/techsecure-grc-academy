@@ -1,4 +1,4 @@
-import { simulationContext, simulationSeal } from './export-data.js';
+import { defaultDocumentAuthor, simulationContext, simulationSeal } from './export-data.js';
 import { buildReport } from './export-report.js';
 import { riskColorNote, riskLegend, riskTone } from './risk-palette.js';
 
@@ -167,7 +167,13 @@ function printableLine(line) {
     .replace(/^\s*[-*]\s+/, '• ').replace(/^\|(.*)\|$/, (_, cells) => cells.split('|').map(cell => cell.trim()).join(' · '));
 }
 
-function serialize(pages) {
+// Texto de metadados em UTF-16BE, aceito por qualquer leitor de PDF.
+function infoText(value) {
+  const units = [...String(value)].flatMap(char => { const code = char.codePointAt(0); return code > 0xffff ? [0xd800 + ((code - 0x10000) >> 10), 0xdc00 + ((code - 0x10000) & 0x3ff)] : [code]; });
+  return '<FEFF' + units.map(unit => unit.toString(16).padStart(4, '0').toUpperCase()).join('') + '>';
+}
+
+function serialize(pages, { title, author }) {
   const pageIds = pages.map((_, index) => 5 + 2 * index);
   const objects = [`<< /Type /Catalog /Pages 2 0 R >>`, `<< /Type /Pages /Count ${pages.length} /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
@@ -177,6 +183,8 @@ function serialize(pages) {
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageIds[index] + 1} 0 R >>`,
       `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   });
+  objects.push(`<< /Title ${infoText(title)} /Author ${infoText(author)} /Producer ${infoText('TechSecure GRC Academy')} >>`);
+  const infoId = objects.length;
   const pieces = ['%PDF-1.4\n'];
   let offset = pieces[0].length;
   const xref = ['0000000000 65535 f \n'];
@@ -186,11 +194,11 @@ function serialize(pages) {
     pieces.push(entry);
     offset += entry.length;
   });
-  pieces.push(`xref\n0 ${objects.length + 1}\n${xref.join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${offset}\n%%EOF\n`);
+  pieces.push(`xref\n0 ${objects.length + 1}\n${xref.join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${offset}\n%%EOF\n`);
   return new Blob(pieces,{type:'application/pdf'});
 }
 
-export function printablePdf(report, data) {
+export function printablePdf(report, data, { author = defaultDocumentAuthor } = {}) {
   const cover = [];
   const index = [];
   const pages = [cover,index];
@@ -263,9 +271,9 @@ export function printablePdf(report, data) {
     const footer = [data.appVersion && `v${data.appVersion}`, data.date, `${index + 1}/${pages.length}`].filter(Boolean).join(' · ');
     text(commands,footer,width - margin - measure(footer,8.2),816,8.2,false,muted);
   });
-  return serialize(pages);
+  return serialize(pages, { title: report.title, author });
 }
 
-export function reportPdfBlob(data, kind) {
-  return printablePdf(buildReport(data,kind),data);
+export function reportPdfBlob(data, kind, options = {}) {
+  return printablePdf(buildReport(data,kind),data,options);
 }

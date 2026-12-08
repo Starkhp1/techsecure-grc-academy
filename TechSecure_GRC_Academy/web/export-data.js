@@ -5,6 +5,8 @@ import { nistLabels } from './nist-labels.js';
 export const simulationSeal = 'Projeto educacional simulado — TechSecure GRC Academy';
 export const simulationContext = 'Dados hipotéticos; não representa auditoria real, certificação nem experiência profissional.';
 export const simulationNotice = simulationSeal + '. ' + simulationContext;
+// Autor registrado nas propriedades dos arquivos quando nenhum nome público é informado.
+export const defaultDocumentAuthor = 'TechSecure GRC Academy (projeto educacional simulado)';
 export const policySeal = 'Minuta educacional v0.9 — sem aprovação institucional';
 export const exportsByKind = {
   project1: { title: 'Matriz de Riscos', file: 'P1_Matriz_de_Riscos' },

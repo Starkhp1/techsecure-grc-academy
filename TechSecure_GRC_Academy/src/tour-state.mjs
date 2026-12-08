@@ -3,7 +3,7 @@ import { DEFAULT_CRITERIA, auditMetrics, nistMetrics, riskAssessment } from './g
 import { tourCopy, tourOrigin, tourSteps } from './tour-content.mjs';
 import { neutralContent } from './content-origin.mjs';
 
-const quickTourSteps = new Set(['dashboard-posture','risks-cell','psi-overview','audit-indicator',
+export const quickTourSteps = new Set(['dashboard-posture','risks-cell','psi-overview','audit-indicator',
   'nist-profiles','trace-r02','portfolio-simulation','portfolio-files']);
 const allowedRoutes = new Set(['quick',...tourCopy.routes.map(route=>route.id)]);
 const nistNames = {

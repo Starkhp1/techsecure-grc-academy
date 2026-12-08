@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Imagem de prévia do portfólio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+    color: #e0e9ef;
+    background: radial-gradient(circle at 92% 8%, #1d4a52 0, rgba(29,74,82,0) 42%), linear-gradient(135deg, #0d1822 0%, #13283a 100%);
+    padding: 56px 64px 48px;
+    display: flex; flex-direction: column;
+  }
+  header { display: flex; align-items: center; gap: 18px; }
+  header svg { width: 60px; height: 60px; flex: none; }
+  .brand strong { display: block; font-size: 26px; letter-spacing: .5px; color: #fff; }
+  .brand small { display: block; font-size: 15px; letter-spacing: 3px; color: #92a9b9; }
+  h1 { margin-top: 38px; font-size: 62px; line-height: 1.05; font-weight: 700; color: #fff; }
+  .lead { margin-top: 14px; font-size: 26px; color: #a9bbca; }
+  .projects { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .project { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 14px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(146,169,185,.25); }
+  .project b { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+    background: #4abfa8; color: #0d1822; font-size: 20px; }
+  .project span { font-size: 23px; font-weight: 600; color: #fff; }
+  footer { margin-top: auto; font-size: 17px; color: #a9bbca; }
+</style>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#0f766e"/><path d="M24 7 39 13v12c0 8-15 16-15 16S9 33 9 25V13Z" fill="none" stroke="#fff" stroke-width="2"/><path d="M16 18h16m-8 0v14" stroke="#fff" stroke-width="3"/></svg>
+    <div class="brand"><strong>TechSecure</strong><small>GRC ACADEMY</small></div>
+  </header>
+  <h1>{{siteTitle}}</h1>
+  <p class="lead">Governança, riscos e conformidade em quatro projetos de uma empresa fictícia</p>
+  <section class="projects">
+    <div class="project"><b>1</b><span>Matriz de Riscos</span></div>
+    <div class="project"><b>2</b><span>Política de Segurança da Informação</span></div>
+    <div class="project"><b>3</b><span>Auditoria Interna ISO/IEC 27001</span></div>
+    <div class="project"><b>4</b><span>Avaliação NIST CSF 2.0</span></div>
+  </section>
+  <footer>{{notice}}</footer>
+</body>
+</html>

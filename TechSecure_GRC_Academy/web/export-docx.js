@@ -1,4 +1,4 @@
-import { list, policySeal, simulationNotice, simulationSeal } from './export-data.js';
+import { defaultDocumentAuthor, list, policySeal, simulationNotice, simulationSeal } from './export-data.js';
 import { contentTypes, officeRels, officeZip, relationships, xml, xmlStart } from './export-office.js';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -69,7 +69,15 @@ function policySections(data) {
   ].join('')).join('');
 }
 
-export function policyDocxBlob(snapshot) {
+function coreProperties(title, author, day) {
+  const stamp = /^d{4}-d{2}-d{2}$/.test(day ?? '') ? `${day}T12:00:00Z` : new Date().toISOString().replace(/.d+Z$/, 'Z');
+  return `${xmlStart}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <dc:title>${xml(title)}</dc:title><dc:creator>${xml(author)}</dc:creator><cp:lastModifiedBy>${xml(author)}</cp:lastModifiedBy>
+    <dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`;
+}
+
+export function policyDocxBlob(snapshot, { author = defaultDocumentAuthor } = {}) {
   const data = snapshot;
   const title = 'Política de Segurança da Informação';
   const pageSetup = '<w:sectPr><w:footerReference w:type="default" r:id="rId2"/>' +
@@ -82,8 +90,11 @@ export function policyDocxBlob(snapshot) {
   const footer = `${xmlStart}<w:ftr xmlns:w="${ns}">${paragraph(simulationSeal, 'Footer')}
     <w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>${run(signature)}<w:fldSimple w:instr="PAGE">${run('1')}</w:fldSimple></w:p></w:ftr>`;
   return officeZip([
-    ['[Content_Types].xml',contentTypes([['word/document.xml','wordprocessingml.document.main'],['word/styles.xml','wordprocessingml.styles'],['word/footer1.xml','wordprocessingml.footer']])],
-    ['_rels/.rels',relationships([['rId1','officeDocument','word/document.xml']])],
+    ['[Content_Types].xml',contentTypes([['word/document.xml','wordprocessingml.document.main'],['word/styles.xml','wordprocessingml.styles'],['word/footer1.xml','wordprocessingml.footer'],
+      ['docProps/core.xml','application/vnd.openxmlformats-package.core-properties+xml']])],
+    ['_rels/.rels',relationships([['rId1','officeDocument','word/document.xml'],
+      ['rId2','http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties','docProps/core.xml']])],
+    ['docProps/core.xml',coreProperties(title,author,data.day)],
     ['word/document.xml',document],['word/styles.xml',styles()],['word/footer1.xml',footer],
     ['word/_rels/document.xml.rels',relationships([['rId1','styles','styles.xml'],['rId2','footer','footer1.xml']])],
   ],mime);

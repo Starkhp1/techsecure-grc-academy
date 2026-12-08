@@ -2,11 +2,31 @@ import { dataGridRows } from './data-grid.js';
 
 const grids = { riscos: 'risks', tratamento: 'plans', auditoria: 'auditCriteria', constatacoes: 'findings', acoes: 'auditActions', nist: 'practices' };
 
+// No modo Público os arquivos são pré-gerados no build: os botões viram links de download.
+let publicDownloads = null;
+const formatLabels = { xlsx: 'Excel', pdf: 'PDF', docx: 'DOCX' };
+const attribute = value => String(value).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+
+export function usePublicDownloads(manifest) {
+  publicDownloads = manifest && typeof manifest === 'object' ? manifest : null;
+}
+
+function downloadLink(kind, format, label, style = '') {
+  const href = publicDownloads?.[kind]?.[format];
+  return href ? `<a class="btn ${style}" href="${attribute(href)}" download>${label}</a>` : '';
+}
+
+export function downloadLinks(kind, style = '') {
+  return ['xlsx', 'pdf', 'docx'].map(format => downloadLink(kind, format, 'Baixar ' + formatLabels[format], style)).join('');
+}
+
 export function exportButton(kind, label = 'Exportar', style = '', format = 'pdf') {
+  if (publicDownloads) return downloadLink(kind, format, label, style);
   return `<button type="button" class="btn ${style}" data-action="open-export" data-kind="${kind}" data-format="${format}">${label}</button>`;
 }
 
 export function projectExportButtons(kind) {
+  if (publicDownloads) return downloadLinks(kind).replace('class="btn "', 'class="btn primary"');
   return `<details class="xlsx-menu"><summary class="btn primary">Baixar Excel</summary>
     <div class="xlsx-options" aria-label="Escopo da planilha">
       <button type="button" class="btn small" data-action="download-excel" data-kind="${kind}" data-scope="full">Projeto completo</button>
@@ -14,7 +34,7 @@ export function projectExportButtons(kind) {
     </div></details>` + exportButton(kind);
 }
 
-export const portfolioExcelButton = () => '<button type="button" class="btn primary" data-action="download-excel" data-kind="portfolio" data-scope="full">Baixar portfólio completo (Excel)</button>';
+export const portfolioExcelButton = () => publicDownloads ? downloadLink('portfolio', 'xlsx', 'Baixar portfólio completo (Excel)', 'primary') : '<button type="button" class="btn primary" data-action="download-excel" data-kind="portfolio" data-scope="full">Baixar portfólio completo (Excel)</button>';
 
 export function collectExportView(root, route, readGrid = dataGridRows) {
   const selected = {};

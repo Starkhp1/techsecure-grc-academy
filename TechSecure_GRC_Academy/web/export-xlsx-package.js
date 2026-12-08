@@ -198,10 +198,10 @@ function worksheet(sheet, version, day, relations, customIndex) {
     ${relations.table ? `<tableParts count="1"><tablePart r:id="${relations.table}"/></tableParts>` : ''}</worksheet>`;
 }
 
-function properties(title, day) {
+function properties(title, day, author = workbookAuthor) {
   const core = `${xmlStart}<cp:coreProperties xmlns:cp="${propertiesNs}" xmlns:dc="http://purl.org/dc/elements/1.1/"
     xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-    <dc:title>${xml(title)}</dc:title><dc:creator>${xml(workbookAuthor)}</dc:creator><cp:lastModifiedBy>${xml(workbookAuthor)}</cp:lastModifiedBy>
+    <dc:title>${xml(title)}</dc:title><dc:creator>${xml(author)}</dc:creator><cp:lastModifiedBy>${xml(author)}</cp:lastModifiedBy>
     <dcterms:created xsi:type="dcterms:W3CDTF">${day}T12:00:00Z</dcterms:created>
     <dcterms:modified xsi:type="dcterms:W3CDTF">${day}T12:00:00Z</dcterms:modified></cp:coreProperties>`;
   const app = `${xmlStart}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
@@ -209,7 +209,7 @@ function properties(title, day) {
   return [['docProps/core.xml',core],['docProps/app.xml',app]];
 }
 
-export function packWorkbook({ title, sheets, names, day, version }) {
+export function packWorkbook({ title, sheets, names, day, version, author }) {
   const palette = new Map(sheets.flatMap(sheet=>(sheet.rules ?? []).filter(rule=>rule.fill))
     .map(rule=>[colorKey(rule),rule]));
   const customIndex = new Map([...palette.keys()].map((key,index)=>[key,dxfStyles.length+index]));
@@ -231,7 +231,7 @@ export function packWorkbook({ title, sheets, names, day, version }) {
         `<sheet name="${xml(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('')}</sheets>
       <definedNames>${sortedNames.join('')}</definedNames><calcPr calcId="191029" calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>`],
     ['xl/_rels/workbook.xml.rels',relationships([...bookRels,[`rId${sheets.length + 1}`,'styles','styles.xml']])],
-    ['xl/styles.xml',stylesXml([...palette.values()])], ...properties(title, day),
+    ['xl/styles.xml',stylesXml([...palette.values()])], ...properties(title, day, author || workbookAuthor),
   ];
   const types = [['xl/workbook.xml','spreadsheetml.sheet.main'],['xl/styles.xml','spreadsheetml.styles'],
     ['docProps/core.xml','application/vnd.openxmlformats-package.core-properties+xml'],['docProps/app.xml','extended-properties']];
