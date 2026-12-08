@@ -131,11 +131,16 @@ function rowMarkup(entry, columns, row) {
   const editing = entry.editor?.id === id;
   const editedColumn = editing && entry.config.columns.find(column => column.key === entry.editor.key);
   const draft = editedColumn?.edit ? rowWithDraft(row, editedColumn, entry.editor) : row;
-  return `<tr data-grid-row="${escapeHtml(id)}">${columns.map(column => {
+  // Linha inteira clicável: a seta no fim é o link acessível; o clique no restante da linha usa o mesmo endereço.
+  const href = entry.config.rowHref?.(row);
+  const opener = entry.config.rowHref ? `<td class="data-grid__row-open">${href ? `<a class="data-grid__row-link" href="${escapeHtml(href)}" aria-label="${escapeHtml(`Abrir ${id}`)}"><span aria-hidden="true">→</span></a>` : ''}</td>` : '';
+  return `<tr data-grid-row="${escapeHtml(id)}"${href ? ` data-grid-href="${escapeHtml(href)}" class="data-grid__row--link"` : ''}>${columns.map(column => {
     const editable = entry.config.persist && column.edit && (!column.edit.canEdit || column.edit.canEdit(row));
     const displayRow = !editable && column.value ? draft : row;
     const value = valueAt(column, displayRow);
-    const className = column.cellClass?.(value, displayRow) ?? '';
+    // Textos longos quebram a linha e mostram o conteúdo completo na dica do navegador.
+    const longText = column.long && typeof value === 'string' && value ? ` title="${escapeHtml(value)}"` : '';
+    const className = [column.cellClass?.(value, displayRow) ?? '', column.long ? 'data-grid__long' : ''].filter(Boolean).join(' ');
     let content = displayValue(column, displayRow);
     if (editable) {
       const active = editing && entry.editor.key === column.key;
@@ -146,8 +151,8 @@ function rowMarkup(entry, columns, row) {
       else if (column.render) content = `<span class="data-grid__cell-composed">${content}${editButton}</span>`;
       else content = editButton;
     }
-    return `<td data-grid-column="${escapeHtml(column.key)}" class="${escapeHtml(className)}">${content}</td>`;
-  }).join('')}</tr>`;
+    return `<td data-grid-column="${escapeHtml(column.key)}" class="${escapeHtml(className)}"${longText}>${content}</td>`;
+  }).join('')}${opener}</tr>`;
 }
 
 function option(value, label, selected) {
@@ -198,11 +203,12 @@ function view(entry) {
   const emptyState = config.rows.length ?
     '<p>Nenhum registro corresponde aos filtros. A lista completa reaparece ao limpar a seleção.</p><button class="btn small" type="button" data-grid-command="clear">Limpar filtros</button>' :
     `<p>${escapeHtml(config.empty || 'A tabela mostra os registros disponíveis para este módulo.')}</p>${config.emptyAction ?? ''}`;
+  const span = visible.length + (config.rowHref ? 1 : 0);
   const footer = totals.some(value => value != null)
-    ? totals.map((value, index) => `<td>${index === 0 ? `<strong>${recordCount}</strong>` : ''}${value == null ? '' : `${index === 0 ? ' · ' : ''}${escapeHtml(value)}`}</td>`).join('')
-    : `<td colspan="${visible.length}" aria-live="polite">${recordCount}</td>`;
+    ? (config.rowHref ? [...totals, null] : totals).map((value, index) => `<td>${index === 0 ? `<strong>${recordCount}</strong>` : ''}${value == null ? '' : `${index === 0 ? ' · ' : ''}${escapeHtml(value)}`}</td>`).join('')
+    : `<td colspan="${span}" aria-live="polite">${recordCount}</td>`;
 
-  return `<section id="${escapeHtml(gridId(config.id))}" class="data-grid${entry.compact ? ' data-grid--compact' : ''}" data-grid-id="${escapeHtml(config.id)}" aria-label="${escapeHtml(config.label)}" aria-busy="${entry.busy}">
+  return `<section id="${escapeHtml(gridId(config.id))}" class="data-grid${entry.compact ? ' data-grid--compact' : ''}${config.pageScroll ? ' data-grid--page-scroll' : ''}" data-grid-id="${escapeHtml(config.id)}" aria-label="${escapeHtml(config.label)}" aria-busy="${entry.busy}">
     ${toolbar(entry, visible, matching)}
     <div class="data-grid__notice${entry.error ? ' data-grid__notice--error' : ''}" data-grid-notice role="status">${escapeHtml(entry.message)}</div>
     <div class="data-grid__viewport" role="region" aria-label="${escapeHtml(config.label)}" tabindex="0">
@@ -211,12 +217,12 @@ function view(entry) {
           const sorting = entry.sort?.key === column.key;
           const header = column.sortable === false ? escapeHtml(column.label) : `<button type="button" data-grid-command="sort" data-grid-key="${escapeHtml(column.key)}" data-grid-focus="${escapeHtml(`sort:${column.key}`)}" aria-label="Ordenar por ${escapeHtml(column.label)}">${escapeHtml(column.label)} <span aria-hidden="true">${sorting ? entry.sort.descending ? '↓' : '↑' : '↕'}</span></button>`;
           return `<th scope="col" ${sorting ? `aria-sort="${entry.sort.descending ? 'descending' : 'ascending'}"` : ''}>${header}</th>`;
-        }).join('')}</tr>${entry.filtersOpen ? `<tr class="data-grid__filter-row">${visible.map(column => `<th>${filterControl(entry, column)}</th>`).join('')}</tr>` : ''}</thead>
-        ${selected.length ? groups.map(([label, rows]) => `<tbody>${label === null ? '' : `<tr class="data-grid__group"><th scope="rowgroup" colspan="${visible.length}">${escapeHtml(label)}</th></tr>`}${rows.map(row => rowMarkup(entry, visible, row)).join('')}</tbody>`).join('') : `<tbody><tr><td colspan="${visible.length}"><div class="data-grid__empty">${emptyState}</div></td></tr></tbody>`}
+        }).join('')}${config.rowHref ? '<th scope="col" class="data-grid__row-open"><span class="interaction-visually-hidden">Abrir registro</span></th>' : ''}</tr>${entry.filtersOpen ? `<tr class="data-grid__filter-row">${visible.map(column => `<th>${filterControl(entry, column)}</th>`).join('')}${config.rowHref ? '<th></th>' : ''}</tr>` : ''}</thead>
+        ${selected.length ? groups.map(([label, rows]) => `<tbody>${label === null ? '' : `<tr class="data-grid__group"><th scope="rowgroup" colspan="${span}">${escapeHtml(label)}</th></tr>`}${rows.map(row => rowMarkup(entry, visible, row)).join('')}</tbody>`).join('') : `<tbody><tr><td colspan="${span}"><div class="data-grid__empty">${emptyState}</div></td></tr></tbody>`}
         ${matching.length ? `<tfoot><tr>${footer}</tr></tfoot>` : ''}
       </table>
     </div>
-    ${config.rows.length > pageSizes[0] ? `<div class="data-grid__footer"><label class="data-grid__choice">Por página <select data-grid-change="rows" data-grid-focus="rows">${pageSizes.map(size => option(size, size, size === entry.pageSize)).join('')}</select></label>
+    ${config.rows.length > pageSizes[0] ? `<div class="data-grid__footer"><label class="data-grid__choice"><span>Por página</span><select data-grid-change="rows" data-grid-focus="rows">${pageSizes.map(size => option(size, size, size === entry.pageSize)).join('')}</select></label>
       ${pages > 1 ? `<nav class="data-grid__pager" aria-label="Páginas de ${escapeHtml(config.label)}"><button type="button" class="btn small" data-grid-command="previous" data-grid-focus="previous" ${entry.page === 0 ? 'disabled' : ''}>Anterior</button><span aria-live="polite">${entry.page + 1} de ${pages}</span><button type="button" class="btn small" data-grid-command="next" data-grid-focus="next" ${entry.page === pages - 1 ? 'disabled' : ''}>Próxima</button></nav>` : ''}</div>` : ''}
   </section>`;
 }
@@ -268,6 +274,7 @@ function repaint(wrapper, entry, focus) {
   const nextViewport = next.querySelector('.data-grid__viewport');
   nextViewport.scrollLeft = viewport.scrollLeft;
   nextViewport.scrollTop = viewport.scrollTop;
+  fitDataGrids(next.parentElement);
   const node = target && [...next.querySelectorAll('[data-grid-focus]')].find(item => item.dataset.gridFocus === target.key && !item.disabled);
   if (node) {
     node.focus({ preventScroll: true });
@@ -403,7 +410,27 @@ async function downloadCsv(wrapper, entry) {
   ownerDocument.defaultView.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Tabelas com rolagem pela página: quando cabem na largura, o cabeçalho fixo acompanha a página.
+// Se não couberem (tela estreita ou muitas colunas), a tabela volta a rolar na horizontal.
+export function fitDataGrids(root) {
+  for (const viewport of root?.querySelectorAll?.('.data-grid--page-scroll .data-grid__viewport') ?? []) {
+    const table = viewport.querySelector('.data-grid__table');
+    viewport.classList.toggle('data-grid__viewport--fits', Boolean(table) && table.offsetWidth <= viewport.clientWidth + 1);
+  }
+}
+
+function openRow(event) {
+  const row = event.target.closest?.('tr[data-grid-href]');
+  if (!row || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+  if (event.target.closest('a, button, input, select, textarea, summary, label, form, [data-grid-command]')) return false;
+  const view = row.ownerDocument.defaultView;
+  if (view.getSelection?.().toString()) return false;
+  view.location.hash = row.dataset.gridHref;
+  return true;
+}
+
 function onClick(event) {
+  if (openRow(event)) return;
   const control = event.target.closest('[data-grid-command]');
   if (!control) return;
   const { wrapper, entry } = matchGrid(control) || {};
@@ -455,6 +482,11 @@ export function initDataGrids(root) {
   if (!root?.addEventListener || mounted.has(root)) return;
   mounted.add(root);
   root.addEventListener('click', onClick);
+  // Remede quando o layout muda (folhas de estilo ou fontes ainda carregando, janela redimensionada).
+  const view = root.ownerDocument?.defaultView;
+  view?.addEventListener?.('resize', () => fitDataGrids(root));
+  view?.addEventListener?.('load', () => fitDataGrids(root));
+  if (view?.ResizeObserver) new view.ResizeObserver(() => fitDataGrids(root)).observe(root);
   root.addEventListener('input', event => {
     const input = event.target;
     const { gridInput, gridKey } = input.dataset;

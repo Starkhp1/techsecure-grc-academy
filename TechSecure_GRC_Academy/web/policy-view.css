@@ -112,3 +112,34 @@
   .policy-toolbar { grid-template-columns: 1fr; }
   .policy-toolbar [data-policy-expand] { justify-self: start; }
 }
+
+/* Seção fechada: título, resumo de uma linha e vínculos (riscos e controles ISO). */
+.policy-section:not(.policy-combined) > details > summary { grid-template-columns: minmax(0, 1fr) 10px; gap: 6px 12px; }
+.policy-section:not(.policy-combined) > details > summary::after { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.policy-section-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.policy-section-line { grid-column: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.policy-section > details[open] > summary .policy-section-line { display: none; }
+.policy-section-tags { grid-column: 1; display: flex; flex-wrap: wrap; gap: 5px; }
+.policy-tag { padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.policy-tag-risk { color: var(--accent); }
+.policy-tag-context { font-style: italic; }
+
+/* Barra de ferramentas: busca na primeira linha; ações logo abaixo. */
+.policy-toolbar-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.policy-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.policy-tools [aria-pressed="true"] { color: var(--accent); background: var(--soft); border-color: var(--accent); }
+
+/* Modo leitura: texto corrido, sem vínculos nem botões de edição. */
+.policy-reading-mode .policy-section { background: transparent; border-color: transparent; box-shadow: none; }
+.policy-reading-mode :is(.policy-section-tags, .policy-section-line, .policy-relations, .policy-versions, .policy-section-actions, .policy-archive, .policy-legacy-link, .policy-source) { display: none; }
+.policy-reading-mode .policy-section > details > summary { cursor: default; padding-bottom: 4px; }
+.policy-reading-mode .policy-section > details > summary::after { display: none; }
+.policy-reading-mode .policy-section-body { border-top: 0; padding-top: 0; }
+.policy-reading-mode .policy-text { max-width: 75ch; font-size: 14px; line-height: 1.75; }
+
+/* Histórico de versões (janela da barra de ferramentas). */
+.policy-history-list { display: grid; gap: 14px; margin-top: 12px; }
+.policy-history-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.policy-history-item ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 7px; }
+.policy-history-item li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.policy-history-item li small { display: block; color: var(--muted); }

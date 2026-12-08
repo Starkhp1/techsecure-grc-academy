@@ -4,7 +4,7 @@ import { infoTipAttributes, interactionRecordHref, originNotes } from './interac
 import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
 import { nistFunctionLabel } from './nist-labels.js';
 import { matrixMode, matrixRiskRows } from './risk-matrix-view.js';
-import { displayDay } from './text-format.js';
+import { displayDay, plural } from './text-format.js';
 import { deadlineState, isOpenPlan } from './plan-deadlines.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
@@ -136,20 +136,20 @@ function auditColumns() {
   return [
     { key: 'id', label: 'ID', render: auditLink },
     { key: 'title', label: 'Tema' },
-    { key: 'controls', label: 'Referência normativa', value: row => row.references.join(' · '), render: (_value, row) => row.controlIds.map(id => recordLink('control', id)).join(' · ') },
+    { key: 'controls', label: 'Referência', value: row => row.references.join(' · '), render: (_value, row) => row.controlIds.map(id => recordLink('control', id)).join(' · ') },
     { key: 'category', label: 'Categoria do controle', hidden: true, value: row => auditCategoryKeys(row.controlIds).map(key => auditCategories[key]).join(' · ') },
-    { key: 'criterion', label: 'Critério aplicável', hidden: true },
-    { key: 'question', label: 'Pergunta de auditoria', hidden: true },
+    { key: 'criterion', label: 'Critério aplicável', hidden: true, long: true },
+    { key: 'question', label: 'Pergunta de auditoria', hidden: true, long: true },
     { key: 'status', label: 'Resultado', groupable: true, render: value => infoBadge(value), edit: selectEdit(auditResults, 'Confirme a alteração do resultado de auditoria.') },
-    { key: 'presentedEvidence', label: 'Evidência apresentada', edit: evidenceEdit },
-    { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true },
-    responsibleColumn('owner', { hidden: true }),
-    { key: 'observations', label: 'Observações', hidden: true, edit: evidenceEdit },
-    { key: 'risks', label: 'Risco associado', hidden: true, value: row => row.riskIds.join(' · '), render: (_value, row) => row.riskIds.map(riskLink).join(' · ') || '—' },
+    { key: 'risks', label: 'Risco associado', value: row => row.riskIds.join(' · '), render: (_value, row) => row.riskIds.map(riskLink).join(' · ') || '—' },
+    responsibleColumn('owner'),
+    { key: 'deadlineDays', label: 'Prazo', value: row => Number.isFinite(row.deadlineDays) ? plural(row.deadlineDays, 'dia', 'dias') : null },
+    { key: 'actionStatus', label: 'Status da ação', groupable: true, render: value => infoBadge(value) },
+    { key: 'presentedEvidence', label: 'Evidência apresentada', hidden: true, long: true, edit: evidenceEdit },
+    { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true, long: true },
+    { key: 'observations', label: 'Observações', hidden: true, long: true, edit: evidenceEdit },
     { key: 'correctiveAction', label: 'Ação corretiva', hidden: true, render: (value, row) => value ? `${auditLink(row.actionId)} · ${escape(value)}` : '—' },
-    { key: 'deadlineDays', label: 'Prazo (dias)', hidden: true },
-    { key: 'actionStatus', label: 'Status da ação', hidden: true, render: value => infoBadge(value) },
-    { key: 'closingEvidence', label: 'Evidência de encerramento', hidden: true },
+    { key: 'closingEvidence', label: 'Evidência de encerramento', hidden: true, long: true },
     { key: 'origin', label: 'Origem', hidden: true, render: value => infoBadge(value) },
   ];
 }
@@ -163,7 +163,7 @@ function findingColumns() {
     { key: 'priority', label: 'Prioridade', groupable: true, value: row => row.priority || 'Prioridade a definir',
       render: value => value === 'Prioridade a definir' ? infoBadge(value) : escape(value) },
     responsibleColumn('owner'),
-    { key: 'evidence', label: 'Evidência simulada', hidden: true },
+    { key: 'evidence', label: 'Evidência simulada', hidden: true, long: true },
     { key: 'origin', label: 'Origem', hidden: true, render: value => infoBadge(value) },
   ];
 }
@@ -177,8 +177,8 @@ function actionColumns() {
     responsibleColumn('responsible'),
     { key: 'deadlineDays', label: 'Prazo (dias)', edit: numberEdit(1, 3650) },
     { key: 'status', label: 'Status', groupable: true, render: value => infoBadge(value), edit: selectEdit(['Pendente', 'Em andamento', 'Concluído mediante registro'], 'Confirme a mudança de situação da ação.') },
-    { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true },
-    { key: 'closingEvidence', label: 'Registro de encerramento', edit: evidenceEdit },
+    { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true, long: true },
+    { key: 'closingEvidence', label: 'Registro de encerramento', long: true, edit: evidenceEdit },
   ];
 }
 
@@ -228,10 +228,17 @@ export function renderWorkspaceGrid({ id, label, state, query, persist, csvPriva
     nist: ['As práticas servem de base para a avaliação e o plano de 90 dias.', '<a class="btn small" href="#/nist?view=plano">Consultar plano</a>'],
   };
   const hasRouteFilter = !rows.length && gridRows(state, id).length > 0;
-  const [empty, emptyAction] = hasRouteFilter
+  // Modo residual sem nenhuma avaliação registrada: o vazio não vem de filtro, e sim da falta de avaliação.
+  const noResidual = id === 'riscos' && matrixMode(query) === 'residual' && !(state.risks ?? []).some(risk => riskMatrixPosition(risk, 'residual'));
+  const [empty, emptyAction] = noResidual
+    ? ['Nenhum risco tem avaliação residual registrada. O convite acima da tabela indica por onde começar.', '<a class="btn small" href="#/matriz">Ver a matriz inerente</a>']
+    : hasRouteFilter
     ? ['O recorte atual não contém registros. A lista completa reaparece após limpar a seleção.',
       `<a class="btn small" href="#/${id === 'riscos' ? 'matriz' : 'nist'}">Limpar seleção</a>`]
     : emptyStates[id];
+  // Projeto 3: a página rola (sem rolagem dupla) e a linha inteira abre o registro.
+  const audit = ['auditoria', 'constatacoes', 'acoes'].includes(id);
   return renderDataGrid({ id, label, rows, columns, scope: state.user?.id ?? 'demo', pageSize: ['auditoria', 'nist'].includes(id) ? 12 : undefined,
-    query, syncUrl: true, exportCsv: id !== 'nist', persist, csvPrivacy, empty, emptyAction });
+    query, syncUrl: true, exportCsv: id !== 'nist', persist, csvPrivacy, empty, emptyAction,
+    pageScroll: audit, rowHref: audit ? row => row.id ? `#/audit/${encodeURIComponent(row.id)}` : null : undefined });
 }

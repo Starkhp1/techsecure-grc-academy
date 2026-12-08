@@ -2,10 +2,10 @@ import { auditCategories } from '../src/grc-calculations.mjs';
 import { renderActionEvolution, renderCountBars } from './charts.js';
 import { gridFilterHref, rowsToCsv } from './data-grid.js';
 import { infoTipAttributes, infoTipButton } from './interactions.js';
-import { renderReadingProgress } from './study.js';
 import { nistFunctionLabel } from './nist-labels.js';
 import { plural, pluralWord } from './text-format.js';
 import { overduePlans } from './plan-deadlines.js';
+import { changeEntities, groupChanges } from './change-groups.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -38,11 +38,13 @@ export function renderPortfolioProgress(state, presentation = false) {
     ${showStudy ? `<p>Seu estudo: <strong>${study.percent.toLocaleString('pt-BR')}%</strong></p>` : ''}</div>`;
 }
 
-export function renderProjectCards(state, icon, presentation = false) {
+// focus: 'indicators' (Dashboard: conteúdo e ações), 'study' (Minha Jornada: conteúdo e estudo) ou 'all'.
+export function renderProjectCards(state, icon, presentation = false, focus = 'all') {
   const items = new Map(state.dashboard.projects.items.map(item=>[item.id,item]));
   return projectCards.map(([id,title,description,path,iconName],index)=>{
     const {elaborated,study,actions,historicalValidation} = items.get(id);
-    const showStudy = !state.readOnly && !presentation && study;
+    const showStudy = !state.readOnly && !presentation && study && focus !== 'indicators';
+    const showActions = focus !== 'study';
     return `<article class="card project-card" data-project-progress="${id}">
       <header class="project-card-heading"><span class="project-icon">${icon(iconName)}</span>
         <div><span class="eyebrow">Projeto ${index+1}</span><h3><a class="project-card-link" href="#/${path}">${title}</a></h3></div>
@@ -52,15 +54,15 @@ export function renderProjectCards(state, icon, presentation = false) {
           <dd><span class="pill ${elaborated?'teal':'unknown'}">${elaborated?'Elaborado':'Em elaboração'}</span></dd></div>
         ${showStudy ? `<div><dt>${infoTipButton('Estudado por você',{title:'Estudado por você',short:studyHelp})}</dt>
           <dd data-project-study><strong>${study.percent.toLocaleString('pt-BR')}%</strong><small>${study.studied} de ${plural(study.materialCount, 'item', 'itens')}</small></dd></div>` : ''}
-        <div><dt>${infoTipButton('Ações pendentes',{title:'Ações no plano',short:actionsHelp})}</dt>
+        ${showActions ? `<div><dt>${infoTipButton('Ações pendentes',{title:'Ações no plano',short:actionsHelp})}</dt>
           <dd><strong>${actions.pending}</strong></dd>
           <dd class="project-action-breakdown"><ul>
             <li>Ações em andamento <strong>${actions.inProgress}</strong></li>
             <li>Ações concluídas mediante registro <strong>${actions.completed}</strong></li>
             ${actions.verified ? `<li><span class="pill teal">Evidência verificada</span> <strong>${actions.verified}</strong></li>` : ''}
-          </ul></dd></div>
+          </ul></dd></div>` : ''}
       </dl>
-      ${historicalValidation && !presentation && !state.readOnly
+      ${historicalValidation && !presentation && !state.readOnly && focus !== 'indicators'
         ? `<div class="project-validation">${infoTipButton('Validação anterior registrada',{
           title:'Validação anterior registrada',
           short:'Registro educacional importado da versão anterior da Academy. É uma referência histórica, independente do estudo marcado e da verificação de controles.',
@@ -166,10 +168,15 @@ function auditCharts(audit) {
 
 function activityList(state, date) {
   if (!state.changes.length) return '<p class="muted">As alterações salvas aparecem neste painel.</p><a class="link" href="#/history">Abrir histórico</a>';
-  return `<ol class="dashboard-activity">${state.changes.slice(0, 5).map(change => `<li>
-    <div><strong>${escape(change.entity)} · ${escape(change.action)}</strong>
-    <time datetime="${escape(change.createdAt)}" class="muted tiny">${escape(date(change.createdAt))}</time></div>
-    <button type="button" class="btn small" data-action="change" data-id="${escape(change.id)}">Detalhes</button></li>`).join('')}</ol>`;
+  // Alterações do mesmo minuto com a mesma ação aparecem como um lote; os registros individuais ficam no Histórico.
+  return `<ol class="dashboard-activity">${groupChanges(state.changes, 5).map(({ items, action, createdAt }) => {
+    const [change] = items;
+    const single = items.length === 1;
+    return `<li>
+    <div><strong>${escape(single ? change.entity : changeEntities(items))} · ${escape(action)}</strong>
+    <time datetime="${escape(createdAt)}" class="muted tiny">${escape(date(createdAt))}${single ? '' : ` · ${plural(items.length, 'registro')}`}</time></div>
+    ${single ? `<button type="button" class="btn small" data-action="change" data-id="${escape(change.id)}">Detalhes</button>` : '<a class="btn small" href="#/history">Ver detalhes</a>'}</li>`;
+  }).join('')}</ol>`;
 }
 
 function actionStatuses(actions) {
@@ -202,11 +209,9 @@ export function renderDashboard(state, { heading, chart, icon, date, guided = fa
     ${chart('nist-metrics')}<div class="grid2 dashboard-panels">
     ${chartCard('Radar_NIST', 'Radar das seis funções', chart('nist-radar'))}
     ${chartCard('Atual_e_alvo_NIST', 'Atual × alvo por função', chart('nist-bars'))}</div></section>
-    ${presentation ? '' : `<div class="grid2 dashboard-panels"><section class="card"><div class="card-head"><h2>Registros de estudo</h2><a class="link tiny" href="#/journey">Minha jornada</a></div>
-    <div class="card-body">${renderReadingProgress(state)}</div></section>
-    <section class="card"><div class="card-head"><h2>Atividades recentes</h2><a href="#/history" class="link tiny">Ver histórico</a></div>
-    <div class="card-body">${activityList(state, date)}</div></section></div>`}
-    <section class="dashboard-stack" aria-labelledby="dashboard-projects"><h2 id="dashboard-projects">${presentation ? 'Projetos da simulação' : 'Seus projetos'}</h2><div class="grid2">${renderProjectCards(state,icon,presentation)}</div></section>
+    ${presentation ? '' : `<section class="card"><div class="card-head"><h2>Atividades recentes</h2><a href="#/history" class="link tiny">Ver histórico</a></div>
+    <div class="card-body">${activityList(state, date)}</div></section>`}
+    <section class="dashboard-stack" aria-labelledby="dashboard-projects"><h2 id="dashboard-projects">${presentation ? 'Projetos da simulação' : 'Indicadores por projeto'}</h2><div class="grid2">${renderProjectCards(state,icon,presentation,'indicators')}</div></section>
     </div>`;
 }
 

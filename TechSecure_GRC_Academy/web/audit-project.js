@@ -3,6 +3,7 @@ import { projectExportButtons } from './export-ui.js';
 import { plural, pluralWord } from './text-format.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { renderCoherenceNotes } from './coherence-notes.js';
+import { gridFilterHref } from './data-grid.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -78,7 +79,26 @@ export function renderAuditMetrics(metrics) {
     <div class="card stat"><div class="stat-label">Critérios da amostra</div><div class="stat-value">${metrics.total}</div><div class="stat-detail">${metrics.evaluated} com resultado conclusivo</div></div>
     <div class="card stat"><div class="stat-label">Não conformes</div><div class="stat-value">${metrics.nonconforming}</div><div class="stat-detail"><span data-tour-count>${metrics.conforming}</span> conformes</div></div>
     <div class="card stat"><div class="stat-label">Fora do cálculo</div><div class="stat-value">${metrics.notEvaluated + metrics.notApplicable}</div><div class="stat-detail"><span data-tour-count>${metrics.notEvaluated}</span> não avaliados · ${metrics.notApplicable} não aplicáveis</div></div>
-  </div>`;
+  </div>${auditComposition(metrics)}`;
+}
+
+// Barra empilhada com a composição da amostra; cada parte abre o checklist filtrado pelo resultado.
+function auditComposition(metrics) {
+  const total = metrics.total;
+  if (!total) return '';
+  const parts = [['conforming', 'Conforme', 'low'], ['nonconforming', 'Não conforme', 'critical'], ['notEvaluated', 'Não avaliado', 'unknown'],
+    ['notApplicable', 'Não aplicável', 'neutral']].map(([key, label, tone]) => ({ label, tone, count: Number(metrics[key]) || 0 }))
+    .filter(part => part.count || part.label !== 'Não aplicável');
+  const share = count => Math.round(count / total * 100);
+  const href = label => gridFilterHref('#/audit', 'auditoria', { status: label });
+  const description = parts.map(part => `${part.label}: ${part.count}`).join(', ');
+  return `<section class="card audit-composition" aria-labelledby="audit-composition-title" data-audit-composition>
+    <div class="audit-composition-head"><h2 id="audit-composition-title">Composição da amostra</h2>
+      <p class="muted">${plural(total, 'critério', 'critérios')} · a conformidade considera só os resultados conclusivos (Conforme e Não conforme).</p></div>
+    <div class="audit-composition-bar" role="img" aria-label="${escape(`Composição da amostra de ${total} critérios: ${description}.`)}">${parts.filter(part => part.count).map(part =>
+      `<a class="audit-composition-segment tone-${part.tone}" style="flex-grow:${part.count}" href="${escape(href(part.label))}" tabindex="-1" aria-hidden="true" title="${escape(`${part.label}: ${part.count} de ${total}`)}"></a>`).join('')}</div>
+    <ul class="audit-composition-legend">${parts.map(part => `<li><a class="link" href="${escape(href(part.label))}"><span class="audit-composition-swatch tone-${part.tone}" aria-hidden="true"></span>${part.label} <strong>${part.count}</strong> <span class="muted">(${share(part.count)}%)</span></a></li>`).join('')}</ul>
+  </section>`;
 }
 
 function planPage(plan) {

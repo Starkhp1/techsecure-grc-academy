@@ -19,6 +19,15 @@ function fields(items) {
     <div${target ? ` data-tour-target="${target}"` : ''}><dt>${glossary ? term(label) : escape(label)}</dt><dd>${show(value)}</dd></div>`).join('')}</dl>`;
 }
 
+// Ressalvas repetidas no início dos campos viram um único aviso por bloco (só na exibição; o texto gravado não muda).
+const inherentCaveat = /^Estimativa didática desta revisão \(\d\/5\), compatível com o total consolidado de (\d+)\/25\.\s*/;
+const residualCaveat = /^Estimativa didática pós-tratamento, condicionada à implementação e à validação dos controles\.\s*/;
+function withoutCaveat(text, pattern) {
+  if (typeof text !== 'string') return { text, match: null };
+  const match = text.match(pattern);
+  return match && text.length > match[0].length ? { text: text.slice(match[0].length), match } : { text, match: null };
+}
+
 const scaleValue = value => Number.isInteger(value) && value >= 1 && value <= 5;
 const factor = (value) => scaleValue(value) ? `${value}/5` : undefined;
 
@@ -36,6 +45,9 @@ export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {
   const score = inherent.score == null ? 'Não avaliado' : `${inherent.score}/25 · ${inherent.label}`;
   const provenance = inherent.reported ? (risk.reportedScoreSource || 'Pontuação consolidada disponível no registro') :
     inherent.score === null ? 'Aguardando informação dos dois fatores' : (risk.inherentAssessmentOrigin || 'Fatores registrados no cenário simulado');
+  const probability = withoutCaveat(risk.probabilityJustification, inherentCaveat);
+  const impact = withoutCaveat(risk.impactJustification, inherentCaveat);
+  const consolidated = (probability.match ?? impact.match)?.[1];
   const deadline = typeof risk.deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(risk.deadline) ? risk.deadline.split('-').reverse().join('/') : risk.deadline;
   return `<div class="risk-record-groups">
     <section aria-labelledby="risk-context-heading"><h3 id="risk-context-heading">Identificação e contexto</h3>
@@ -45,8 +57,9 @@ export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {
     </section>
     <section aria-labelledby="inherent-heading"><h3 id="inherent-heading">${term('Risco inerente')}</h3>
       ${fields([['Probabilidade', factor(risk.probability), true], ['Impacto', factor(risk.impact), true], ['Nível e classificação', score],
-        ['Origem da avaliação', provenance], ['Justificativa da probabilidade', risk.probabilityJustification],
-        ['Justificativa do impacto', risk.impactJustification]])}
+        ['Origem da avaliação', provenance], ['Justificativa da probabilidade', probability.text],
+        ['Justificativa do impacto', impact.text]])}
+      ${consolidated ? `<p class="tiny muted risk-caveat">Probabilidade e impacto são estimativas didáticas desta revisão, compatíveis com a pontuação consolidada de ${escape(consolidated)}/25.</p>` : ''}
       ${inherent.reported ? '<p class="tiny muted">Pontuação consolidada preservada. A matriz exige os dois fatores para posicionar este risco.</p>' : ''}
     </section>
     <section aria-labelledby="risk-treatment-heading"><h3 id="risk-treatment-heading">Tratamento e evidências</h3>
@@ -65,8 +78,9 @@ export function renderResidualRisk(risk, editAction = '') {
     probability: risk.probabilityResidual, impact: risk.impactResidual, rationale: risk.residualJustification,
   } : null);
   const historicalFactors = scaleValue(historical?.probability) && scaleValue(historical?.impact);
+  const rationale = withoutCaveat(historical?.rationale, residualCaveat);
   return `<section class="card risk-residual" aria-labelledby="risk-residual-heading" data-tour-target="risk-residual">
-    <div class="card-head"><div><h2 id="risk-residual-heading">${term('Risco residual')}</h2><p>Avaliação educacional simulada</p></div>${editAction}</div>
+    <div class="card-head"><div><h2 id="risk-residual-heading">${term('Risco residual')}</h2><p>Avaliação educacional simulada${rationale.match ? '. Estimativas pós-tratamento dependem da implementação e da validação dos controles.' : ''}</p></div>${editAction}</div>
     <div class="card-body">
     ${manual ? `<p class="risk-residual-value"><strong>${escape(manual.score)}/25 · ${escape(manual.classification)}</strong><span class="pill teal">Avaliação manual</span></p>
       ${fields([['Probabilidade residual', factor(manual.probability)], ['Impacto residual', factor(manual.impact)],
@@ -76,7 +90,7 @@ export function renderResidualRisk(risk, editAction = '') {
     ${historicalFactors || historical?.rationale ? `<details class="risk-history-entry risk-legacy-residual"${manual ? '' : ' open'}>
       <summary>Registro didático anterior</summary>
       ${historicalFactors ? `<p>Fatores históricos: ${escape(historical.probability)} × ${escape(historical.impact)}.</p>` : ''}
-      ${historical.rationale ? `<p class="risk-copy">${escape(historical.rationale)}</p>` : ''}
+      ${rationale.text ? `<p class="risk-copy">${escape(rationale.text)}</p>` : ''}
     </details>` : ''}
     </div>
   </section>`;

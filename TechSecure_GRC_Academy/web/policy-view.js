@@ -17,6 +17,8 @@ const dateLabel = value => {
   return Number.isNaN(date.getTime()) ? 'Data não informada' : dateFormatter.format(date);
 };
 const legacyOrigin = 'Origem não registrada no legado';
+let readingMode = false;
+export const policyReadingMode = () => readingMode;
 const seal = 'Minuta educacional v0.9 — sem aprovação institucional';
 
 function versionOf(document, row, legacy) {
@@ -84,18 +86,40 @@ export function renderStoredPolicyVersion(version) {
   return renderText(version);
 }
 
-function renderRelations(state, section, highlight = false) {
+// Primeira frase do texto atual, sem marcação, para o resumo de uma linha da seção fechada.
+export function policySummaryLine(content) {
+  const paragraphs = String(content ?? '').split(/\r?\n\s*\r?\n/).map(text => text.trim()).filter(text => text && !text.startsWith('#'));
+  const plain = (paragraphs[0] ?? '').replace(/^\d+(\.\d+)*\.?\s+/, '').replace(/[*_`>]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+  const sentence = plain.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? plain;
+  return sentence.length > 180 ? sentence.slice(0, 177).trimEnd() + '…' : sentence;
+}
+
+function sectionLinks(state, section) {
   const links = state.phase1.links ?? [];
-  const riskIds = [...new Set(links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && link.toId === section.id).map(link => link.fromId))];
-  const controlIds = [...new Set(links.filter(link => link.fromType === 'policy' && link.fromId === section.id && link.toType === 'control').map(link => link.toId))];
+  return {
+    riskIds: [...new Set(links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && link.toId === section.id).map(link => link.fromId))],
+    controlIds: [...new Set(links.filter(link => link.fromType === 'policy' && link.fromId === section.id && link.toType === 'control').map(link => link.toId))],
+  };
+}
+
+const contextNote = 'Seção de contexto: aplica-se a todos os riscos';
+
+function summaryTags({ riskIds, controlIds }) {
+  const tag = (id, kind) => `<span class="policy-tag policy-tag-${kind} business-id">${escape(id)}</span>`;
+  return `<span class="policy-section-tags" aria-label="Vínculos da seção">${riskIds.length ? riskIds.map(id => tag(id, 'risk')).join('')
+    : '<span class="policy-tag policy-tag-context">Todos os riscos</span>'}${controlIds.map(id => tag(id, 'control')).join('')}</span>`;
+}
+
+function renderRelations(state, section, highlight = false) {
+  const { riskIds, controlIds } = sectionLinks(state, section);
   const chips = (type, ids) => ids.length ? ids.map(id => {
     const reference = type === 'risk' ? (state.risks ?? []).find(item => item.id === id) :
       (state.phase1.catalog.isoControls ?? []).find(item => item.id === id);
     const label = reference?.name ?? reference?.title ?? id;
     return `<a class="policy-chip business-id" href="${escape(interactionRecordHref(type, id))}" aria-label="${escape(id + ' · ' + label)}"
       ${infoTipAttributes({ title: id, short: label, description: reference?.intent ?? reference?.description })}>${escape(id)}</a>`;
-  }).join('') : '<span class="muted">Sem vínculo registrado</span>';
-  return `<dl class="policy-relations"${highlight ? ' data-tour-target="policy-links"' : ''}><div><dt>Riscos relacionados</dt><dd>${chips('risk', riskIds)}</dd></div>
+  }).join('') : '<span class="muted">Sem controle vinculado</span>';
+  return `<dl class="policy-relations"${highlight ? ' data-tour-target="policy-links"' : ''}><div><dt>Riscos relacionados</dt><dd>${riskIds.length ? chips('risk', riskIds) : `<span class="muted">${contextNote}</span>`}</dd></div>
     <div><dt>Controles ISO</dt><dd>${chips('control', controlIds)}</dd></div></dl>`;
 }
 
@@ -129,10 +153,13 @@ function renderSection(state, model, active, guided) {
   const modelVersion = versions.at(-1);
   const previous = draft && !legacy?.combined ? versions.find(item => item.label.startsWith('Legado')) : null;
   const focus = section.id === active;
+  const own = current !== modelVersion;
   return `<article id="policy-${escape(section.id)}" class="card policy-section" data-policy-section="${escape(section.id)}">
-    <details data-policy-panel${focus ? ' open' : ''}>
-      <summary><span class="policy-section-code business-id" data-policy-mark>${escape(section.id)}</span>
-        <span class="policy-section-heading" data-policy-mark>${escape(section.title)}</span><span class="policy-section-version">${escape(current.label)}</span></summary>
+    <details data-policy-panel${focus || (readingMode && !guided) ? ' open' : ''}>
+      <summary><span class="policy-section-title"><span class="policy-section-code business-id" data-policy-mark>${escape(section.id)}</span>
+        <span class="policy-section-heading" data-policy-mark>${escape(section.title)}</span>${own ? `<span class="policy-section-version">${escape(current.label)}</span>` : ''}</span>
+        <span class="policy-section-line">${escape(policySummaryLine(current.content))}</span>
+        ${summaryTags(sectionLinks(state, section))}</summary>
       <div class="policy-section-body">
         ${renderText(current, focus)}
         ${current !== modelVersion ? `<details class="policy-archive" data-policy-secondary><summary>Consultar texto de referência da minuta v0.9</summary>${renderText(modelVersion)}</details>` : ''}
@@ -142,7 +169,7 @@ function renderSection(state, model, active, guided) {
         ${guided && focus ? tourComparison(versions) : ''}
         ${renderVersionList(versions, section.id)}
         ${guided ? '' : `<div class="policy-section-actions">${comparisonButton(versions, section.id)}${state.readOnly ? '' :
-          `<button type="button" class="btn primary" data-action="edit-policy-section" data-id="${escape(section.id)}">Editar seção</button>`}</div>`}
+          `<button type="button" class="btn" data-action="edit-policy-section" data-id="${escape(section.id)}">Editar seção</button>`}</div>`}
       </div>
     </details>
   </article>`;
@@ -161,6 +188,15 @@ function renderCombinedLegacy(combined, active) {
   </article>`;
 }
 
+export function policyVersionContexts(state) {
+  const sections = (state.phase1?.catalog?.policySections ?? []).toSorted((a, b) => a.id.localeCompare(b.id));
+  const contexts = sections.map(section => ({ id: section.id, title: section.title, versions: policySectionState(state, section.id).versions }));
+  for (const document of (state.documents ?? []).filter(item => item.kind === 'policy' && item.data.section === 0)) {
+    contexts.push({ id: 'legacy~' + document.id, title: 'Objetivo e abrangência · registro legado', versions: documentVersions(state, document, true) });
+  }
+  return contexts.filter(context => context.versions.length > 1);
+}
+
 export function renderPolicyView(state, route, { guided = false, about = { toggle: '', panel: '' } } = {}) {
   const sections = (state.phase1?.catalog?.policySections ?? []).toSorted((a, b) => a.id.localeCompare(b.id));
   if (!sections.length) {
@@ -175,7 +211,11 @@ export function renderPolicyView(state, route, { guided = false, about = { toggl
   const query = route.query?.get('q')?.slice(0, 100) ?? '';
   const historyNote = (state.documents ?? []).some(item => item.kind === 'policy-approval') ?
     '<p class="muted text-sm">Existe um registro histórico de aprovação simulada da política anterior.</p>' : '';
-  return `<div class="policy-workspace" data-policy-view data-policy-target="${escape(target ?? '')}">
+  const versioned = !guided && policyVersionContexts(state).length > 0;
+  const tools = `<div class="policy-tools" role="group" aria-label="Ferramentas da política">
+    ${versioned ? '<button class="btn small" type="button" data-action="compare-policy-versions">Comparar versões</button><button class="btn small" type="button" data-action="policy-history">Histórico de versões</button>' : ''}
+    <button class="btn small" type="button" data-policy-reading aria-pressed="${readingMode}">Modo leitura</button></div>`;
+  return `<div class="policy-workspace${readingMode && !guided ? ' policy-reading-mode' : ''}" data-policy-view data-policy-target="${escape(target ?? '')}">
     <header class="page-head policy-title"><div><span class="eyebrow">PROJETO 02 · DIRETRIZES DE SEGURANÇA</span>
       <h1>Política de Segurança da Informação</h1><p class="policy-seal" data-tour-target="policy-title"><span>${seal}</span></p>${historyNote}</div>
       <div class="head-actions">${about.toggle}${projectExportButtons('policy')}</div></header>
@@ -189,7 +229,7 @@ export function renderPolicyView(state, route, { guided = false, about = { toggl
         <div class="card policy-toolbar" role="search" aria-label="Buscar na política"><div class="policy-search-field"><label for="policy-query">Buscar na política</label>
           <div class="policy-search-input"><input id="policy-query" type="search" placeholder="Rotulagem, autenticação…" maxlength="100" value="${escape(query)}" data-policy-query>
           <button class="btn small" type="button" data-policy-clear${query ? '' : ' hidden'}>Limpar</button></div></div>
-          <button class="btn small" type="button" data-policy-expand>Expandir todas</button>
+          <div class="policy-toolbar-actions"><button class="btn small" type="button" data-policy-expand>Expandir todas</button>${guided ? '' : tools}</div>
           <p class="policy-search-status muted" role="status" data-policy-count>${plural(sections.length, 'seção', 'seções')}</p></div>
         <section class="card card-body empty" data-policy-empty hidden><h2>Nenhum resultado</h2><p>O termo pesquisado não aparece nas seções da política.</p><button type="button" class="btn small" data-policy-clear>Limpar busca</button></section>
         <div class="policy-sections">${sections.map(item => renderSection(state, policySectionState(state, item.id), active, guided)).join('')}
@@ -317,10 +357,20 @@ export function installPolicyView(root) {
     filter(container, true);
   });
   root.addEventListener('click', event => {
-    const button = event.target.closest('[data-policy-nav], [data-policy-clear], [data-policy-expand]');
+    const button = event.target.closest('[data-policy-nav], [data-policy-clear], [data-policy-expand], [data-policy-reading]');
     const container = view();
     if (!button || !container) return;
-    if (button.hasAttribute('data-policy-clear')) {
+    if (button.hasAttribute('data-policy-reading')) {
+      readingMode = !readingMode;
+      container.classList.toggle('policy-reading-mode', readingMode);
+      button.setAttribute('aria-pressed', String(readingMode));
+      // Entrar abre todas as seções; sair devolve cada seção ao estado anterior.
+      for (const item of container.querySelectorAll('[data-policy-panel]')) {
+        if (readingMode) { item.dataset.policyBeforeReading = item.open ? 'open' : 'closed'; item.open = true; }
+        else if (item.dataset.policyBeforeReading) { item.open = item.dataset.policyBeforeReading === 'open'; delete item.dataset.policyBeforeReading; }
+      }
+      expandLabel(container);
+    } else if (button.hasAttribute('data-policy-clear')) {
       const input = container.querySelector('[data-policy-query]');
       input.value = '';
       filter(container, true);

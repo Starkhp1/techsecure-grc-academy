@@ -14,11 +14,12 @@ import {renderRiskMatrix,renderRiskDistribution,renderNistRadar,renderNistBars} 
 import {installRiskMatrixInteractions} from './risk-matrix-interactions.js';
 import {matrixFilterKeys,matrixFilterOptions,matrixHref,matrixMode,matrixReturnHref,matrixRiskRows,matrixRoutes,matrixSelection} from './risk-matrix-view.js';
 import {infoTipAttributes,installInteractions,renderInteractionRecord} from './interactions.js';
-import {dataGridRows,initDataGrids} from './data-grid.js';
+import {dataGridRows,fitDataGrids,initDataGrids} from './data-grid.js';
+import {changeEntities,groupChanges} from './change-groups.js';
 import {gridRows,gridTypes,renderWorkspaceGrid,workspaceGridColumns} from './grid-views.js';
 import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology} from './risk-project.js';
 import {renderRiskRelations} from './risk-relations.js';
-import {installPolicyView,policyComparisonState,policyOrigins,policySectionHref,policySectionState,renderPolicyView,renderStoredPolicyVersion} from './policy-view.js';
+import {installPolicyView,policyComparisonState,policyOrigins,policyVersionContexts,policySectionHref,policySectionState,renderPolicyView,renderStoredPolicyVersion} from './policy-view.js';
 import {renderPolicyDiff} from './policy-diff.js';
 import {renderAuditForm,renderAuditHistory,renderAuditMetrics,renderAuditProject} from './audit-project.js';
 import {renderNistForm,renderNistMetrics,renderNistProject} from './nist-project.js';
@@ -220,7 +221,7 @@ function matrixContent(){
     missing:query.get('missing')==='1',riskHref:href,
     filters:Object.fromEntries(matrixFilterKeys.map(key=>[key,query.get(key)])),filterOptions:matrixFilterOptions(S),
     riskDetailHref:(risk,position)=>'#/risk/'+encodeURIComponent(risk.id)+'?'+new URLSearchParams({matrix:href({...position,risk:risk.id})}),
-    layout:name==='matriz'||name==='risks'?'project':'compact',guided:tour.active,
+    layout:name==='matriz'||name==='risks'?'project':'compact',guided:tour.active,readOnly:Boolean(S.readOnly),
   });
   return html+(!tour.active && ['dashboard','portfolio'].includes(name) && matrixSelection(query)
     ? `<div class="matrix-selection-table spaced">${tableGrid('riscos','Riscos do recorte da matriz')}</div>` : '');
@@ -269,7 +270,7 @@ function journey(){
   if(route.id==='cronograma')return renderStudySchedule(S,heading);
   return heading('APRENDER · PRATICAR · EVOLUIR','Minha jornada de aprendizagem','Quatro projetos para praticar GRC e montar um portfólio educacional.',
     '<a class="btn primary" href="#/journey/cronograma">Cronograma de 7 dias</a><a class="btn" href="#/history">Histórico de atividades</a>')+
-    `<div class="grid2">${renderProjectCards(S,icon)}</div><section class="card spaced"><div class="card-head"><h2>Registros de estudo</h2></div>
+    `<div class="grid2">${renderProjectCards(S,icon,false,'study')}</div><section class="card spaced"><div class="card-head"><h2>Registros de estudo</h2></div>
     <div class="card-body">${renderReadingProgress(S)}</div></section>`;
 }
 function riskTabs(id){return `<div class="risk-tabs">${S.risks.filter(r=>r.training).map(r=>`<a class="risk-tab ${r.id===id?'active':''}" href="#/exercise/${r.id}">${r.stage===4?icon('check'):r.id===id?'<span class="dot"></span>':''}${r.id}</a>`).join('')}</div>`}
@@ -472,7 +473,15 @@ function reports(){
     <div class="row">${publicMode?downloadLinks(kind,'small'):exportButton(kind,'Exportar','small')+(kind==='policy'?exportButton('policy','DOCX','small','docx'):'')}</div></div>`).join('')}</section>`;
 }
 function portfolio(){return renderPortfolio(S,{heading,field,btn,icon,status,matrix},{guided:tour.active,noticeInLayout:demoMode})}
-function history(){const risk=route.query.get('risk')||'',historical=S.risks.filter(r=>r.training&&r.stage===4&&(!risk||r.id===risk)),attempts=S.attempts.filter(a=>!risk||a.riskId===risk);return heading('RASTREABILIDADE DA APRENDIZAGEM','Histórico de atividades','Respostas, correções e etapas concluídas preservadas.')+'<section class="card"><div class="card-head"><h2>Exercícios concluídos</h2><a href="#/history" class="link tiny">Todos os registros</a></div><div class="table-wrap"><table><thead><tr><th>EXERCÍCIO</th><th>STATUS</th><th>ORIGEM</th></tr></thead><tbody>'+historical.map(r=>'<tr><td><a class="link" href="#/exercise/'+r.id+'"><strong>'+r.id+' · '+e(r.name)+'</strong></a></td><td>'+status('Concluído')+'</td><td>'+e(r.educationalCompletion?.source||r.source||'Não informada')+'</td></tr>').join('')+'</tbody></table></div></section><section class="card spaced"><div class="card-head"><h2>Tentativas e correções</h2><span>'+plural(attempts.length,'tentativa')+'</span></div><div class="table-wrap"><table><thead><tr><th>RISCO / ETAPA</th><th>DATA</th><th>PARECER</th><th>FONTE</th><th></th></tr></thead><tbody>'+attempts.slice().reverse().map(a=>{const ev=evaluation(a);return '<tr><td><strong>'+a.riskId+'</strong><span class="sub">'+S.meta.stages[a.stage]+'</span></td><td>'+date(a.createdAt)+'</td><td>'+(ev?(ev.data.ready?'Pronto para continuar':'Ajustes necessários'):'Aguardando correção')+'</td><td>'+e(ev?.source||'—')+'</td><td>'+btn('Respostas e correções','attempt','data-id="'+a.id+'"','small')+'</td></tr>'}).join('')+'</tbody></table>'+(attempts.length?'':empty('As tentativas enviadas aparecem nesta lista.','Minha Jornada reúne os exercícios disponíveis.','<a class="btn small" href="#/journey">Abrir Minha Jornada</a>'))+'</div></section>'+tutorHistoryPanel(S,risk)+'<section class="card spaced"><div class="card-head"><h2>Registro de alterações</h2></div>'+S.changes.slice(0,30).map(c=>'<div class="list-item"><div><h3>'+e(c.entity)+' · '+e(c.action)+'</h3><p>'+date(c.createdAt)+'</p></div>'+btn('Detalhes','change','data-id="'+c.id+'"','small')+'</div>').join('')+'</section>'+(risk?'':legacyRecordsCard())}
+function changeLog(){
+  // Entradas do mesmo minuto com a mesma ação aparecem juntas; cada registro continua acessível em "Ver detalhes".
+  return groupChanges(S.changes,30).map(g=>{
+    if(g.items.length===1){const c=g.items[0];return '<div class="list-item"><div><h3>'+e(c.entity)+' · '+e(c.action)+'</h3><p>'+date(c.createdAt)+'</p></div>'+btn('Detalhes','change','data-id="'+c.id+'"','small')+'</div>'}
+    return '<div class="list-item change-group" data-change-group><div><h3>'+e(changeEntities(g.items))+' · '+e(g.action)+'</h3><p>'+date(g.createdAt)+' · '+plural(g.items.length,'registro')+' no mesmo minuto</p>'+
+      '<details class="change-group-details"><summary>Ver detalhes</summary><ul>'+g.items.map(c=>'<li><span>'+e(c.entity)+'</span>'+btn('Detalhes','change','data-id="'+c.id+'"','small')+'</li>').join('')+'</ul></details></div></div>';
+  }).join('')
+}
+function history(){const risk=route.query.get('risk')||'',historical=S.risks.filter(r=>r.training&&r.stage===4&&(!risk||r.id===risk)),attempts=S.attempts.filter(a=>!risk||a.riskId===risk);return heading('RASTREABILIDADE DA APRENDIZAGEM','Histórico de atividades','Respostas, correções e etapas concluídas preservadas.')+'<section class="card"><div class="card-head"><h2>Exercícios concluídos</h2><a href="#/history" class="link tiny">Todos os registros</a></div><div class="table-wrap"><table><thead><tr><th>EXERCÍCIO</th><th>STATUS</th><th>ORIGEM</th></tr></thead><tbody>'+historical.map(r=>'<tr><td><a class="link" href="#/exercise/'+r.id+'"><strong>'+r.id+' · '+e(r.name)+'</strong></a></td><td>'+status('Concluído')+'</td><td>'+e(r.educationalCompletion?.source||r.source||'Não informada')+'</td></tr>').join('')+'</tbody></table></div></section><section class="card spaced"><div class="card-head"><h2>Tentativas e correções</h2><span>'+plural(attempts.length,'tentativa')+'</span></div><div class="table-wrap"><table><thead><tr><th>RISCO / ETAPA</th><th>DATA</th><th>PARECER</th><th>FONTE</th><th></th></tr></thead><tbody>'+attempts.slice().reverse().map(a=>{const ev=evaluation(a);return '<tr><td><strong>'+a.riskId+'</strong><span class="sub">'+S.meta.stages[a.stage]+'</span></td><td>'+date(a.createdAt)+'</td><td>'+(ev?(ev.data.ready?'Pronto para continuar':'Ajustes necessários'):'Aguardando correção')+'</td><td>'+e(ev?.source||'—')+'</td><td>'+btn('Respostas e correções','attempt','data-id="'+a.id+'"','small')+'</td></tr>'}).join('')+'</tbody></table>'+(attempts.length?'':empty('As tentativas enviadas aparecem nesta lista.','Minha Jornada reúne os exercícios disponíveis.','<a class="btn small" href="#/journey">Abrir Minha Jornada</a>'))+'</div></section>'+tutorHistoryPanel(S,risk)+'<section class="card spaced"><div class="card-head"><h2>Registro de alterações</h2></div>'+changeLog()+'</section>'+(risk?'':legacyRecordsCard())}
 // Registros da versão anterior da Academy: consultados a partir do Histórico, fora das abas dos projetos.
 function legacyRecordsCard(){const audit=S.documents.filter(d=>d.kind==='audit'||d.kind==='audit-plan').length,nist=S.documents.filter(d=>d.kind==='nist').length;if(!audit&&!nist)return '';return `<section class="card spaced"><div class="card-head"><div><h2>Registros legados</h2><p>Documentos da versão anterior da Academy, preservados para consulta.</p></div></div><div class="card-body row wrap">${audit?`<a class="btn small" href="#/audit?view=registros">Auditoria · ${plural(audit,'registro')}</a>`:''}${nist?`<a class="btn small" href="#/nist?view=registros">NIST · ${plural(nist,'avaliação registrada','avaliações registradas')}</a>`:''}</div></section>`}
 function settings(){return heading('PREFERÊNCIAS E ADMINISTRAÇÃO','Configurações','Perfil, critérios didáticos, usuários e dados locais.',btn(icon('logout')+' Sair','logout'))+`<div class="grid2"><div class="stack"><section class="card"><div class="card-head"><h2>Meu perfil</h2>${status(S.user.role==='admin'?'Administrador':'Participante','teal')}</div><form data-form="profile"><div class="card-body">${field('Nome no portfólio','name',S.settings.profile.name||S.user.name,'text','Este campo altera a apresentação do portfólio.','required')}${field('Apresentação profissional','presentation',S.settings.profile.presentation||'')}${field('Lições aprendidas','lessons',S.settings.profile.lessons||'')}</div><div class="form-footer"><button class="btn primary" type="submit">Salvar perfil</button></div></form></section><section class="card"><div class="card-head"><h2>Dados e recuperação</h2>${icon('lock')}</div><div class="card-body"><p class="text-sm muted">Os registros são salvos em um banco SQLite local. Backups automáticos são criados ao iniciar e a cada 24 horas de execução.</p><div class="row wrap spaced">${S.user.role==='admin'?btn(icon('save')+' Criar backup do banco','backup'):''}${btn(icon('download')+' Exportar dados GRC (JSON)','json')}</div><div class="notice spaced">O JSON reúne dados de GRC para consulta. ${exportPrivacyNote} Use o backup do banco para recuperação da instalação.</div></div></section><section class="card"><div class="card-head"><h2>Alterar minha senha</h2></div><form data-form="password"><div class="card-body">${field('Senha atual','currentPassword','','password','','required autocomplete="current-password"')}${field('Nova senha','newPassword','','password','Use pelo menos 10 caracteres.','required minlength="10" maxlength="256" autocomplete="new-password"')}</div><div class="form-footer"><button class="btn" type="submit">Alterar senha</button></div></form></section></div><div class="stack">${S.user.role==='admin'?`<section class="card"><div class="card-head"><h2>Escala de riscos</h2>${status('Versão '+S.settings.criteria.version,'blue')}</div><form data-form="criteria"><div class="card-body"><p class="muted text-sm" style="margin-bottom:20px">Defina os limites superiores. Pontuação = probabilidade × impacto. Alterações geram uma nova versão e preservam as rubricas históricas.</p><div class="grid3">${field('Baixo até','low',S.settings.criteria.low,'number','','required min="1" max="22"')}${field('Moderado até','moderate',S.settings.criteria.moderate,'number','','required min="2" max="23"')}${field('Alto até','high',S.settings.criteria.high,'number','','required min="3" max="24"')}</div><div class="notice">Escala didática. Não obrigatória pelas normas ISO. Crítico: acima do limite alto até 25.</div></div><div class="form-footer"><button type="submit" class="btn">Salvar nova versão</button></div></form></section>`:''}</div></div>${S.user.role==='admin'?`<section class="card spaced"><div class="card-head"><div><h2>Usuários e revisão manual</h2><p>Somente administradores podem registrar correções manuais e criar usuários.</p></div>${btn(icon('plus')+' Novo usuário','new-user','','primary')}</div><div class="table-wrap"><table><thead><tr><th>NOME</th><th>LOGIN</th><th>PERFIL</th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${e(u.name)}</td><td>${e(u.username)}</td><td>${status(u.role==='admin'?'Administrador':'Participante',u.role==='admin'?'teal':'blue')}</td></tr>`).join('')}</tbody></table></div><div class="card-head"><h3>Tentativas aguardando revisão</h3></div>${S.pendingReviews.length?S.pendingReviews.map(a=>`<div class="list-item"><div><h3>${e(a.student)} · ${a.risk_id}</h3><p>${S.meta.stages[a.stage]} · ${date(a.created_at)}</p></div>${btn('Avaliar manualmente','admin-review',`data-id="${a.id}"`,'small')}</div>`).join(''):empty('A fila de revisão está vazia.','Novas tentativas submetidas para parecer manual aparecem aqui.','<a class="btn small" href="#/history">Consultar histórico</a>')}</section>`:''}${S.user.role==='admin'&&S.pendingDocuments?.length?`<section class="card spaced"><div class="card-head"><h2>Documentos aguardando revisão</h2></div>${S.pendingDocuments.map(d=>`<div class="list-item"><div><h3>${e(d.student)} · ${e(d.kind)}</h3><p>Versão ${d.version}</p></div>${btn('Avaliar documento','admin-document-review',`data-id="${d.id}"`,'small')}</div>`).join('')}</section>`:''}<section class="card spaced"><div class="card-head"><h2>Referências e metodologia</h2></div><div class="card-body"><div class="row wrap"><a class="link text-sm" href="https://www.iso.org/standard/27001" target="_blank" rel="noopener">ISO/IEC 27001:2022 ↗</a><a class="link text-sm" href="https://www.iso.org/standard/75652.html" target="_blank" rel="noopener">ISO/IEC 27002:2022 ↗</a><a class="link text-sm" href="https://www.iso.org/standard/80585.html" target="_blank" rel="noopener">ISO/IEC 27005:2022 ↗</a><a class="link text-sm" href="https://doi.org/10.6028/NIST.CSWP.29" target="_blank" rel="noopener">NIST CSF 2.0 ↗</a></div><p class="muted tiny spaced">O acompanhamento educacional usa correções qualitativas por critério e confirmação do participante. A escala NIST didática não equivale aos Tiers oficiais. O aplicativo não substitui os textos oficiais das normas.</p></div></section>`}
@@ -512,6 +521,7 @@ function render(scrollPolicy=true,tourFocus=false){
   syncPolicyView({scroll:scrollPolicy});
   tour.mount({root,host:$('#tour-root'),focus:tourFocus});
   mountRiskMatrices();
+  fitDataGrids(root);
   // CSV do menu Exportar: aparece só quando a tela tem uma tabela que exporta CSV.
   const csvGrid=Boolean(root.querySelector?.('[data-grid-command="csv"]'));
   for(const item of root.querySelectorAll?.('[data-export-csv]')??[])item.hidden=!csvGrid;
@@ -595,14 +605,30 @@ function comparisonContent(before,after){
   ${renderPolicyDiff(before.content,after.content)}`;
 }
 function comparePolicyVersions(id){
+ // Pela barra de ferramentas (sem seção): usa a seção em destaque no sumário ou a primeira com mais de uma versão.
+ const contexts=policyVersionContexts(S);
+ if(!id){
+  const active=root.querySelector?.('.policy-toc [aria-current="location"]')?.dataset.policyNav;
+  id=(contexts.find(context=>context.id===active)??contexts[0])?.id;
+ }
  const section=policyComparisonState(S,id);
  if(!section||section.versions.length<2)return;
  const [after,before]=section.versions;
  const options=section.versions.map(version=>[version.id,version.label]);
- modal(`Comparar versões · ${section.title}`,`<form data-form="policy-compare" data-id="${e(id)}">
+ const chooser=contexts.length>1?`<label class="field"><span>Seção</span><select data-policy-compare-section>${contexts.map(context=>`<option value="${e(context.id)}"${context.id===id?' selected':''}>${e(context.title)}</option>`).join('')}</select></label>`:'';
+ modal(`Comparar versões · ${section.title}`,`${chooser}<form data-form="policy-compare" data-id="${e(id)}">
   <div class="grid2">${select('Versão anterior','before',options,before.id,'required')}${select('Versão revisada','after',options,after.id,'required')}</div>
   <button class="btn primary" type="submit">Comparar</button></form>
   <div id="policy-comparison" class="spaced" aria-live="polite">${comparisonContent(before,after)}</div>`,true);
+}
+function policyHistory(){
+ const contexts=policyVersionContexts(S);
+ modal('Histórico de versões da política',contexts.length?`<p class="muted text-sm">Seções com mais de uma redação registrada. A minuta de referência v0.9 continua disponível em cada seção.</p>
+  <div class="policy-history-list">${contexts.map(context=>`<section class="policy-history-item"><div class="row between wrap"><h3>${e(context.title)}</h3>
+   <button type="button" class="btn small" data-action="compare-policy-versions" data-id="${e(context.id)}">Comparar versões</button></div>
+   <ul>${context.versions.map(version=>`<li><div><strong>${e(version.label)}</strong><small>${e(version.origin)}</small></div>
+    <button type="button" class="btn small" data-action="view-policy-version" data-id="${e(context.id)}" data-version="${e(version.id)}">Ver texto</button></li>`).join('')}</ul></section>`).join('')}</div>`
+  :'<p class="muted">Todas as seções estão na minuta de referência v0.9. Uma edição salva cria a próxima versão.</p>',true);
 }
 function viewPolicyVersion(id,versionId){
  const section=policyComparisonState(S,id);
@@ -709,6 +735,7 @@ case 'assess-residual':assessResidual(S.risks.find(r=>r.id===id));return;
  case 'edit-plan':editPlan(id,d.risk);return;
 case 'edit-policy-section':editPolicySection(id);return;
  case 'compare-policy-versions':comparePolicyVersions(id);return;
+ case 'policy-history':policyHistory();return;
  case 'view-policy-version':viewPolicyVersion(id,d.version);return;
 case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
  case 'edit-audit-criterion':openAuditForm('audit-criterion',id);return;
@@ -806,6 +833,7 @@ document.addEventListener('click',async event=>{
 });
 document.addEventListener('change',event=>{
   const input=event.target;
+  if(input.matches?.('[data-policy-compare-section]')){comparePolicyVersions(input.value);return}
   const matrixFilter=input.dataset?.matrixFilter;
   if(matrixFilterKeys.includes(matrixFilter)){
     const query=new URLSearchParams(route.query);

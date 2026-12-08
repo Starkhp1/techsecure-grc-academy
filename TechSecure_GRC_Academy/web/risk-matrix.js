@@ -60,13 +60,38 @@ const defaultRiskDetailHref = risk => '#/risk/' + encodeURIComponent(risk.id);
 const formula = ({ probability, impact, score }) => `P${probability} × I${impact} = ${score}`;
 const coordinate = ({ probability, impact }) => `P${probability} × I${impact}`;
 
+const exportTools = `<div class="rm-export">
+      <button type="button" class="btn small rm-export-toggle" data-matrix-export aria-expanded="false" aria-controls="risk-matrix-downloads">Exportar</button>
+      <div class="rm-downloads" id="risk-matrix-downloads"><button type="button" class="btn small" data-matrix-csv>Baixar dados</button><button type="button" class="btn small" data-matrix-png>Baixar imagem (PNG)</button></div>
+    </div>`;
+
+// Versão compacta (Dashboard e Portfólio): sem modos nem filtros; a matriz completa fica no Projeto 1.
+function compactControls(fullHref) {
+  return `<div class="rm-tools rm-tools-compact"><a class="link rm-full-link" href="${escape(fullHref)}">Abrir matriz completa</a>${exportTools}</div>`;
+}
+
+// Sem avaliação residual registrada, os modos Residual e Comparar mostram um convite no lugar da grade vazia.
+function residualInvite(risks, criteria, mode, riskHref, readOnly) {
+  const ranked = risks.map(risk => ({ risk, position: factorPosition(risk) }))
+    .filter(item => item.position)
+    .map(item => ({ ...item, level: riskLevel(item.position.probability, item.position.impact, criteria) }))
+    .sort((a, b) => b.level.score - a.level.score || String(a.risk.id).localeCompare(String(b.risk.id)))
+    .slice(0, 3);
+  const purpose = mode === 'compare'
+    ? 'A comparação mostra o deslocamento de cada risco entre a posição inerente e a residual.'
+    : 'A grade residual mostra a posição de cada risco depois do tratamento.';
+  const next = readOnly
+    ? 'Nesta simulação ainda não há avaliação residual registrada. A ficha de cada risco explica o critério.'
+    : 'Ainda não há avaliação residual registrada. Comece pelos riscos de maior nível.';
+  return `<div class="rm-invite" data-matrix-invite><h3>Nenhuma avaliação residual registrada</h3><p>${purpose} ${next}</p>
+    ${ranked.length ? `<ul>${ranked.map(({ risk, level }) => `<li><a class="btn small${readOnly ? '' : ' primary'}" href="${escape(riskHref(risk, { mode }))}">${readOnly ? 'Ver a ficha do' : 'Avalie o residual do'} ${escape(risk.id)}</a>
+      <span>${escape(risk.name ?? '')} · ${level.score}/25 · ${escape(level.label)}</span></li>`).join('')}</ul>` : ''}</div>`;
+}
+
 function controls(mode, href, filters, filterOptions) {
   return `<div class="rm-tools"><nav class="rm-modes" aria-label="Modo da matriz">${modes.map(([key, label]) =>
     `<a data-matrix-mode="${key}" href="${escape(href({ mode: key }))}"${key === mode ? ' aria-current="location"' : ''}>${label}</a>`).join('')}</nav>
-    <div class="rm-export">
-      <button type="button" class="btn small rm-export-toggle" data-matrix-export aria-expanded="false" aria-controls="risk-matrix-downloads">Exportar</button>
-      <div class="rm-downloads" id="risk-matrix-downloads"><button type="button" class="btn small" data-matrix-csv>Baixar dados</button><button type="button" class="btn small" data-matrix-png>Baixar imagem (PNG)</button></div>
-    </div></div>
+    ${exportTools}</div>
     <div class="rm-filters" role="group" aria-label="Filtros rápidos da matriz">${filterLabels.map(([key, label]) => {
       const options = (filterOptions[key] ?? []).map(option => typeof option === 'string' ? { value: option, label: option } : option);
       return `<label><span>${label}</span><select data-matrix-filter="${key}"><option value="">Todos</option>${options.map(option =>
@@ -204,7 +229,7 @@ function alternative(model, href, riskHref, mode) {
 export function renderRiskMatrix(options = {}) {
   const { risks = [], criteria = DEFAULT_CRITERIA, probability, impact, filters = {}, filterOptions = {}, selectedRisk,
     missing = false, guided = false, riskHref: href = defaultHref, riskDetailHref: riskHref = defaultRiskDetailHref,
-    tipAttrs = infoTipAttributes } = options;
+    tipAttrs = infoTipAttributes, fullHref = '#/matriz', readOnly = false } = options;
   const layout = !guided && options.layout === 'project' ? 'project' : 'compact';
   const mode = modes.some(([key]) => key === options.mode) ? options.mode : 'inherent';
   const model = buildRiskMatrix(risks, criteria, mode);
@@ -220,21 +245,21 @@ export function renderRiskMatrix(options = {}) {
   });
   const outsideHref = options.missingHref ?? href({ mode, missing: true });
   const [pLabels, iLabels] = axes();
+  const invite = (mode === 'residual' && !model.positioned) || (mode === 'compare' && !model.comparisons.length)
+    ? residualInvite(risks, criteria, mode, riskHref, readOnly) : '';
   return `<div class="grc-chart grc-risk-matrix" data-risk-matrix data-matrix-layout="${layout}" data-matrix-view="${mode}"><div class="rm-main">
-    ${guided ? '' : controls(mode, href, filters, filterOptions)}
+    ${guided ? '' : layout === 'compact' ? compactControls(fullHref) : controls(mode, href, filters, filterOptions)}
     <p class="rm-meta"><span>Escala educacional de 1 a 5</span><strong>${countText(model.total)} no recorte</strong></p>
-    <div class="rm-board-shell"><div class="rm-board" data-tour-target="risks-matrix"><span class="rm-p-title">Probabilidade</span>
+    ${invite || `<div class="rm-board-shell"><div class="rm-board" data-tour-target="risks-matrix"><span class="rm-p-title">Probabilidade</span>
       <div class="rm-y-axis" aria-hidden="true">${pLabels}</div><div class="rm-plot">
       <div class="grc-matrix-grid" role="group" aria-label="Matriz de probabilidade e impacto em escala de um a cinco" data-matrix-grid>
        ${model.cells.map(cell => renderCell(cell, { criteria, mode, href, riskHref, tipAttrs, selected, selectedRisk, firstFocus, byPosition })).join('')}
       </div>${comparisonVectors(model.comparisons)}</div><div class="rm-x-axis" aria-hidden="true">${iLabels}</div><span class="rm-i-title">Impacto</span></div></div>
     ${legend(bands, model.cells)}
-    <p class="grc-chart-summary rm-summary" aria-live="polite">${countText(model.positioned)} na matriz${breakdown.length ? `: ${breakdown.join(', ')}` : ''}.</p>
-    ${mode === 'compare' ? `<p class="grc-chart-summary">A contagem usa posições inerentes. ${model.comparisons.length
-      ? 'As setas indicam o destino residual registrado. Os anéis indicam posições iguais.'
-      : 'Nenhum risco tem posições inerente e residual registradas para comparar.'}</p>` : ''}
+    <p class="grc-chart-summary rm-summary" aria-live="polite">${countText(model.positioned)} na matriz${breakdown.length ? `: ${breakdown.join(', ')}` : ''}.</p>`}
+    ${mode === 'compare' && model.comparisons.length ? '<p class="grc-chart-summary">A contagem usa posições inerentes. As setas indicam o destino residual registrado. Os anéis indicam posições iguais.</p>' : ''}
     ${model.omitted.length ? `<p class="grc-chart-summary">${mode === 'residual' ? countText(model.omitted.length) + ' sem avaliação residual.' : countText(model.omitted.length) + ' fora da matriz por falta de probabilidade ou impacto.'} <a class="link" data-matrix-missing aria-expanded="${missing}" href="${escape(outsideHref)}">${mode === 'residual' ? 'Sem avaliação residual' : 'Listar riscos fora da matriz'}</a></p>` : ''}
-    ${scaleKey()}</div>
+    ${invite ? '' : scaleKey()}</div>
     ${detailPanel(selected, missing, model.omitted, { href, mode, keyRisk: selectedRisk, riskHref, layout })}
     ${guided ? '' : alternative(model, href, riskHref, mode)}</div>`;
 }
