@@ -15,7 +15,7 @@ test('Atualizador preserva conta, rascunho e segredos locais, com backup antes d
  const draft={stage:0,answers:{fields:['Computadores do meu rascunho','','','','']},savedAt:new Date().toISOString()};store.run('INSERT INTO exercise_states VALUES(?,?,?)',user.id,'R-07',JSON.stringify(draft));
  const risks=store.state(user.id).risks;const hash=store.one('SELECT password_hash FROM users WHERE id=?',user.id).password_hash;
  store.db.exec('DROP TABLE tutor_messages');store.close();writeFileSync(path.join(target,'.data','marker.key'),'segredo-local-de-teste');
- const script=fileURLToPath(new URL('../scripts/update.ps1',import.meta.url));const result=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Destination',target],{encoding:'utf8',timeout:30000});
+ const script=fileURLToPath(new URL('../scripts/update.ps1',import.meta.url));const result=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Destination',target],{encoding:'utf8',timeout:30000,env:{...process.env,TECHSECURE_NODE:process.execPath}});
  assert.equal(result.status,0,result.stderr||result.stdout);assert(readFileSync(path.join(target,'web','tutor.js'),'utf8').includes('tutorPanel'));assert.equal(readFileSync(path.join(target,'.data','marker.key'),'utf8'),'segredo-local-de-teste');
  assert.match(readFileSync(path.join(target,'README.md'),'utf8'),/Modo Demonstração/);
  assert.match(readFileSync(path.join(target,'docs','AULA_GUIADA_TEXTOS.md'),'utf8'),/Capítulo 8/);

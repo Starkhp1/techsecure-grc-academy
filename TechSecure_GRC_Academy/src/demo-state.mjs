@@ -29,7 +29,7 @@ export function demoState() {
   const state = {
     readOnly: true, appVersion, phase1, risks, plans, meta: stateMeta, settings: { criteria: DEFAULT_CRITERIA, profile: {} },
     documents: [], versions: [], reviews: [], changes: [], attempts: [], evaluations: [], drafts: {},
-    auditEvidence: [], evidenceFiles: [], integration: { configured: false },
+    auditEvidence: [], evidenceFiles: [],
   };
   const snapshot = { ...state, metrics:metrics(state), dashboard:readDashboard(null,null,state) };
   return neutralContent({ ...snapshot, ...referenceTourCatalog(), tourProgress:null, tourValues:tourValues(snapshot) });
