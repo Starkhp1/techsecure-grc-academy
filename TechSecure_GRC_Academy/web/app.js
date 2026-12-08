@@ -7,7 +7,7 @@ import {buildReport} from './export-report.js';
 import {excelFilename,workbookBlob} from './export-xlsx.js';
 import {buildWorkbookData} from './export-xlsx-data.js';
 import {policyDocxBlob} from './export-docx.js';
-import {collectExportView,downloadLinks,exportButton,exportForm,projectExportButtons,usePublicDownloads} from './export-ui.js';
+import {collectExportView,deliverableLinks,downloadLinks,exportButton,exportForm,projectExportButtons,usePublicDownloads} from './export-ui.js';
 import {tutorPanel,tutorHistoryPanel,tutorAction,tutorSubmit} from './tutor.js';
 import {renderLesson,lessonAction,updateLessonProgress} from './lesson.js';
 import {renderRiskMatrix,renderRiskDistribution,renderNistRadar,renderNistBars} from './charts.js';
@@ -27,7 +27,9 @@ import {renderReadingProgress,renderStudyCenter,renderStudySchedule} from './stu
 import {interviewHref,mountInterviewClock,renderInterviews,startInterviewSession} from './interviews.js';
 import {renderPortfolio} from './portfolio.js';
 import {renderSidebarMenu} from './navigation.js';
-import {demoMode,publicMode,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
+import {demoHome,demoMode,publicMode,siteInfo,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
+import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
+import {renderHome} from './home.js';
 import {createGuidedTour} from './tour.js';
 import {nistFunctionLabel} from './nist-labels.js';
 import {displayDay,plural} from './text-format.js';
@@ -86,7 +88,7 @@ function loadDemoTourProgress(){
 function loadDemoLessonProgress(){
   try{return JSON.parse(sessionStorage.getItem(demoLessonKey))}catch{return null}
 }
-const paths={shield:'M12 3 3 7v5c0 6 9 10 9 10s9-4 9-10V7l-9-4Z M8 12l3 3 5-6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',book:'M4 3h7a3 3 0 0 1 3 3v16a5 5 0 0 0-5-3H4V3Z M14 6a3 3 0 0 1 3-3h4v16h-2a5 5 0 0 0-5 3',risk:'m12 3 10 18H2L12 3Z M12 9v5 M12 17h.01',file:'M14 2H5v20h14V7l-5-5Z M14 2v6h5 M8 12h8 M8 16h8',check:'m5 12 4 4 10-10',clipboard:'M9 4H5v18h14V4h-4 M9 2h6v5H9z M8 12h8 M8 17h5',chart:'M3 3v18h18 M7 15l4-5 4 3 6-8',target:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l9-9 M16 3h5v5',briefcase:'M3 7h18v14H3z M8 7V3h8v4 M3 12c6 3 12 3 18 0 M11 12h2v4h-2z',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v6l4 2',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3l1-2h4l1 2 3 2 3 1v4l-1 2 1 3v3l-3 1-3 2-1 2h-4l-1-2-3-2-3-1v-4l1-2-1-3V6l3-1 3-2Z',arrow:'M4 12h16 M14 6l6 6-6 6',left:'M20 12H4 M10 6l-6 6 6 6',save:'M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-8h10v8',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',bell:'M18 8a6 6 0 0 0-12 0v7l-2 3h16l-2-3V8 M10 21h4',chevron:'m9 5 7 7-7 7',menu:'M3 6h18 M3 12h18 M3 18h18',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',plus:'M12 4v16 M4 12h16',close:'m5 5 14 14 M19 5 5 19',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6 M12 7h.01',spark:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z',users:'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M2 21v-3a7 7 0 0 1 14 0v3 M17 3a4 4 0 0 1 0 8 M19 14a6 6 0 0 1 3 5v2',logout:'M9 3H3v18h6 M8 12h13 M16 7l5 5-5 5',edit:'m15 4 5 5 M4 15 16 3l5 5L9 20l-6 1 1-6Z',lock:'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',refresh:'M20 7a9 9 0 1 0 1 8 M20 2v6h-6'};
+const paths={home:'M3 11 12 3l9 8 M5 10v11h5v-6h4v6h5V10',shield:'M12 3 3 7v5c0 6 9 10 9 10s9-4 9-10V7l-9-4Z M8 12l3 3 5-6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',book:'M4 3h7a3 3 0 0 1 3 3v16a5 5 0 0 0-5-3H4V3Z M14 6a3 3 0 0 1 3-3h4v16h-2a5 5 0 0 0-5 3',risk:'m12 3 10 18H2L12 3Z M12 9v5 M12 17h.01',file:'M14 2H5v20h14V7l-5-5Z M14 2v6h5 M8 12h8 M8 16h8',check:'m5 12 4 4 10-10',clipboard:'M9 4H5v18h14V4h-4 M9 2h6v5H9z M8 12h8 M8 17h5',chart:'M3 3v18h18 M7 15l4-5 4 3 6-8',target:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l9-9 M16 3h5v5',briefcase:'M3 7h18v14H3z M8 7V3h8v4 M3 12c6 3 12 3 18 0 M11 12h2v4h-2z',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v6l4 2',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3l1-2h4l1 2 3 2 3 1v4l-1 2 1 3v3l-3 1-3 2-1 2h-4l-1-2-3-2-3-1v-4l1-2-1-3V6l3-1 3-2Z',arrow:'M4 12h16 M14 6l6 6-6 6',left:'M20 12H4 M10 6l-6 6 6 6',save:'M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-8h10v8',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',bell:'M18 8a6 6 0 0 0-12 0v7l-2 3h16l-2-3V8 M10 21h4',chevron:'m9 5 7 7-7 7',menu:'M3 6h18 M3 12h18 M3 18h18',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',plus:'M12 4v16 M4 12h16',close:'m5 5 14 14 M19 5 5 19',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6 M12 7h.01',spark:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z',users:'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M2 21v-3a7 7 0 0 1 14 0v3 M17 3a4 4 0 0 1 0 8 M19 14a6 6 0 0 1 3 5v2',logout:'M9 3H3v18h6 M8 12h13 M16 7l5 5-5 5',edit:'m15 4 5 5 M4 15 16 3l5 5L9 20l-6 1 1-6Z',lock:'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',refresh:'M20 7a9 9 0 1 0 1 8 M20 2v6h-6'};
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.file}"/></svg>`;
 const fmt=n=>n==null?'Pendente':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const date=d=>d?new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Data não informada';
@@ -105,6 +107,34 @@ async function request(url,options={}){
   return data;
 }
 async function refresh(){S=await request('/api/state')}
+// Aviso de versão nova (só no modo Privado). A aba guarda na memória o código que carregou; se o servidor passar
+// a servir outro código (atualização ou arquivos alterados), a aba avisa em vez de continuar com a versão antiga.
+let loadedCode=null,codeTimer=null;
+function watchCodeVersion(version){
+  if(demoMode||!version||loadedCode)return;
+  loadedCode=version;
+  const check=()=>{if(document.visibilityState!=='hidden')void checkCodeVersion()};
+  document.addEventListener('visibilitychange',check);
+  window.addEventListener('focus',check);
+  codeTimer=setInterval(check,60000);
+}
+async function checkCodeVersion(){
+  if(!loadedCode||$('#update-notice'))return;
+  let current;
+  try{current=(await fetch('/api/version',{cache:'no-store'}).then(response=>response.ok?response.json():null))?.codeVersion}catch{return}
+  if(current&&current!==loadedCode)showUpdateNotice();
+}
+function showUpdateNotice(){
+  clearInterval(codeTimer);
+  if($('#update-notice'))return;
+  const notice=document.createElement('div');
+  notice.id='update-notice';
+  notice.className='update-notice';
+  notice.setAttribute('role','alert');
+  notice.innerHTML='<span>Há uma versão nova, recarregue a página.</span><button type="button" class="btn small primary">Recarregar</button>';
+  notice.querySelector('button').addEventListener('click',()=>location.reload());
+  document.body.append(notice);
+}
 let referenceRequest;
 function exportReference(){
   if(demoMode)return Promise.resolve(S);
@@ -153,7 +183,7 @@ async function downloadExcel(kind, view){
 }
 async function action(data,{redraw=true,loading=false}={}){if(loading)document.body.insertAdjacentHTML('beforeend','<div class="busy-overlay" role="status"><div><span class="spinner"></span>Avaliando suas respostas… A tentativa já está salva.</div></div>');try{const result=await request('/api/action',{method:'POST',body:JSON.stringify(data)});await refresh();if(redraw)render();if(result.message)toast(result.message);return result}finally{$('.busy-overlay')?.remove()}}
 function readRoute(){const raw=(location.hash||'#/dashboard').slice(2),[path,qs='']=raw.split('?'),parts=path.split('/');return {name:parts[0],id:parts[1],query:new URLSearchParams(qs)}}
-const names={dashboard:'Dashboard Geral',journey:'Minha Jornada',exercise:'Projeto 1 · Matriz de riscos',policy:'Projeto 2 · Política de segurança',audit:'Projeto 3 · Auditoria ISO 27001',nist:'Projeto 4 · NIST CSF 2.0',matriz:'Projeto 1 · Matriz de riscos',risks:'Matriz de riscos corporativos',risk:'Detalhes do risco',plans:'Planos de tratamento',reports:'Indicadores e relatórios',estudos:'Central de Estudos GRC',entrevistas:'Preparação para Entrevistas',portfolio:'Meu Portfólio GRC',history:'Histórico de avaliações',settings:'Configurações',registros:'Registro de referência',project1:'Relatório final do Projeto 1'};
+const names={inicio:'Início',dashboard:'Dashboard Geral',journey:'Minha Jornada',exercise:'Projeto 1 · Matriz de riscos',policy:'Projeto 2 · Política de segurança',audit:'Projeto 3 · Auditoria ISO 27001',nist:'Projeto 4 · NIST CSF 2.0',matriz:'Projeto 1 · Matriz de riscos',risks:'Matriz de riscos corporativos',risk:'Detalhes do risco',plans:'Planos de tratamento',reports:'Indicadores e relatórios',estudos:'Central de Estudos GRC',entrevistas:'Preparação para Entrevistas',portfolio:'Meu Portfólio GRC',history:'Histórico de avaliações',settings:'Configurações',registros:'Registro de referência',project1:'Relatório final do Projeto 1'};
 function heading(eyebrow,title,sub='',actions=''){return `<div class="page-head"><div><span class="eyebrow">${e(eyebrow)}</span><h1>${e(title)}</h1>${sub?`<p>${e(sub)}</p>`:''}</div><div class="head-actions">${actions}</div></div>`}
 function tourStartButton(){return S.tourCopy?btn(e(S.tourCopy.title),'tour-start','','small'):''}
 function shell(content){
@@ -161,7 +191,7 @@ function shell(content){
   const profile=demoMode?(publicMode?'':'<a class="btn small" href="/">Sair da demonstração</a>'):`<a class="icon-btn activity-link" href="#/history" aria-label="Histórico de atividades">${icon('bell')}</a>
     <a class="user" href="#/settings"><div class="avatar">${e(initials)}</div><div><strong>${e(S.user.name)}</strong><small>Analista GRC em formação</small></div></a>`;
   return `<button type="button" class="skip-link" data-action="skip-content">Pular para o conteúdo principal</button>
-    <aside class="sidebar" id="primary-sidebar"><a class="brand" href="#/${demoMode?'portfolio':'dashboard'}"><div class="logo-mark">${icon('shield')}</div><div class="console-brand"><strong>TechSecure</strong><small>GRC ACADEMY</small></div></a>
+    <aside class="sidebar" id="primary-sidebar"><a class="brand" href="${demoMode?demoHome:'#/dashboard'}"><div class="logo-mark">${icon('shield')}</div><div class="console-brand"><strong>TechSecure</strong><small>GRC ACADEMY</small></div></a>
     <button type="button" class="btn small sidebar-close" data-action="mobile" aria-label="Fechar navegação">${icon('close')} Fechar menu</button>
     ${renderSidebarMenu(S,route,icon,tour.active)}
     ${renderPortfolioProgress(S,tour.active)}</aside>
@@ -268,9 +298,10 @@ function risks(){
     ['process','Processo'],['planStatus','Situação do plano'],['strategy','Estratégia']]
     .filter(([key])=>query.get(key)).map(([key,label])=>`${label} ${query.get(key)}`);
   const pending=S.risks.filter(risk=>assessment(risk,S.settings.criteria).score===null).length;
-  const controls=(tour.active?'':`<a href="#/exercise/R-07" class="btn">${icon('book')} Atividades</a>`)+
+  const band=about('matriz');
+  const controls=band.toggle+(tour.active?'':`<a href="#/exercise/R-07" class="btn">${icon('book')} Atividades</a>`)+
     btn(icon('plus')+' Novo risco','edit-risk','','primary')+projectExportButtons('project1');
-  return heading('PROJETO 01 · GESTÃO DE RISCOS','Matriz de riscos corporativos','',controls)+`
+  return heading('PROJETO 01 · GESTÃO DE RISCOS','Matriz de riscos corporativos','',controls)+band.panel+`
     <section class="card project-risk-matrix-card"><div class="card-head"><h2>Matriz 5 × 5</h2><div class="row wrap">${status('Critério v'+S.settings.criteria.version,'teal')}${tourStartButton()}</div></div>
       <div class="card-body">${matrix()}${renderRiskMethodology(S.settings.criteria)}</div></section>
     <div class="record-filter spaced">
@@ -371,7 +402,9 @@ function plans(){
     chart('plan-metrics')+`<section class="card">${tableGrid('tratamento','Planos de tratamento')}</section>`;
 }
 function reviewSummary(d){const reviews=S.reviews.filter(r=>r.documentId===d.id&&r.version===d.version);return reviews.length?'<div class="notice spaced">Revisão atual: <strong>'+(reviews.at(-1).data.ready?'Pronto para continuar':'Ajustes necessários')+'</strong> · '+e(reviews.at(-1).source)+'. '+btn('Ver correção','document-reviews','data-id="'+d.id+'"','small')+'</div>':'<div class="notice warn spaced">Versão atual ainda não revisada. Salvar conteúdo não representa aprovação técnica.</div>'}
-function policy(){return renderPolicyView(S,route,{guided:tour.active})}
+// Faixa "Sobre este projeto": só na visão principal de cada projeto (a primeira exibição conta como visita).
+function about(project){return renderProjectAbout(S,project,{deliverables:deliverableLinks(aboutKind(project)),guided:tour.active})}
+function policy(){return renderPolicyView(S,route,{guided:tour.active,about:about('policy')})}
 function legacyAudit(){const plan=S.documents.find(d=>d.kind==='audit-plan'),p=plan?.data||{},findings=S.documents.filter(d=>d.kind==='audit');return heading('PROJETO 03 · AUDITORIA INTERNA SIMULADA','Registros legados de auditoria','Documentos e constatações preservados da versão anterior.',btn(icon('plus')+' Nova constatação','edit-audit','','primary'))+`<section class="card"><div class="card-head"><h2>Planejamento da auditoria</h2>${status(plan?'Versão '+plan.version:'Pendente')}</div><form data-form="audit-plan" data-id="${plan?.id||''}"><div class="card-body grid2">${field('Objetivo','objective',p.objective||'','textarea','','required')}${field('Escopo','scope',p.scope||'','textarea','','required')}${field('Critérios e requisitos de referência','criteria',p.criteria||'','textarea','Informe cláusulas/controles aplicáveis e suas referências.','required')}${field('Metodologia e amostragem','methodology',p.methodology||'','textarea','','required')}${field('Data planejada','date',p.date||'','date')}${field('Responsável','owner',p.owner||'','text')}</div><div class="form-footer"><small>Critérios devem ser adequados ao escopo.</small><button class="btn primary" type="submit">${icon('save')} Salvar planejamento</button></div></form></section><section class="card spaced"><div class="card-head"><div><h2>Constatações legadas</h2><p>${plural(findings.length,'registro')} · ${plural(findings.filter(d=>d.data.result==='Não conforme').length,'não conformidade','não conformidades')}</p></div></div><div class="table-wrap"><table><thead><tr><th>REQUISITO / PERGUNTA</th><th>RESULTADO</th><th>EVIDÊNCIA SIMULADA</th><th>REVISÃO</th><th>AÇÕES</th></tr></thead><tbody>${findings.map(d=>`<tr><td><strong>${e(d.data.criterion)}</strong><span class="sub">${e(d.data.question)}</span></td><td>${status(d.data.result,d.data.result==='Não conforme'?'critical':d.data.result==='Conforme'?'teal':'unknown')}</td><td>${e((d.data.evidence||'Não apresentada').slice(0,95))}</td><td>${S.reviews.some(r=>r.documentId===d.id&&r.version===d.version)?'Avaliada':'Pendente'}</td><td><div class="row">${btn('Editar','edit-audit',`data-id="${d.id}"`,'small')}${btn('Avaliar','review-document',`data-id="${d.id}"`,'small')}</div></td></tr>`).join('')}</tbody></table>${findings.length?'':empty('Nenhuma constatação registrada nos documentos legados.','O checklist da simulação reúne critérios e evidências disponíveis.','<a class="btn small" href="#/audit">Abrir checklist</a>')}</div></section>`}
 function auditMetricsMarkup(){return renderAuditMetrics(S.phase1?.metrics.audit)}
 function tabs(items,selected){
@@ -379,7 +412,8 @@ function tabs(items,selected){
     `<a class="btn small" href="${e(href)}"${id===selected?' aria-current="page"':''}>${e(label)}</a>`).join('')}</nav>`;
 }
 function audit(){
-  return renderAuditProject(S,route,{metrics:()=>chart('audit-metrics'),table:tableGrid,legacy:legacyAudit,
+  const main=!route.id&&route.query.get('view')!=='registros'&&Boolean(S.phase1?.catalog);
+  return renderAuditProject(S,route,{metrics:()=>chart('audit-metrics'),table:tableGrid,legacy:legacyAudit,about:main?about('audit'):undefined,
     history:demoMode?{changes:[],nextCursor:null}:auditHistoryView?.state===S?auditHistoryView:null,heading});
 }
 function auditHistoryHost(){return root.querySelector?.('[data-audit-history]')}
@@ -403,7 +437,8 @@ async function loadAuditHistory(more=false){
   if(current&&auditHistoryView===view&&S===view.state)current.innerHTML=renderAuditHistory(view);
 }
 function nist(){
-  return renderNistProject(S,route,{heading,tabs,chart,select,table:tableGrid,legacy:legacyNist,guided:tour.active});
+  const main=!route.id&&route.query.get('view')!=='registros'&&Boolean(S.phase1?.catalog);
+  return renderNistProject(S,route,{heading,tabs,chart,select,table:tableGrid,legacy:legacyNist,guided:tour.active,about:main?about('nist'):undefined});
 }
 function legacyNist(){const records=S.documents.filter(d=>d.kind==='nist');return heading('PROJETO 04 · NIST CSF 2.0','Avaliações registradas','Registros legados de subcategorias oficiais. O perfil da simulação usa as práticas internas do Anexo A.',btn(icon('plus')+' Avaliar prática','edit-nist','','primary'))+`<section class="card spaced"><div class="card-head"><h2>Avaliações registradas</h2><a class="link tiny" href="https://doi.org/10.6028/NIST.CSWP.29" target="_blank" rel="noopener noreferrer">Referência oficial ↗</a></div><div class="table-wrap"><table><thead><tr><th>FUNÇÃO / SUBCATEGORIA</th><th>PRÁTICA E EVIDÊNCIA</th><th>ATUAL → ALVO</th><th>LACUNA</th><th>AÇÕES</th></tr></thead><tbody>${records.map(d=>`<tr><td><strong>${e(d.data.reference)}</strong><span class="sub">${e(S.meta.nistFunctions.find(r=>r[0]===d.data.function)?.[1]||'')}</span></td><td>${e(d.data.practice||'Não informada')}<span class="sub">${e(d.data.evidence.slice(0,100))}</span></td><td>${d.data.current} → ${d.data.target}</td><td>${Math.max(0,d.data.target-d.data.current)}</td><td><div class="row">${btn('Editar','edit-nist',`data-id="${d.id}"`,'small')}${btn('Avaliar','review-document',`data-id="${d.id}"`,'small')}</div></td></tr>`).join('')}</tbody></table>${records.length?'':empty('Nenhuma prática avaliada.','Selecione uma subcategoria oficial e sustente sua avaliação com evidências simuladas.')}</div></section>`}
 // Ações dos três projetos em um só total, com a quebra por origem.
@@ -453,7 +488,7 @@ function render(scrollPolicy=true,tourFocus=false){
     route={...route,name:'matriz'};
   }
   if(demoMode&&!isDemoRoute(route.name)){
-    window.history.replaceState(null,'','#/portfolio');
+    window.history.replaceState(null,'',demoHome);
     route=readRoute();
   }
   // Registros legados pertencem ao histórico pessoal: a leitura pública abre a visão principal do projeto.
@@ -462,7 +497,7 @@ function render(scrollPolicy=true,tourFocus=false){
     route=readRoute();
   }
   const views={
-    project1:project1Report,dashboard,journey,exercise,matriz:risks,risks,risk:riskPage,plans,policy,audit,nist,
+    inicio:demoMode?()=>renderHome(S,{site:siteInfo}):dashboard,project1:project1Report,dashboard,journey,exercise,matriz:risks,risks,risk:riskPage,plans,policy,audit,nist,
     registros:()=>renderInteractionRecord(S,route.id),reports,portfolio,history,settings,
     estudos:()=>renderStudyCenter(S,route,{heading,field,select}),
     entrevistas:()=>renderInterviews(S,route,interviewSession,{heading,select,tabs}),
@@ -472,10 +507,14 @@ function render(scrollPolicy=true,tourFocus=false){
   else root.innerHTML=html;
   const sidebar=root.querySelector?.('.sidebar');
   if(sidebar)sidebar.scrollTop=menuScroll;
-  document.title=`${names[route.name]||'Academy'} · TechSecure`;
+  // No site público, o Início leva o título do portfólio (o mesmo da prévia de link).
+  document.title=route.name==='inicio'&&demoMode&&siteInfo.siteTitle?siteInfo.siteTitle:`${names[route.name]||'Academy'} · TechSecure`;
   syncPolicyView({scroll:scrollPolicy});
   tour.mount({root,host:$('#tour-root'),focus:tourFocus});
   mountRiskMatrices();
+  // CSV do menu Exportar: aparece só quando a tela tem uma tabela que exporta CSV.
+  const csvGrid=Boolean(root.querySelector?.('[data-grid-command="csv"]'));
+  for(const item of root.querySelectorAll?.('[data-export-csv]')??[])item.hidden=!csvGrid;
   if(route.name==='entrevistas')stopInterviewClock=mountInterviewClock(root,interviewSession);
   if(demoMode)return;
   if(auditHistoryHost()&&auditHistoryView?.state!==S)void loadAuditHistory();
@@ -490,11 +529,12 @@ async function boot(){
       usePublicDownloads(publicMode?S.downloads:null);
       S.tourProgress=loadDemoTourProgress();
       S.guidedLessonProgress=loadDemoLessonProgress();
-      if(!location.hash||!isDemoRoute(readRoute().name))window.history.replaceState(null,'',location.pathname+'#/portfolio');
+      if(!location.hash||!isDemoRoute(readRoute().name))window.history.replaceState(null,'',location.pathname+demoHome);
       render();
       return;
     }
     const b=await request('/api/boot');
+    watchCodeVersion(b.codeVersion);
     if(!b.authenticated){authPage(b.setupRequired);return}
     await refresh();
     if(!location.hash)location.hash='#/dashboard';else render();
@@ -621,14 +661,17 @@ function toggleMobileMenu(open){
 async function handleClick(b){
  const d=b.dataset,id=d.id;
  if(demoMode&&!isDemoAction(d.action))return;
- if(d.action==='tour-start'){
+ const exportMenu=b.closest('.xlsx-menu[open]');
+ if(exportMenu&&d.action!=='download-excel')exportMenu.open=false;
+ const tourCommand={'tour-start':['tour-start'],'tour-quick':['quick'],'tour-lesson':['lesson'],'tour-chapter':['chapter',d.chapter]}[d.action];
+ if(tourCommand){
    await tourWrites;
    if(demoMode){
      S=await request(stateUrl,{credentials:'omit'});
      S.tourProgress=loadDemoTourProgress();
      S.guidedLessonProgress=loadDemoLessonProgress();
    }else await refresh();
-   return tour.handle(d.action);
+   return tour.handle(...tourCommand);
  }
  if(d.action.startsWith('lesson-'))return lessonAction(b,tutorEnv());
  if(d.action.startsWith('tutor-'))return tutorAction(b,tutorEnv());
@@ -685,6 +728,24 @@ case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
   modalContext={view,source:names[route.name]??'Tela atual'};
   return;
  }
+ case 'toggle-about':{
+  // Abre ou recolhe a faixa sem redesenhar a tela; a escolha vale para a sessão.
+  const panel=root.querySelector('[data-project-about="'+d.project+'"]');
+  if(!panel)return;
+  const open=panel.hidden;
+  panel.hidden=!open;
+  setAboutOpen(d.project,open);
+  for(const control of root.querySelectorAll('[data-action="toggle-about"][data-project="'+d.project+'"]'))control.setAttribute('aria-expanded',String(open));
+  const title=panel.querySelector('h2');
+  if(open){title?.setAttribute('tabindex','-1');title?.focus()}
+  else root.querySelector('.page-head [data-action="toggle-about"]')?.focus();
+  return;
+ }
+ case 'export-csv':{
+  const table=root.querySelector('[data-grid-command="csv"]');
+  if(table)table.click();else toast('Esta tela não tem tabela com registros para exportar em CSV.',true);
+  return;
+ }
  case 'download-excel':{
   const view=d.scope==='view'?captureExcelView():null;
   const menu=b.closest('.xlsx-menu');
@@ -734,6 +795,8 @@ case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
  }}
 const pendingClicks=new WeakSet();
 document.addEventListener('click',async event=>{
+  // O menu Exportar fecha ao clicar fora dele ou num dos seus links de download.
+  for(const menu of document.querySelectorAll?.('.xlsx-menu[open]')??[])if(!menu.contains(event.target)||event.target.closest('a[href]'))menu.open=false;
   const b=event.target.closest('[data-action]');
   if(!b)return;
   if(b.tagName!=='A')event.preventDefault();

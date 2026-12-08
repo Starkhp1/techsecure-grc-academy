@@ -40,6 +40,21 @@ export function validateSiteConfig(input) {
   if (typeof basePath !== 'string' || !basePath.startsWith('/') || !basePath.endsWith('/') || /\.\.|[^\w./~-]/.test(basePath)) {
     errors.push('"basePath" deve começar e terminar com "/", por exemplo "/" ou "/portfolio-grc/".');
   } else config.basePath = normalizeBasePath(basePath);
+  // Links profissionais da página Início: vazios ficam ocultos; preenchidos, só endereços https do próprio site.
+  for (const [key, host] of [['githubUrl', 'github.com'], ['linkedinUrl', 'linkedin.com']]) {
+    const value = config[key] ?? '';
+    if (value === '') { config[key] = ''; continue; }
+    let url;
+    try { url = new URL(value); } catch { url = null; }
+    if (!url || url.protocol !== 'https:' || ![host, 'www.' + host].includes(url.hostname) || url.pathname.length < 2 || url.search || url.hash) {
+      errors.push(`"${key}" deve ser um endereço https de ${host} com o perfil, por exemplo https://${host}/usuario.`);
+    } else config[key] = url.origin + url.pathname.replace(/\/$/, '');
+  }
+  // Currículo: vazio oculta o botão; preenchido, um PDF dentro do projeto (por exemplo "public-assets/curriculo.pdf").
+  const resumeFile = config.resumeFile ?? '';
+  if (typeof resumeFile !== 'string' || (resumeFile !== '' && (!/\.pdf$/i.test(resumeFile) || isAbsolute(resumeFile) || resumeFile.split(/[\\/]/).includes('..')))) {
+    errors.push('"resumeFile" deve ficar vazio ou indicar um PDF dentro do projeto, por exemplo "public-assets/curriculo.pdf".');
+  } else config.resumeFile = resumeFile;
   const siteUrl = config.siteUrl ?? '';
   if (siteUrl === '') {
     config.siteUrl = '';
@@ -85,6 +100,25 @@ export async function generateDownloads(reference, { author, now }) {
     }
   }
   return { files, manifest };
+}
+
+// ---------- Currículo (opcional) ----------
+
+// O build lê o PDF e recusa e-mail ou telefone em texto aberto. Texto comprimido dentro do PDF não é legível aqui:
+// nesse caso o build avisa para conferir o arquivo antes de publicar.
+const resumeContacts = [/[\w.+-]+@[\w-]+\.[\w.-]+/, /(?:\+?55\s?)?\(?\b\d{2}\)?\s?9?\d{4}[-\s]\d{4}\b/];
+export function readResume(config, baseDir, warnings) {
+  if (!config.resumeFile) return null;
+  const file = resolve(baseDir, config.resumeFile);
+  if (!existsSync(file)) throw new Error(`O currículo indicado em "resumeFile" não existe: ${config.resumeFile}`);
+  const content = readFileSync(file);
+  if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Error('"resumeFile" não é um PDF válido.');
+  const text = content.toString('latin1');
+  if (resumeContacts.some(pattern => pattern.test(text))) throw new Error('O currículo contém e-mail ou telefone; publique uma versão sem contatos.');
+  if (findings('resumeFile', text).length) throw new Error('O currículo contém termo não permitido no site público.');
+  if (/\/FlateDecode/.test(text)) warnings.push('O currículo tem texto comprimido que o build não consegue ler: confira que ele não traz e-mail nem telefone.');
+  const name = 'Curriculo_' + config.publicName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '') + '.pdf';
+  return { path: 'downloads/' + name, content };
 }
 
 // ---------- Grafo de arquivos do navegador ----------
@@ -136,7 +170,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => `&#${char.
 export const publicCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
-function indexHtml(template, { config, prefix, imageUrl }) {
+function indexHtml(template, { config, prefix, imageUrl, resume }) {
   const meta = (attribute, name, content) => `  <meta ${attribute}="${name}" content="${escapeHtml(content)}">`;
   const head = [
     `<title>${escapeHtml(config.siteTitle)}</title>`,
@@ -145,6 +179,8 @@ function indexHtml(template, { config, prefix, imageUrl }) {
     meta('name', 'description', config.description),
     meta('name', 'author', config.publicName),
     `  <meta name="techsecure-mode" content="public" data-state="${prefix}data/state.json">`,
+    // Links da página Início. Ficam no HTML, junto do nome do autor, e não no JSON de dados.
+    `  <meta name="techsecure-site" content="${escapeHtml(config.siteTitle)}" data-github="${escapeHtml(config.githubUrl)}" data-linkedin="${escapeHtml(config.linkedinUrl)}" data-resume="${escapeHtml(resume ?? '')}">`,
     config.siteUrl ? `  <link rel="canonical" href="${escapeHtml(config.siteUrl)}">` : '',
     meta('property', 'og:type', 'website'),
     meta('property', 'og:locale', 'pt_BR'),
@@ -203,7 +239,7 @@ function notFoundHtml({ config, prefix }) {
     <h1>Página não encontrada</h1>
     <p>O endereço aberto não existe neste portfólio. Ele pode ter mudado depois de uma atualização do site.</p>
     <nav aria-label="Caminhos sugeridos">
-      <a class="primary" href="${base}#/portfolio">Abrir o portfólio</a>
+      <a class="primary" href="${base}">Abrir o portfólio</a>
       <a href="${base}#/dashboard">Ver o Dashboard</a>
       <a href="${base}#/estudos">Central de Estudos</a>
     </nav>
@@ -305,6 +341,7 @@ export async function buildPublic({ outDir = join(appRoot, 'dist-public'), confi
   const { config, warnings } = readSiteConfig(configFile, overrides);
   const reference = publicDataset();
   const downloads = await generateDownloads(reference, { author: config.publicName, now });
+  const resume = readResume(config, dirname(resolve(configFile)), warnings);
   const dataset = assertPublicSafe(publicDataset({ downloads: downloads.manifest }));
   const { template, assets, hash } = siteAssets(dataset);
   const prefix = `assets/${hash}/`;
@@ -315,7 +352,8 @@ export async function buildPublic({ outDir = join(appRoot, 'dist-public'), confi
   const files = [
     ...[...assets].map(([path, content]) => ({ path: prefix + path, content })),
     ...downloads.files,
-    { path: 'index.html', content: indexHtml(template, { config, prefix, imageUrl }) },
+    ...(resume ? [resume] : []),
+    { path: 'index.html', content: indexHtml(template, { config, prefix, imageUrl, resume: resume?.path }) },
     { path: '404.html', content: notFoundHtml({ config, prefix }) },
     { path: 'og-image.png', content: preview.image },
     ...hostFiles().map(([path, content]) => ({ path, content })),

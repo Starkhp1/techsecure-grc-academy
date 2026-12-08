@@ -67,7 +67,7 @@ test('Build público gera site estático com caminhos relativos, assets versiona
 
   const notFound = site.text('404.html');
   assert.match(notFound,/Página não encontrada/);
-  assert.match(notFound,/href="\/#\/portfolio"/);
+  assert.match(notFound,/class="primary" href="\/">Abrir o portfólio/);
   assert.ok(notFound.includes(simulationNotice));
   assert.equal(site.text('.techsecure-public-build').trim(),`${version} ${site.hash}`);
 });
@@ -80,7 +80,7 @@ test('Build em subpasta usa o caminho-base no 404 e endereço absoluto na prévi
   assert.match(html,/<meta name="twitter:image" content="https:\/\/exemplo.github.io\/portfolio-grc\/og-image.png">/);
   assert.match(html,/<meta property="og:url" content="https:\/\/exemplo.github.io\/portfolio-grc\/">/);
   const notFound = site.text('404.html');
-  assert.match(notFound,/href="\/portfolio-grc\/#\/portfolio"/);
+  assert.match(notFound,/class="primary" href="\/portfolio-grc\/">Abrir o portfólio/);
   assert.match(notFound,new RegExp(`href="/portfolio-grc/assets/${site.hash}/web/favicon.svg"`));
   assert.deepEqual(site.warnings,[]);
 });

@@ -1,6 +1,6 @@
 const groups = [
   ['VISÃO GERAL', [
-    ['Dashboard Geral','dashboard','grid'], ['Minha Jornada','journey','book'],
+    ['Início','inicio','home'], ['Dashboard Geral','dashboard','grid'], ['Minha Jornada','journey','book'],
   ]],
   ['PROJETOS PRÁTICOS', [
     ['Projeto 1 — Matriz de Riscos','matriz','risk'],
@@ -32,7 +32,9 @@ export function renderSidebarMenu(state, route, icon, guided = false) {
   const active = activeItem(route);
   const nonconforming = state.phase1?.metrics.audit.nonconforming ?? 0;
   return `<nav class="sidebar-menu" aria-label="Menu principal">${groups.map(([group, items]) => {
+    // Início só existe no site público e na demonstração; no modo Privado a entrada é o Dashboard.
     const entries = items.filter(([, path]) => (!state.readOnly || isDemoRoute(path.split('?')[0])) &&
+      (path !== 'inicio' || state.readOnly) &&
       (!guided || !['journey','estudos','entrevistas'].includes(path)));
     const title = guided && group === 'ESTUDO E PORTFÓLIO' ? 'PORTFÓLIO' : group;
     return `<div class="nav-label">${title}</div>

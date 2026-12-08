@@ -143,6 +143,10 @@ export function createGuidedTour({ getState, getHash, navigate, repaint, savePro
         repaint(true);
         break;
       case 'choose': begin(choice); break;
+      // Atalhos das páginas (Início e "Entender esta tela"): começam direto, sem passar pela escolha.
+      case 'quick': origin = getHash(); begin('quick'); break;
+      case 'lesson': origin = getHash(); moveLesson(state().guidedLesson?.[0]?.id,0); break;
+      case 'chapter': origin = getHash(); moveLesson(choice,0); break;
       case 'lesson-start': moveLesson(state().guidedLesson?.[0]?.id,0); break;
       case 'lesson-resume': {
         const saved = state().guidedLessonProgress;

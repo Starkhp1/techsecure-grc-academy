@@ -53,6 +53,8 @@ test('A matriz se adapta a quatro larguras e preserva seleção, teclado, toque 
       try {
         await context.addCookies([{name:'academy_session',value:token,url}]);
         await context.addInitScript(theme=>localStorage.setItem('techsecure-theme',theme),theme);
+        // Visitante que já viu a faixa "Sobre este projeto" (aberta só na primeira visita): o teste mede a matriz.
+        await context.addInitScript(()=>localStorage.setItem('techsecure-sobre-projeto-v1','["matriz"]'));
         const page = await context.newPage();
         page.setDefaultTimeout(5000);
         const errors = [], writes = [];

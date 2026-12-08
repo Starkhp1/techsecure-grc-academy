@@ -233,14 +233,14 @@ export function renderAuditHistory(view) {
     '<p class="muted">As alterações salvas dos critérios, constatações e ações aparecem nesta trilha.</p><a class="link" href="#/audit">Abrir checklist</a>' : ''}${feedback}`;
 }
 
-export function renderAuditProject(state, route, { metrics, table, legacy, history, heading }) {
+export function renderAuditProject(state, route, { metrics, table, legacy, history, heading, about = { toggle: '', panel: '' } }) {
   const catalog = state.phase1?.catalog;
   const selected = route.query.get('view') ?? 'checklist';
   const nav = active => navigation(active, state.readOnly);
   if (state.readOnly && selected === 'registros') return nav('') + '<div class="notice"><p>A demonstração apresenta o checklist de referência.</p><a class="link" href="#/audit">Abrir checklist</a></div>';
   if (!catalog || selected === 'registros') return nav('registros') + legacy();
   const header = heading('PROJETO 03 · AUDITORIA INTERNA SIMULADA', 'Auditoria ISO 27001', 'TechSecure · Dados hipotéticos da simulação',
-    projectExportButtons('audit'));
+    about.toggle + projectExportButtons('audit'));
   if (route.id) {
     const criterion = findRecord(catalog, 'audit-criterion', route.id);
     if (criterion) return header + nav('checklist') + criterionPage(state, catalog, criterion);
@@ -263,7 +263,7 @@ export function renderAuditProject(state, route, { metrics, table, legacy, histo
       : card('Histórico de alterações', `<div data-audit-history>${renderAuditHistory(history)}</div>`),
   };
   const page = Object.hasOwn(body, selected) ? selected : 'checklist';
-  return header + nav(page) + body[page]();
+  return header + about.panel + nav(page) + body[page]();
 }
 
 export function renderAuditForm(state, kind, id, { field, select }) {

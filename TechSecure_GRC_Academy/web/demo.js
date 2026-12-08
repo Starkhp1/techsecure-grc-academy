@@ -5,12 +5,26 @@ export const publicMode = modeMeta?.content === 'public' && Boolean(modeMeta.dat
 export const demoMode = publicMode || /^\/demo\/?$/.test(globalThis.location?.pathname ?? '');
 // Fonte única dos dados somente leitura: o JSON estático no modo Público e a rota do servidor em /demo.
 export const stateUrl = publicMode ? modeMeta.dataset.state : '/demo/api/state';
-const demoRoutes = new Set(['portfolio', 'dashboard', 'matriz', 'risks', 'risk', 'plans', 'policy', 'audit', 'nist', 'registros', 'reports', 'estudos']);
+// Dados da página Início vindos do HTML: título, autor e descrição das meta tags; links e currículo da meta
+// "techsecure-site" gravada pelo build (site.config.json). Na demonstração do servidor os links ficam vazios.
+const metaContent = selector => globalThis.document?.querySelector?.(selector)?.getAttribute?.('content') ?? '';
+const siteMeta = globalThis.document?.querySelector?.('meta[name="techsecure-site"]');
+export const siteInfo = Object.freeze({
+  siteTitle: siteMeta?.getAttribute?.('content') ?? '',
+  publicName: metaContent('meta[name="author"]'),
+  description: metaContent('meta[name="description"]'),
+  githubUrl: siteMeta?.dataset?.github ?? '',
+  linkedinUrl: siteMeta?.dataset?.linkedin ?? '',
+  resume: siteMeta?.dataset?.resume ?? '',
+});
+// Início é a página de entrada do site público e da demonstração.
+export const demoHome = '#/inicio';
+const demoRoutes = new Set(['inicio', 'portfolio', 'dashboard', 'matriz', 'risks', 'risk', 'plans', 'policy', 'audit', 'nist', 'registros', 'reports', 'estudos']);
 export const isDemoRoute = name => demoRoutes.has(name);
 
 const demoActions = new Set([
   'theme', 'mobile', 'collapse-nav', 'reload', 'close', 'skip-content',
-  'open-export', 'preview-report', 'download-dashboard-chart', 'download-excel',
+  'open-export', 'preview-report', 'download-dashboard-chart', 'download-excel', 'export-csv', 'toggle-about',
   'view-policy-version', 'compare-policy-versions',
 ]);
 export const isDemoAction = action => demoActions.has(action) || action.startsWith('tour-');

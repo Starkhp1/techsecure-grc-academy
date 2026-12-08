@@ -161,7 +161,7 @@ function renderCombinedLegacy(combined, active) {
   </article>`;
 }
 
-export function renderPolicyView(state, route, { guided = false } = {}) {
+export function renderPolicyView(state, route, { guided = false, about = { toggle: '', panel: '' } } = {}) {
   const sections = (state.phase1?.catalog?.policySections ?? []).toSorted((a, b) => a.id.localeCompare(b.id));
   if (!sections.length) {
     return `<header class="page-head"><h1>Política de Segurança da Informação</h1></header><p class="notice">As seções da minuta estão indisponíveis.</p>`;
@@ -178,7 +178,8 @@ export function renderPolicyView(state, route, { guided = false } = {}) {
   return `<div class="policy-workspace" data-policy-view data-policy-target="${escape(target ?? '')}">
     <header class="page-head policy-title"><div><span class="eyebrow">PROJETO 02 · DIRETRIZES DE SEGURANÇA</span>
       <h1>Política de Segurança da Informação</h1><p class="policy-seal" data-tour-target="policy-title"><span>${seal}</span></p>${historyNote}</div>
-      <div class="head-actions">${projectExportButtons('policy')}</div></header>
+      <div class="head-actions">${about.toggle}${projectExportButtons('policy')}</div></header>
+    ${about.panel}
     <div class="policy-layout">
       <aside class="card policy-toc" data-tour-target="policy-toc"><h2>Sumário</h2><nav aria-label="Seções da política">${sections.map(item =>
         `<a href="${escape(policySectionHref(item.id, query))}" data-policy-nav="${escape(item.id)}"${item.id === active ? ' aria-current="location"' : ''}><code>${escape(item.id)}</code> <span>${escape(item.title)}</span></a>`).join('')}

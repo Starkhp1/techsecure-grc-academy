@@ -217,3 +217,66 @@ body .pill.teal { background: var(--status-recorded-bg); color: var(--status-rec
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Faixa "Sobre este projeto" ---------- */
+.project-about { margin-block-end: 22px; }
+.project-about[hidden] { display: none; }
+.project-about .card-head h2 { margin: 0; font-size: 1rem; }
+.project-about .card-head h2:focus { outline: none; }
+.project-about-body { display: grid; gap: 18px; padding: 20px 23px 23px; }
+.project-about-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 24px; }
+.project-about-block h3 { margin: 0 0 6px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.project-about-block p, .project-about-block li { font-size: .84rem; line-height: 1.55; }
+.project-about-block ol, .project-about-block ul { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: 4px; }
+.project-about-results { list-style: none; padding-inline-start: 0 !important; }
+.project-about-results strong { font-variant-numeric: tabular-nums; }
+.project-about-results span { color: var(--muted); }
+.project-about-skills { list-style: none; padding: 0 !important; display: flex !important; flex-wrap: wrap; gap: 6px; }
+.project-about-skills li {
+  padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); font-size: .76rem;
+}
+.project-about-actions { justify-content: flex-start; }
+@media (max-width: 1000px) { .project-about-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Menu Exportar ---------- */
+.export-menu .xlsx-options { min-inline-size: 220px; }
+.export-menu .xlsx-options .btn { inline-size: 100%; }
+
+/* ---------- Página Início ---------- */
+.home-intro .card-body { display: grid; gap: 16px; }
+.home-lead { margin: 0; max-inline-size: 72ch; font-size: .95rem; line-height: 1.6; }
+.home-actions, .home-profiles { gap: 10px; margin: 0; }
+.home-section-title { margin: 0 0 12px; font-size: 1.05rem; }
+.home-stats { margin-block-end: 0; }
+.home-projects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+.home-project { display: grid; gap: 8px; align-content: start; padding: 20px 22px; }
+.home-project h3 { margin: 0; font-size: 1rem; }
+.home-project p { margin: 0; font-size: .84rem; line-height: 1.55; }
+.home-project-result { color: var(--muted); }
+.home-project .btn { justify-self: start; }
+.home-chain-steps {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 20px 23px 23px; list-style: none;
+  counter-reset: chain;
+}
+.home-chain-steps li { position: relative; }
+.home-chain-steps li + li::before {
+  content: '→'; position: absolute; inset-inline-start: -11px; inset-block-start: 50%; transform: translate(-50%, -50%); color: var(--muted);
+}
+.home-chain-steps a {
+  display: grid; gap: 4px; block-size: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; color: inherit;
+}
+.home-chain-steps a:hover, .home-chain-steps a:focus-visible { border-color: var(--accent); }
+.home-chain-steps .eyebrow { margin: 0; }
+@media (max-width: 1000px) {
+  .home-projects { grid-template-columns: minmax(0, 1fr); }
+  .home-chain-steps { grid-template-columns: minmax(0, 1fr); }
+  .home-chain-steps li + li::before { content: '↓'; inset-inline-start: 50%; inset-block-start: -7px; }
+}
+
+/* ---------- Aviso de versão nova (modo Privado) ---------- */
+.update-notice {
+  position: fixed; z-index: 60; inset-block-start: 14px; inset-inline-start: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-inline-size: calc(100vw - 28px);
+  padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow); font-size: .86rem; font-weight: 600;
+}

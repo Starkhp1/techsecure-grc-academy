@@ -1,5 +1,6 @@
 import http from 'node:http';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync,existsSync,statSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {Store} from './src/store.mjs';
@@ -34,6 +35,41 @@ function displayPayload(value,publicView) {
  return publicView?neutralContent(data):displaySources(data);
 }
 
+// Arquivos servidos ao navegador (caminho público → arquivo em web/).
+export const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/styles.css':'styles.css','/exports.js':'exports.js','/tutor.js':'tutor.js','/lesson.js':'lesson.js','/rich-text.js':'rich-text.js','/favicon.svg':'favicon.svg','/src/grc-calculations.mjs':'../src/grc-calculations.mjs',
+ '/src/content-origin-labels.mjs':'../src/content-origin-labels.mjs','/design.css':'design.css','/charts.css':'charts.css','/data-grid.css':'data-grid.css','/interactions.css':'interactions.css',
+ '/charts.js':'charts.js','/data-grid.js':'data-grid.js','/interactions.js':'interactions.js','/grid-views.js':'grid-views.js',
+ '/risk-palette.js':'risk-palette.js','/risk-matrix.js':'risk-matrix.js','/risk-matrix.css':'risk-matrix.css',
+ '/risk-matrix-view.js':'risk-matrix-view.js','/risk-matrix-interactions.js':'risk-matrix-interactions.js',
+ '/risk-project.js':'risk-project.js','/risk-project.css':'risk-project.css','/risk-relations.js':'risk-relations.js','/risk-relations.css':'risk-relations.css',
+ '/policy-view.js':'policy-view.js','/policy-view.css':'policy-view.css','/policy-diff.js':'policy-diff.js',
+ '/audit-project.js':'audit-project.js','/audit-project.css':'audit-project.css',
+ '/nist-project.js':'nist-project.js','/nist-project.css':'nist-project.css',
+ '/dashboard.js':'dashboard.js','/dashboard.css':'dashboard.css',
+ '/study.js':'study.js','/study.css':'study.css','/interviews.js':'interviews.js','/portfolio.js':'portfolio.js','/navigation.js':'navigation.js',
+ '/export-data.js':'export-data.js','/export-office.js':'export-office.js','/export-xlsx.js':'export-xlsx.js',
+ '/export-docx.js':'export-docx.js','/export-report.js':'export-report.js','/export-pdf.js':'export-pdf.js','/export-ui.js':'export-ui.js',
+ '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
+ '/tour.css':'tour.css','/tour-presentation.js':'tour-presentation.js','/tour-features.js':'tour-features.js','/tour-features.css':'tour-features.css',
+ '/guided-lesson.js':'guided-lesson.js','/guided-lesson.css':'guided-lesson.css',
+ '/export-xlsx-data.js':'export-xlsx-data.js','/export-xlsx-layout.js':'export-xlsx-layout.js','/export-xlsx-package.js':'export-xlsx-package.js',
+ '/export-xlsx-charts.js':'export-xlsx-charts.js','/export-xlsx-risks.js':'export-xlsx-risks.js','/export-xlsx-policy.js':'export-xlsx-policy.js',
+ '/export-xlsx-audit.js':'export-xlsx-audit.js','/export-xlsx-nist.js':'export-xlsx-nist.js'};
+
+// Versão do código servido: hash do conteúdo de todos os arquivos acima. A aba aberta compara com a versão
+// que carregou e avisa quando o código mudou. O hash só é recalculado quando a data ou o tamanho de algum arquivo muda.
+let codeCache={signature:'',version:''};
+export function codeVersion(baseDir=root){
+ const files=[...new Set(Object.values(assets))].sort().map(file=>path.join(baseDir,'web',file));
+ const stats=files.map(file=>{try{const info=statSync(file);return `${info.mtimeMs}:${info.size}`}catch{return 'ausente'}});
+ const signature=baseDir+'|'+stats.join('|');
+ if(codeCache.signature===signature)return codeCache.version;
+ const hash=createHash('sha256');
+ for(const [index,file] of files.entries()){hash.update(path.relative(baseDir,file)+'|');if(stats[index]!=='ausente')hash.update(readFileSync(file));hash.update('|')}
+ codeCache={signature,version:hash.digest('hex').slice(0,12)};
+ return codeCache.version;
+}
+
 export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.data'),port=Number(process.env.PORT||4387)}={}){
  const store=new Store(dataDir),academy=new Academy(store),logins=new Map();
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"};
@@ -59,7 +95,8 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
   }
   const user=url.pathname.startsWith('/api/')?getSession(store,req.headers.cookie):null;
   if(!['GET','HEAD'].includes(req.method)){check(req.headers.origin===url.origin,'Origem da requisição inválida.',403);check(req.headers['content-type']?.startsWith('application/json'),'Envie JSON.',415)}
-  if(url.pathname==='/api/boot'&&req.method==='GET')return send(res,200,{installationId:installationId(dataDir),appVersion,setupRequired:!store.one('SELECT id FROM users LIMIT 1'),authenticated:!!user,user:user?{name:user.name,role:user.role}:null});
+  if(url.pathname==='/api/version'&&req.method==='GET')return send(res,200,{codeVersion:codeVersion()});
+  if(url.pathname==='/api/boot'&&req.method==='GET')return send(res,200,{installationId:installationId(dataDir),appVersion,codeVersion:codeVersion(),setupRequired:!store.one('SELECT id FROM users LIMIT 1'),authenticated:!!user,user:user?{name:user.name,role:user.role}:null});
   if(url.pathname==='/api/setup'&&req.method==='POST'){check(!store.one('SELECT id FROM users LIMIT 1'),'A configuração inicial já foi concluída.',403);const p=await body(req);const u=createUser(store,p,true);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
   if(url.pathname==='/api/login'&&req.method==='POST'){const key=req.socket.remoteAddress;const recent=(logins.get(key)||[]).filter(t=>Date.now()-t<60000);check(recent.length<12,'Muitas tentativas. Aguarde um minuto.',429);recent.push(Date.now());logins.set(key,recent);const p=await body(req);const u=typeof p.username==='string'?store.one('SELECT * FROM users WHERE username=?',p.username.toLowerCase()):null;check(typeof p.password==='string'&&p.password.length<=256&&u&&passwordMatches(p.password,u.password_hash),'Login ou senha incorretos.',401);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
   if(url.pathname.startsWith('/api/')){check(user,'Entre para acessar seus dados.',401);if(req.method==='POST')check(req.headers['x-csrf-token']===user.csrf,'Sua sessão precisa ser atualizada. Recarregue a página.',403);
@@ -92,25 +129,6 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
   }
   check(req.method==='GET'||req.method==='HEAD','Método não permitido.',405);
   if(url.pathname==='/risk-palette.css')return send(res,200,riskPaletteCss(),{'Content-Type':'text/css; charset=utf-8'});
-  const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/styles.css':'styles.css','/exports.js':'exports.js','/tutor.js':'tutor.js','/lesson.js':'lesson.js','/rich-text.js':'rich-text.js','/favicon.svg':'favicon.svg','/src/grc-calculations.mjs':'../src/grc-calculations.mjs',
-    '/src/content-origin-labels.mjs':'../src/content-origin-labels.mjs','/design.css':'design.css','/charts.css':'charts.css','/data-grid.css':'data-grid.css','/interactions.css':'interactions.css',
-    '/charts.js':'charts.js','/data-grid.js':'data-grid.js','/interactions.js':'interactions.js','/grid-views.js':'grid-views.js',
-    '/risk-palette.js':'risk-palette.js','/risk-matrix.js':'risk-matrix.js','/risk-matrix.css':'risk-matrix.css',
-    '/risk-matrix-view.js':'risk-matrix-view.js','/risk-matrix-interactions.js':'risk-matrix-interactions.js',
-    '/risk-project.js':'risk-project.js','/risk-project.css':'risk-project.css','/risk-relations.js':'risk-relations.js','/risk-relations.css':'risk-relations.css',
-    '/policy-view.js':'policy-view.js','/policy-view.css':'policy-view.css','/policy-diff.js':'policy-diff.js',
-    '/audit-project.js':'audit-project.js','/audit-project.css':'audit-project.css',
-    '/nist-project.js':'nist-project.js','/nist-project.css':'nist-project.css',
-    '/dashboard.js':'dashboard.js','/dashboard.css':'dashboard.css',
-    '/study.js':'study.js','/study.css':'study.css','/interviews.js':'interviews.js','/portfolio.js':'portfolio.js','/navigation.js':'navigation.js',
-    '/export-data.js':'export-data.js','/export-office.js':'export-office.js','/export-xlsx.js':'export-xlsx.js',
-    '/export-docx.js':'export-docx.js','/export-report.js':'export-report.js','/export-pdf.js':'export-pdf.js','/export-ui.js':'export-ui.js',
-    '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
-    '/tour.css':'tour.css','/tour-presentation.js':'tour-presentation.js','/tour-features.js':'tour-features.js','/tour-features.css':'tour-features.css',
-    '/guided-lesson.js':'guided-lesson.js','/guided-lesson.css':'guided-lesson.css',
-    '/export-xlsx-data.js':'export-xlsx-data.js','/export-xlsx-layout.js':'export-xlsx-layout.js','/export-xlsx-package.js':'export-xlsx-package.js',
-    '/export-xlsx-charts.js':'export-xlsx-charts.js','/export-xlsx-risks.js':'export-xlsx-risks.js','/export-xlsx-policy.js':'export-xlsx-policy.js',
-    '/export-xlsx-audit.js':'export-xlsx-audit.js','/export-xlsx-nist.js':'export-xlsx-nist.js'};
   const file=assets[url.pathname];check(file,'Página não encontrada.',404);const mime=file.endsWith('.css')?'text/css':/\.m?js$/.test(file)?'text/javascript':file.endsWith('.svg')?'image/svg+xml':'text/html';return send(res,200,readFileSync(path.join(root,'web',file),'utf8'),{'Content-Type':`${mime}; charset=utf-8`});
  }catch(error){if(!res.headersSent)send(res,error.status||500,{error:error.status?error.message:'Não foi possível concluir a operação. Seus dados já salvos foram preservados.'});if(!error.status)console.error('Erro interno:',error.message)}});
  return {server,store,academy,async start(){await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve)});if(store.one('SELECT id FROM users LIMIT 1'))await store.backup();return `http://127.0.0.1:${server.address().port}`},async close(){await new Promise(r=>server.close(r));store.close()}};

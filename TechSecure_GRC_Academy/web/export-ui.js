@@ -25,13 +25,44 @@ export function exportButton(kind, label = 'Exportar', style = '', format = 'pdf
   return `<button type="button" class="btn ${style}" data-action="open-export" data-kind="${kind}" data-format="${format}">${label}</button>`;
 }
 
+// Um único menu "Exportar" por projeto. Projeto 2: PDF, DOCX e Excel de cláusulas; demais: Excel, PDF e CSV.
+// No modo Público os arquivos vêm prontos do build; o CSV é gerado no navegador a partir da tabela da tela.
+// O item CSV começa oculto e só aparece quando a tela tem uma tabela que exporta CSV (ver render() em app.js).
+const csvItem = '<button type="button" class="btn small" data-action="export-csv" data-export-csv hidden>CSV · tabela desta tela</button>';
+const menuItem = (action, kind, label, extra = '') =>
+  `<button type="button" class="btn small" data-action="${action}" data-kind="${kind}" ${extra}>${label}</button>`;
+
+function privateItems(kind) {
+  if (kind === 'policy') {
+    return menuItem('open-export', kind, 'PDF · documento da política', 'data-format="pdf"') +
+      menuItem('open-export', kind, 'DOCX · documento editável', 'data-format="docx"') +
+      menuItem('download-excel', kind, 'Excel · cláusulas', 'data-scope="full"');
+  }
+  return menuItem('download-excel', kind, 'Excel · projeto completo', 'data-scope="full"') +
+    menuItem('download-excel', kind, 'Excel · visão atual (respeita filtros)', 'data-scope="view"') +
+    menuItem('open-export', kind, 'PDF · relatório', 'data-format="pdf"') + csvItem;
+}
+
+function publicItems(kind) {
+  if (kind === 'policy') {
+    return downloadLink(kind, 'pdf', 'PDF · documento da política', 'small') +
+      downloadLink(kind, 'docx', 'DOCX · documento editável', 'small') + downloadLink(kind, 'xlsx', 'Excel · cláusulas', 'small');
+  }
+  return downloadLink(kind, 'xlsx', 'Excel · projeto completo', 'small') + downloadLink(kind, 'pdf', 'PDF · relatório', 'small') + csvItem;
+}
+
 export function projectExportButtons(kind) {
-  if (publicDownloads) return downloadLinks(kind).replace('class="btn "', 'class="btn primary"');
-  return `<details class="xlsx-menu"><summary class="btn primary">Baixar Excel</summary>
-    <div class="xlsx-options" aria-label="Escopo da planilha">
-      <button type="button" class="btn small" data-action="download-excel" data-kind="${kind}" data-scope="full">Projeto completo</button>
-      <button type="button" class="btn small" data-action="download-excel" data-kind="${kind}" data-scope="view">Visão atual (respeita filtros)</button>
-    </div></details>` + exportButton(kind);
+  return `<details class="xlsx-menu export-menu"><summary class="btn primary">Exportar</summary>
+    <div class="xlsx-options" role="group" aria-label="Formatos de exportação">${publicDownloads ? publicItems(kind) : privateItems(kind)}</div></details>`;
+}
+
+// Entregáveis da faixa "Sobre este projeto": os mesmos arquivos do menu, com o nome do formato.
+export function deliverableLinks(kind) {
+  const formats = kind === 'policy' ? [['pdf', 'Política em PDF'], ['docx', 'Política em DOCX'], ['xlsx', 'Cláusulas em Excel']]
+    : [['xlsx', 'Planilha Excel'], ['pdf', 'Relatório PDF']];
+  return formats.map(([format, label]) => publicDownloads ? downloadLink(kind, format, label, 'small')
+    : format === 'xlsx' ? menuItem('download-excel', kind, label, 'data-scope="full"')
+      : menuItem('open-export', kind, label, `data-format="${format}"`)).join('');
 }
 
 export const portfolioExcelButton = () => publicDownloads ? downloadLink('portfolio', 'xlsx', 'Baixar portfólio completo (Excel)', 'primary') : '<button type="button" class="btn primary" data-action="download-excel" data-kind="portfolio" data-scope="full">Baixar portfólio completo (Excel)</button>';

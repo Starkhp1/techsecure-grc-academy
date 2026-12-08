@@ -186,8 +186,8 @@ export function renderNistProject(state, route, helpers) {
   if (view === 'registros') return navigation + legacy();
   const header = heading(eyebrow, view === 'plano' ? 'Plano de melhorias' : 'Perfil atual e perfil-alvo',
     'Avaliação educacional com dados hipotéticos da TechSecure.',
-    '<a class="btn" href="https://doi.org/10.6028/NIST.CSWP.29" target="_blank" rel="noopener noreferrer">Referência oficial do NIST ↗</a>' + projectExportButtons('nist'));
-  return header + navigation + (view === 'plano' ? timeline(catalog.nistActions) : profile(state, route.query, helpers));
+    (helpers.about?.toggle ?? '') + '<a class="btn" href="https://doi.org/10.6028/NIST.CSWP.29" target="_blank" rel="noopener noreferrer">Referência oficial do NIST ↗</a>' + projectExportButtons('nist'));
+  return header + (helpers.about?.panel ?? '') + navigation + (view === 'plano' ? timeline(catalog.nistActions) : profile(state, route.query, helpers));
 }
 
 export function renderNistForm(kind, record, { field, select }) {

@@ -3,5 +3,8 @@
   "siteTitle": "Meu Portfólio GRC · TechSecure",
   "description": "Portfólio educacional de GRC com quatro projetos simulados na empresa fictícia TechSecure: matriz de riscos, política de segurança da informação, auditoria interna ISO/IEC 27001 e avaliação NIST CSF 2.0.",
   "siteUrl": "",
-  "basePath": "/"
+  "basePath": "/",
+  "githubUrl": "https://github.com/Starkhp1",
+  "linkedinUrl": "",
+  "resumeFile": ""
 }

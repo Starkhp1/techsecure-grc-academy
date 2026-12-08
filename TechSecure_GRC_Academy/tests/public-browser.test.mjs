@@ -13,12 +13,12 @@ const playwrightPath = process.env.TECHSECURE_PLAYWRIGHT;
 const executablePath = process.env.TECHSECURE_CHROMIUM;
 const basePath = '/portfolio-grc/';
 
-const routes = ['#/portfolio','#/dashboard','#/matriz','#/risk/R-02','#/plans','#/policy','#/policy/PSI-03',
+const routes = ['#/inicio','#/portfolio','#/dashboard','#/matriz','#/risk/R-02','#/plans','#/policy','#/policy/PSI-03',
   '#/audit','#/audit?view=plano','#/audit?view=evidencias','#/audit?view=constatacoes','#/audit?view=acoes',
   '#/audit?view=relatorio','#/nist','#/nist?view=plano','#/reports','#/estudos'];
 // Rotas pessoais ou legadas: no modo Público abrem uma tela permitida.
-const redirects = [['#/journey','#/portfolio'],['#/settings','#/portfolio'],['#/entrevistas','#/portfolio'],['#/history','#/portfolio'],
-  ['#/exercise/R-07','#/portfolio'],['#/risks','#/matriz'],['#/risks?level=Cr%C3%ADtico','#/matriz?level=Cr%C3%ADtico'],['#/audit?view=registros','#/audit'],['#/nist?view=registros','#/nist'],['#/policy/legado','#/policy']];
+const redirects = [['#/journey','#/inicio'],['#/settings','#/inicio'],['#/entrevistas','#/inicio'],['#/history','#/inicio'],
+  ['#/exercise/R-07','#/inicio'],['#/risks','#/matriz'],['#/risks?level=Cr%C3%ADtico','#/matriz?level=Cr%C3%ADtico'],['#/audit?view=registros','#/audit'],['#/nist?view=registros','#/nist'],['#/policy/legado','#/policy']];
 const hiddenText = /Minha Jornada|Preparação para Entrevistas|Como apresentar este projeto em uma entrevista|Registros legados|Seu estudo:|Sair da demonstração|Modo Demonstração/;
 const hiddenLinks = 'a[href="#/journey"],a[href="#/settings"],a[href="#/entrevistas"],a[href="#/history"],a[href^="/"],a[href*="/api/"]';
 
@@ -68,7 +68,12 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
 
         await page.goto(url);
         await page.locator('#app .page-head h1').first().waitFor();
-        assert.equal(await page.evaluate(()=>location.hash),'#/portfolio');
+        assert.equal(await page.evaluate(()=>location.hash),'#/inicio');
+        // Início: links do site.config.json (GitHub preenchido; LinkedIn e currículo vazios ficam ocultos).
+        const home = await page.locator('#app').innerText();
+        for (const text of ['Fazer a aula guiada','Tour de 2 minutos','Ver os 4 projetos','Postura de risco da TechSecure','Os quatro projetos','Como os projetos se conectam','18,18%','20/25']) assert.ok(home.includes(text),text);
+        assert.equal(await page.locator('#app a[href="'+site.config.githubUrl+'"][target="_blank"]').count(),site.config.githubUrl?1:0);
+        assert.doesNotMatch(home,/LinkedIn|currículo/i);
         assert.equal(await page.title(),site.config.siteTitle);
         for (const hash of routes) {
           await open(hash);
@@ -90,7 +95,8 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
 
         // Download real pelo navegador a partir do botão do projeto.
         await open('#/policy');
-        const docx = page.locator('a[href*="downloads/"][href$=".docx"]').first();
+        await page.locator('.page-head .export-menu summary').click();
+        const docx = page.locator('.page-head .export-menu a[href*="downloads/"][href$=".docx"]');
         const [download] = await Promise.all([page.waitForEvent('download'),docx.click()]);
         assert.match(download.suggestedFilename(),/^TechSecure_P2_PSI_v0\.9_v\d+\.\d+\.\d+\.docx$/);
 
@@ -102,6 +108,20 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
         await search.fill('R-02');
         await page.locator('[data-search-index]').first().waitFor();
         await page.keyboard.press('Escape');
+
+        // CSV da tabela gerado no navegador, pelo menu Exportar da matriz.
+        await open('#/matriz');
+        await page.locator('.page-head .export-menu summary').click();
+        const [csv] = await Promise.all([page.waitForEvent('download'),page.locator('.page-head .export-menu [data-action="export-csv"]').click()]);
+        assert.match(csv.suggestedFilename(),/\.csv$/);
+
+        // "Tour de 2 minutos" da página Início começa direto no tour rápido.
+        await open('#/inicio');
+        await page.locator('[data-action="tour-quick"]').click();
+        const quickDialog = page.getByRole('dialog',{name:/.+/,includeHidden:false});
+        assert.equal(await quickDialog.locator('h2').textContent(),tourStepsFor(state,'quick')[0].title);
+        await quickDialog.locator('[data-tour-control="skip"]').click();
+        assert.equal(await page.evaluate(()=>location.hash),'#/inicio');
 
         // Tour rápido completo e primeiro capítulo da aula guiada, sem gravar nada.
         await open('#/portfolio');
@@ -137,7 +157,7 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
         failures.splice(failures.findIndex(item=>item.endsWith('/pagina-inexistente')),1);
         await page.getByRole('link',{name:'Abrir o portfólio'}).click();
         await page.locator('#app .page-head h1').first().waitFor();
-        assert.equal(await page.evaluate(()=>location.pathname+location.hash),basePath+'#/portfolio');
+        assert.equal(await page.evaluate(()=>location.pathname+location.hash),basePath+'#/inicio');
 
         assert.deepEqual(errors,['Failed to load resource: the server responded with a status of 404 (Not Found)'],width+' só o 404 esperado');
         assert.deepEqual(failures,[],width+' respostas com erro');
