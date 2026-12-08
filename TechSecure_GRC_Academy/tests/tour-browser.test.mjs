@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createApp } from '../server.mjs';
+import { tourStepsFor } from '../web/tour.js';
+
+const playwrightPath = process.env.TECHSECURE_PLAYWRIGHT;
+const executablePath = process.env.TECHSECURE_CHROMIUM;
+
+test('Chromium percorre o tour no desktop e celular com foco, movimento reduzido e retomada', {
+  skip:!playwrightPath || !executablePath ? 'Configure os caminhos do Playwright e do Chromium para o teste de navegador.' : false,
+  timeout:90000,
+}, async t=>{
+  const {chromium} = await import(pathToFileURL(playwrightPath));
+  const directory = mkdtempSync(path.join(tmpdir(),'techsecure-tour-browser-'));
+  const app = createApp({dataDir:directory,port:0});
+  t.after(async()=>{await app.close();rmSync(directory,{recursive:true,force:true,maxRetries:3});});
+  const url = await app.start();
+  const initial = await (await fetch(url+'/demo/api/state')).json();
+  const browser = await chromium.launch({executablePath,headless:true});
+  try {
+    for (const [width,height] of [[1440,900],[390,844]]) {
+      const mobile = width===390;
+      const context = await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
+        reducedMotion:mobile?'reduce':'no-preference',locale:'pt-BR'});
+      try {
+        const page = await context.newPage();
+        const errors = [], writes = [];
+        page.on('pageerror',error=>errors.push(error.message));
+        page.on('request',request=>{if(request.method()!=='GET')writes.push(request.method());});
+        await page.goto(url+'/demo');
+        if (mobile) await page.locator('[data-action="theme"]').click();
+        const entry = page.locator('[data-action="tour-start"]');
+        const dialog = page.getByRole('dialog',{name:/.+/,includeHidden:false});
+        const control = name=>dialog.locator('[data-tour-control="'+name+'"]');
+        const choose = async id=>{
+          await entry.click();
+          await dialog.locator('[data-tour-choice="'+id+'"]').click();
+        };
+        for (const {id} of [{id:'quick'}, ...initial.tourCopy.routes]) {
+          await choose(id);
+          for (const step of tourStepsFor(initial,id)) {
+            assert.equal(await dialog.locator('h2').textContent(),step.title);
+            assert.equal(await page.evaluate(()=>location.hash),step.route);
+            const {box,highlight} = await dialog.evaluate(panel=>({
+              box:panel.getBoundingClientRect().toJSON(),
+              highlight:document.querySelector('.tour-spotlight-visible')?.getBoundingClientRect().toJSON(),
+            }));
+            assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,
+              width+' '+step.id+' '+JSON.stringify(box));
+            if (step.target) {
+              const target = page.locator('[data-tour-target="'+step.target+'"]');
+              assert.equal(await target.count(),1,step.id);
+              if (['dashboard-matrix','risks-matrix','risk-legend','risk-sample'].includes(step.target)) {
+                assert.ok(await target.evaluate(node=>node.closest('[data-risk-matrix]') || node.querySelector('[data-risk-matrix]')),step.id);
+                assert.equal(await page.locator('[data-risk-matrix] [data-matrix-trigger]').count(),25,step.id);
+              }
+              assert.ok(highlight&&highlight.width>0&&highlight.height>0,step.id);
+              const overlaps = highlight.x<box.x+box.width-1&&highlight.x+highlight.width>box.x+1&&
+                highlight.y<box.y+box.height-1&&highlight.y+highlight.height>box.y+1;
+              assert.equal(overlaps,false,width+' '+step.id+' '+JSON.stringify({box,highlight}));
+            }
+            if (step.id==='risks-cell') {
+              assert.equal(await page.locator('[data-tour-target="risk-sample"]').getAttribute('data-p'),'4');
+              assert.equal(await page.locator('[data-tour-target="risk-sample"]').getAttribute('data-i'),'5');
+              await dialog.getByRole('button',{name:'Inspecionar a célula'}).click();
+              assert.match(await dialog.locator('.tour-message').textContent(),/P4 × I5 = 20 · Crítico/);
+            }
+            if (step.id==='risks-simulation') {
+              const pointsTo = (p,i)=>page.waitForFunction(([p,i])=>{
+                const cell = document.querySelector('[data-matrix-cell][data-p="'+p+'"][data-i="'+i+'"]');
+                const spotlight = document.querySelector('.tour-spotlight-visible');
+                if (!cell||!spotlight) return false;
+                const target = cell.getBoundingClientRect();
+                const ring = spotlight.getBoundingClientRect();
+                const bubble = document.querySelector('.tour-dialog').getBoundingClientRect();
+                return Math.abs(ring.x-target.x)<2 && Math.abs(ring.y-target.y)<2 &&
+                  Math.abs(ring.width-target.width)<2 && Math.abs(ring.height-target.height)<2 &&
+                  (ring.right<=bubble.left || ring.left>=bubble.right || ring.bottom<=bubble.top || ring.top>=bubble.bottom);
+              },[p,i]);
+              await pointsTo(4,5);
+              await dialog.locator('[data-tour-risk-probability]').selectOption('2');
+              await dialog.locator('[data-tour-risk-impact]').selectOption('3');
+              await pointsTo(2,3);
+              assert.match(await dialog.locator('[data-tour-result]').textContent(),/2 × 3 = 6 · Moderado/);
+              await dialog.locator('[data-tour-restore]').click();
+              await pointsTo(4,5);
+            }
+            if (mobile) {
+              assert.equal(await page.locator('.tour-spotlight').evaluate(node=>getComputedStyle(node).animationName),'none');
+            }
+            await control('next').click();
+          }
+          assert.equal(await dialog.count(),0,id);
+        }
+        await choose('risks');
+        const contrast = await dialog.evaluate(panel=>{
+          const rgb = value=>value.match(/[\d.]+/g).map(Number);
+          const luminance = color=>color.slice(0,3).map(value=>{
+            const channel = value/255;
+            return channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4;
+          }).reduce((value,channel,index)=>value+channel*[0.2126,0.7152,0.0722][index],0);
+          return [...panel.querySelectorAll('h2,.tour-progress-label,.tour-description,.tour-controls button:not(:disabled)')].map(node=>{
+            let background;
+            for (let element=node;element;element=element.parentElement) {
+              background = rgb(getComputedStyle(element).backgroundColor);
+              if (background.length===3 || background[3]===1) break;
+            }
+            const values = [luminance(rgb(getComputedStyle(node).color)),luminance(background)].sort((a,b)=>b-a);
+            return (values[0]+0.05)/(values[1]+0.05);
+          });
+        });
+        assert.ok(contrast.every(ratio=>ratio>=4.5),JSON.stringify(contrast));
+        await page.keyboard.press('ArrowRight');
+        assert.match(await dialog.textContent(),/Passo 2 de /);
+        await page.keyboard.press('ArrowLeft');
+        assert.match(await dialog.textContent(),/Passo 1 de /);
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await page.evaluate(()=>document.activeElement.dataset.tourControl),'restart');
+        await page.keyboard.press('Tab');
+        assert.equal(await page.evaluate(()=>document.activeElement.tagName),'SUMMARY');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Escape');
+        assert.equal(await dialog.count(),0);
+        assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'tour-start');
+        await page.reload();
+        await entry.click();
+        await control('resume').click();
+        assert.match(await dialog.textContent(),/Passo 2 de /);
+        await control('restart').click();
+        assert.match(await dialog.textContent(),/Passo 1 de /);
+        await dialog.getByText('Saiba mais',{exact:true}).click();
+        await dialog.getByRole('link',{name:'Ver na Central de Estudos'}).click();
+        await page.waitForURL(current=>current.hash.startsWith('#/estudos/'));
+        assert.equal(await dialog.count(),0);
+        assert.deepEqual(writes,[]);
+        assert.deepEqual(errors,[]);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});

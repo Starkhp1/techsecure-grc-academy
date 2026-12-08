@@ -1,0 +1,120 @@
+import http from 'node:http';
+import {readFileSync,existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {Store} from './src/store.mjs';
+import {Academy} from './src/service.mjs';
+import {installationId} from './src/installation.mjs';
+import {getSession,createSession,createUser,passwordMatches} from './src/auth.mjs';
+import {check,AppError} from './src/domain.mjs';
+import {demoState,stateMeta} from './src/demo-state.mjs';
+import {listAuditEvidence,readAuditHistory} from './src/audit-project.mjs';
+import {readTourCatalog} from './src/tour-state.mjs';
+import {guidedLessonValues,readGuidedLesson} from './src/guided-lesson-state.mjs';
+import {appVersion} from './src/app-version.mjs';
+import {riskPaletteCss} from './web/risk-palette.js';
+import {displaySources,neutralContent,neutralText} from './src/content-origin.mjs';
+const root=fileURLToPath(new URL('.',import.meta.url));
+const publicSimulation=demoState();
+const demoPage=readFileSync(path.join(root,'web','index.html'),'utf8')
+ .replace('<title>TechSecure GRC Academy</title>',`<title>Meu Portfólio GRC · TechSecure</title>
+  <meta name="description" content="Conheça quatro projetos de GRC da TechSecure em uma demonstração educacional.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Meu Portfólio GRC · TechSecure">
+  <meta property="og:description" content="Projetos educacionais simulados de riscos, política, auditoria e NIST CSF 2.0.">`);
+function historyCursor(params){
+ const cursor=params.get('cursor');
+ check(cursor===null||(/^[1-9]\d{0,15}$/.test(cursor)&&Number.isSafeInteger(Number(cursor))),'Cursor de histórico inválido.');
+ return cursor===null?null:Number(cursor);
+}
+function displayPayload(value,publicView) {
+ if (value===null || typeof value!=='object') return value;
+ const data={...value};
+ for (const field of ['error','message','context']) if (typeof data[field]==='string') data[field]=neutralText(data[field]);
+ return publicView?neutralContent(data):displaySources(data);
+}
+
+export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.data'),port=Number(process.env.PORT||4387)}={}){
+ const store=new Store(dataDir),academy=new Academy(store),logins=new Map();
+ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"};
+ async function body(req){let data='';for await(const chunk of req){data+=chunk;check(Buffer.byteLength(data)<4_000_000,'Envio excede o limite de 4 MB.',413)}try{return JSON.parse(data)}catch{throw new AppError('JSON inválido.')}}
+ const server=http.createServer(async(req,res)=>{
+  const publicView=(req.url??'').split('?')[0]==='/demo/api/state';
+  const display=publicView||req.headers['x-techsecure-view']==='display';
+  const send=(res,status,value,extra={})=>{res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8',...extra});res.end(typeof value==='string'?value:JSON.stringify(display?displayPayload(value,publicView):value))};
+  try{
+  check(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host||''),'Host não permitido.',403);
+  const url=new URL(req.url,`http://${req.headers.host}`);
+  if(url.pathname==='/demo'||url.pathname.startsWith('/demo/')){
+   if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'A demonstração é somente leitura.'},{Allow:'GET, HEAD'});
+   if(url.pathname==='/demo/api/state')return send(res,200,{...publicSimulation,...readTourCatalog(store),
+    guidedLesson:readGuidedLesson(store),guidedLessonValues:guidedLessonValues(publicSimulation,publicSimulation.tourValues)});
+   if(url.pathname==='/demo'||url.pathname==='/demo/')return send(res,200,demoPage,{'Content-Type':'text/html; charset=utf-8'});
+   throw new AppError('Página da demonstração não encontrada.',404);
+  }
+  if(url.pathname.startsWith('/share/')&&['GET','HEAD'].includes(req.method)){
+   const item=store.one('SELECT 1 FROM public_portfolios WHERE token=?',url.pathname.slice(7));
+   check(item,'Este link foi revogado ou não existe.',404);
+   return send(res,302,'',{Location:'/demo'});
+  }
+  const user=url.pathname.startsWith('/api/')?getSession(store,req.headers.cookie):null;
+  if(!['GET','HEAD'].includes(req.method)){check(req.headers.origin===url.origin,'Origem da requisição inválida.',403);check(req.headers['content-type']?.startsWith('application/json'),'Envie JSON.',415)}
+  if(url.pathname==='/api/boot'&&req.method==='GET')return send(res,200,{installationId:installationId(dataDir),appVersion,setupRequired:!store.one('SELECT id FROM users LIMIT 1'),authenticated:!!user,user:user?{name:user.name,role:user.role}:null});
+  if(url.pathname==='/api/setup'&&req.method==='POST'){check(!store.one('SELECT id FROM users LIMIT 1'),'A configuração inicial já foi concluída.',403);const p=await body(req);const u=createUser(store,p,true);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
+  if(url.pathname==='/api/login'&&req.method==='POST'){const key=req.socket.remoteAddress;const recent=(logins.get(key)||[]).filter(t=>Date.now()-t<60000);check(recent.length<12,'Muitas tentativas. Aguarde um minuto.',429);recent.push(Date.now());logins.set(key,recent);const p=await body(req);const u=typeof p.username==='string'?store.one('SELECT * FROM users WHERE username=?',p.username.toLowerCase()):null;check(typeof p.password==='string'&&p.password.length<=256&&u&&passwordMatches(p.password,u.password_hash),'Login ou senha incorretos.',401);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
+  if(url.pathname.startsWith('/api/')){check(user,'Entre para acessar seus dados.',401);if(req.method==='POST')check(req.headers['x-csrf-token']===user.csrf,'Sua sessão precisa ser atualizada. Recarregue a página.',403);
+   if(url.pathname==='/api/state'&&req.method==='GET'){
+    const state=academy.state(user);
+    if(url.searchParams.get('history')==='xlsx'){
+     state.changes=store.all('SELECT entity,action,before_data,after_data,created_at FROM change_log WHERE owner_id=? ORDER BY created_at DESC,rowid DESC',user.id)
+       .map(row=>({entity:row.entity,action:row.action,before:JSON.parse(row.before_data),after:JSON.parse(row.after_data),createdAt:row.created_at}));
+    }
+    return send(res,200,{...state,evidenceFiles:store.all('SELECT id,risk_id AS riskId,filename,mime,bytes,sha256,created_at AS createdAt FROM evidence_files WHERE owner_id=? ORDER BY created_at',user.id),auditEvidence:listAuditEvidence(store,user.id),csrf:user.csrf,meta:stateMeta});
+   }
+   const riskHistoryMatch=/^\/api\/risk-history\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+   if(riskHistoryMatch&&req.method==='GET'){
+    return send(res,200,neutralContent(store.riskHistory(user.id,riskHistoryMatch[1],historyCursor(url.searchParams))));
+   }
+   if(url.pathname==='/api/audit/history'&&req.method==='GET')return send(res,200,neutralContent(readAuditHistory(store,user.id,historyCursor(url.searchParams))));
+   const auditAttachment=/^\/api\/audit\/evidence\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+   if(auditAttachment&&req.method==='GET'){
+    const file=store.one('SELECT filename,mime,bytes,data FROM audit_evidence WHERE id=? AND owner_id=? AND data IS NOT NULL',auditAttachment[1],user.id);
+    check(file,'Arquivo não encontrado.',404);
+    res.writeHead(200,{...headers,'Content-Type':file.mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`,'Content-Length':file.bytes});
+    res.end(file.data);return;
+   }
+   if(url.pathname.startsWith('/api/evidence/')&&req.method==='GET'){const file=store.one('SELECT * FROM evidence_files WHERE id=? AND owner_id=?',url.pathname.slice(14),user.id);check(file,'Arquivo não encontrado.',404);res.writeHead(200,{...headers,'Content-Type':file.mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`,'Content-Length':file.bytes});res.end(file.data);return}
+   if(url.pathname==='/api/action'&&req.method==='POST')return send(res,200,await academy.action(user,await body(req)));
+   if(url.pathname==='/api/review-document'&&req.method==='GET'){check(user.role==='admin','Perfil de administrador necessário.',403);const d=store.one('SELECT * FROM documents WHERE id=?',url.searchParams.get('id'));check(d,'Documento não encontrado.',404);return send(res,200,{id:d.id,ownerId:d.owner_id,kind:d.kind,version:d.version,data:JSON.parse(d.data)})}
+   if(url.pathname==='/api/logout'&&req.method==='POST'){store.run('DELETE FROM sessions WHERE id=?',user.sessionId);return send(res,200,{ok:true},{'Set-Cookie':'academy_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})}
+   if(url.pathname==='/api/review'&&req.method==='GET'){check(user.role==='admin','Perfil de administrador necessário.',403);const a=store.one('SELECT * FROM attempts WHERE id=?',url.searchParams.get('id'));check(a,'Tentativa não encontrada.',404);return send(res,200,{...a,answers:JSON.parse(a.answers),criteria:JSON.parse(a.criteria),risk:store.risk(a.owner_id,a.risk_id)})}
+   throw new AppError('Rota não encontrada.',404);
+  }
+  check(req.method==='GET'||req.method==='HEAD','Método não permitido.',405);
+  if(url.pathname==='/risk-palette.css')return send(res,200,riskPaletteCss(),{'Content-Type':'text/css; charset=utf-8'});
+  const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/styles.css':'styles.css','/exports.js':'exports.js','/tutor.js':'tutor.js','/lesson.js':'lesson.js','/rich-text.js':'rich-text.js','/favicon.svg':'favicon.svg','/src/grc-calculations.mjs':'../src/grc-calculations.mjs',
+    '/src/content-origin-labels.mjs':'../src/content-origin-labels.mjs','/design.css':'design.css','/charts.css':'charts.css','/data-grid.css':'data-grid.css','/interactions.css':'interactions.css',
+    '/charts.js':'charts.js','/data-grid.js':'data-grid.js','/interactions.js':'interactions.js','/grid-views.js':'grid-views.js',
+    '/risk-palette.js':'risk-palette.js','/risk-matrix.js':'risk-matrix.js','/risk-matrix.css':'risk-matrix.css',
+    '/risk-matrix-view.js':'risk-matrix-view.js','/risk-matrix-interactions.js':'risk-matrix-interactions.js',
+    '/risk-project.js':'risk-project.js','/risk-project.css':'risk-project.css','/risk-relations.js':'risk-relations.js','/risk-relations.css':'risk-relations.css',
+    '/policy-view.js':'policy-view.js','/policy-view.css':'policy-view.css','/policy-diff.js':'policy-diff.js',
+    '/audit-project.js':'audit-project.js','/audit-project.css':'audit-project.css',
+    '/nist-project.js':'nist-project.js','/nist-project.css':'nist-project.css',
+    '/dashboard.js':'dashboard.js','/dashboard.css':'dashboard.css',
+    '/study.js':'study.js','/study.css':'study.css','/interviews.js':'interviews.js','/portfolio.js':'portfolio.js','/navigation.js':'navigation.js',
+    '/export-data.js':'export-data.js','/export-office.js':'export-office.js','/export-xlsx.js':'export-xlsx.js',
+    '/export-docx.js':'export-docx.js','/export-report.js':'export-report.js','/export-pdf.js':'export-pdf.js','/export-ui.js':'export-ui.js',
+    '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
+    '/tour.css':'tour.css','/tour-presentation.js':'tour-presentation.js','/tour-features.js':'tour-features.js','/tour-features.css':'tour-features.css',
+    '/guided-lesson.js':'guided-lesson.js','/guided-lesson.css':'guided-lesson.css',
+    '/export-xlsx-data.js':'export-xlsx-data.js','/export-xlsx-layout.js':'export-xlsx-layout.js','/export-xlsx-package.js':'export-xlsx-package.js',
+    '/export-xlsx-charts.js':'export-xlsx-charts.js','/export-xlsx-risks.js':'export-xlsx-risks.js','/export-xlsx-policy.js':'export-xlsx-policy.js',
+    '/export-xlsx-audit.js':'export-xlsx-audit.js','/export-xlsx-nist.js':'export-xlsx-nist.js'};
+  const file=assets[url.pathname];check(file,'Página não encontrada.',404);const mime=file.endsWith('.css')?'text/css':/\.m?js$/.test(file)?'text/javascript':file.endsWith('.svg')?'image/svg+xml':'text/html';return send(res,200,readFileSync(path.join(root,'web',file),'utf8'),{'Content-Type':`${mime}; charset=utf-8`});
+ }catch(error){if(!res.headersSent)send(res,error.status||500,{error:error.status?error.message:'Não foi possível concluir a operação. Seus dados já salvos foram preservados.'});if(!error.status)console.error('Erro interno:',error.message)}});
+ return {server,store,academy,async start(){await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve)});if(store.one('SELECT id FROM users LIMIT 1'))await store.backup();return `http://127.0.0.1:${server.address().port}`},async close(){await new Promise(r=>server.close(r));store.close()}};
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const app=createApp();try{const url=await app.start();console.log(`TechSecure GRC Academy em ${url}\nDados persistentes em ${app.store.directory}\nFeche esta janela para encerrar o servidor.`);let closing=false;const stop=async()=>{if(closing)return;closing=true;await app.close();process.exit(0)};process.on('SIGINT',stop);process.on('SIGTERM',stop);const daily=setInterval(()=>app.store.backup().catch(()=>console.error('Não foi possível criar o backup automático.')),24*3600000);daily.unref()}catch(e){console.error(e.code==='EADDRINUSE'?'A aplicação já está aberta na porta configurada.':e.message);process.exit(1)}
+}

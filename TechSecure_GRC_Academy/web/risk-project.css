@@ -1,0 +1,31 @@
+.risk-profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.risk-profile-layout > .stack { min-width: 0; align-content: start; }
+.risk-record-groups section + section { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
+.risk-record-groups h3 { margin: 0 0 10px; }
+.risk-record-fields dd, .risk-copy { overflow-wrap: anywhere; white-space: pre-wrap; }
+.risk-residual-value { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+.risk-residual-value strong { font-size: 20px; }
+.risk-history-list, .risk-evidence-list { list-style: none; margin: 0; padding: 0; }
+.risk-history-entry { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.risk-history-entry > summary { cursor: pointer; font-weight: 600; }
+.risk-history-entry time { display: inline-block; margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.risk-history-entry .table-wrap { margin-top: 8px; }
+.risk-history-entry :is(td, th) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.risk-history-entry > p, .risk-history-list + button { margin-top: 12px; }
+.risk-legacy-residual { margin-top: 12px; }
+.risk-methodology { margin-top: 10px; }
+.risk-methodology > summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.risk-methodology > :is(p, ul) { margin: 8px 0; }
+.risk-methodology > ul { padding-left: 24px; }
+.risk-evidence-list > li { padding: 10px 20px; display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.risk-evidence-list small { color: var(--muted); }
+.risk-unrated-link { margin-left: auto; }
+
+@media (max-width: 1050px) {
+  .risk-profile-layout { grid-template-columns: minmax(0, 1fr); }
+}

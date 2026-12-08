@@ -1,0 +1,259 @@
+.grc-chart {
+  color: var(--ink);
+  min-width: 0;
+}
+
+.grc-risk-low { --grc-mark: var(--risk-low-solid, var(--risk-low)); }
+.grc-risk-moderate { --grc-mark: var(--risk-moderate-solid, var(--risk-moderate)); }
+.grc-risk-high { --grc-mark: var(--risk-high-solid, var(--risk-high)); }
+.grc-risk-critical { --grc-mark: var(--risk-critical-solid); }
+.grc-series-current, .grc-series-swatch-current { --grc-mark: var(--chart-current, #15a391); }
+.grc-series-target, .grc-series-swatch-target { --grc-mark: var(--chart-target, #648dd1); }
+
+.grc-chart-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.grc-chart-heading, .grc-chart-note {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+.grc-chart-empty-action { display: inline-block; margin-block-start: 6px; font-size: 12px; }
+
+.grc-nist-code, .grc-chart-number {
+  font-family: var(--mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.grc-chart-info {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 3px;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+}
+
+.grc-chart-info span {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-family: var(--mono, monospace);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.grc-chart-info:hover, .grc-chart-info[aria-expanded="true"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--grc-mark, var(--accent)) 15%, var(--surface));
+}
+
+.grc-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+
+.grc-legend-link, .grc-series-legend label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  min-height: 26px;
+  padding: 2px 4px;
+}
+
+.grc-legend-link:hover, .grc-legend-link[aria-current="location"], .grc-series-legend label:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.grc-legend-link[aria-current="location"] { font-weight: 650; }
+
+.grc-chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: 0 0 10px;
+  display: inline-block;
+  background: var(--grc-mark);
+}
+
+.grc-chart-note {
+  margin-top: 9px;
+}
+
+.grc-risk-bar, .grc-nist-bar, .grc-radar-functions li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-sm, 7px);
+}
+
+.grc-risk-bar > a, .grc-nist-bar > a, .grc-radar-functions a {
+  min-width: 0;
+  flex: 1;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm, 7px);
+}
+
+.grc-risk-bar > a {
+  display: grid;
+  grid-template-columns: 88px minmax(28px, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+}
+
+.grc-risk-bar > a:hover, .grc-risk-bar > a[aria-current="location"],
+.grc-nist-bar > a:hover, .grc-nist-bar > a[aria-current="location"],
+.grc-radar-functions a:hover, .grc-radar-functions a[aria-current="location"] {
+  background: var(--bg);
+}
+
+.grc-chart-bar-label, .grc-nist-function, .grc-radar-functions a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.grc-chart-meter {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.grc-chart-meter .grc-chart-track { fill: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
+.grc-chart-meter .grc-chart-fill { fill: var(--grc-mark); }
+.grc-chart-number { text-align: end; font-size: 11px; }
+
+.grc-series-legend { margin: 0 0 7px; }
+.grc-series-legend label { cursor: pointer; white-space: nowrap; }
+.grc-series-legend input { flex: none; inline-size: 1rem; block-size: 1rem; margin: 0; padding: 0; accent-color: var(--accent); }
+.grc-chart-scale { align-self: center; margin-inline-start: auto; color: var(--muted); font-size: 10px; }
+.grc-nist-chart:has([data-grc-series="current"]:not(:checked)) .grc-series-current,
+.grc-nist-chart:has([data-grc-series="target"]:not(:checked)) .grc-series-target {
+  visibility: hidden;
+}
+
+.grc-radar {
+  display: block;
+  width: 100%;
+  max-width: 370px;
+  height: auto;
+  margin-inline: auto;
+}
+
+.grc-radar-grid polygon, .grc-radar-grid line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.2;
+}
+
+.grc-radar-grid text {
+  fill: var(--muted);
+  font: 11px var(--mono, monospace);
+}
+
+.grc-radar g[class^="grc-series-"] > polygon {
+  fill: color-mix(in srgb, var(--grc-mark) 14%, transparent);
+  stroke: var(--grc-mark);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.grc-radar .grc-radar-zone { fill: transparent; }
+.grc-radar .grc-radar-dot {
+  fill: var(--grc-mark);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.grc-radar a:hover .grc-radar-dot, .grc-radar a:focus-visible .grc-radar-dot {
+  r: 6;
+  stroke: var(--ink);
+}
+
+.grc-radar-functions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.grc-radar-functions a {
+  font-size: 11px;
+}
+
+.grc-nist-code {
+  min-width: 20px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.grc-nist-bar-link {
+  display: grid;
+  grid-template-columns: minmax(75px, .62fr) minmax(84px, 1fr);
+  gap: 2px 12px;
+  align-items: center;
+}
+
+.grc-nist-function { grid-row: span 2; }
+
+.grc-nist-bar-line {
+  display: grid;
+  grid-template-columns: minmax(20px, 1fr) minmax(34px, auto);
+  gap: 5px;
+  align-items: center;
+}
+
+.grc-nist-bars .grc-chart-number { font-size: 10px; }
+
+.grc-chart-alternative {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.grc-chart-alternative summary {
+  padding: 8px 3px 0;
+  color: var(--accent);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.grc-chart-table-scroll {
+  max-width: 100%;
+  margin-top: 7px;
+  overflow: auto;
+}
+
+.grc-chart-table-scroll table { font-size: 11px; }
+.grc-chart-table-scroll :is(th, td) { padding: 7px 8px; }
+.grc-chart-table-scroll caption { text-align: start; color: var(--muted); padding-bottom: 6px; }
+.grc-chart-table-scroll a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 440px) {
+  .grc-nist-bar-link { gap: 2px 6px; }
+}

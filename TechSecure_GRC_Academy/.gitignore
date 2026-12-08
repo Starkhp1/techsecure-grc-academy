@@ -1,0 +1,8 @@
+/_privado/
+.data/
+.updates/
+dist-public/
+runtime/
+node_modules/
+*.log
+*.local.*

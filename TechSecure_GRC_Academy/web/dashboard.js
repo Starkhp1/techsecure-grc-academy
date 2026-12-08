@@ -1,0 +1,220 @@
+import { auditCategories } from '../src/grc-calculations.mjs';
+import { renderActionEvolution, renderCountBars } from './charts.js';
+import { gridFilterHref, rowsToCsv } from './data-grid.js';
+import { infoTipAttributes, infoTipButton } from './interactions.js';
+import { renderReadingProgress } from './study.js';
+import { nistFunctionLabel } from './nist-labels.js';
+
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+const number = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const treatmentStates = [['pending','Pendente','pending'], ['inProgress','Em andamento','progress'], ['completed','Concluído','closed']];
+const auditStates = [['conforming','Conforme','closed'], ['nonconforming','Não conforme','critical'],
+  ['notEvaluated','Não avaliado','pending'], ['notApplicable','Não aplicável','neutral']];
+const actionTime = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', timeStyle: 'short' });
+const href = (space, id) => `#/${space}/${encodeURIComponent(id)}`;
+const projectCards = [
+  ['project1','Matriz de riscos','Identificação, avaliação e tratamento de riscos corporativos.','matriz','risk'],
+  ['policy','Política de segurança','Diretrizes e responsabilidades de segurança da informação.','policy','file'],
+  ['audit','Auditoria ISO 27001','Planejamento, evidências e constatações simuladas.','audit','clipboard'],
+  ['nist','Avaliação NIST CSF 2.0','Perfil atual, perfil-alvo e plano de melhorias.','nist','target'],
+];
+const contentHelp = 'Indica que os materiais previstos do projeto estão preenchidos. Disponibilidade, estudo e verificação de controles são informações distintas.';
+const studyHelp = 'Proporção de conceitos, atividades e perguntas vinculados ao projeto que foram marcados como estudados. É uma marcação de estudo, sem nota ou avaliação.';
+const actionsHelp = 'Mostra as ações vinculadas por situação registrada no plano. Encerramento de uma ação e verificação da evidência são registros distintos.';
+
+export function renderPortfolioProgress(state, presentation = false) {
+  const {withContent,count,study} = state.dashboard.projects;
+  const showStudy = !state.readOnly && !presentation && study;
+  const help = showStudy
+    ? 'Conteúdo elaborado indica que o material do projeto está disponível. Seu estudo mostra o que você marcou como estudado. Não é nota nem avaliação.'
+    : 'Conteúdo elaborado indica que o material do projeto está disponível.';
+  return `<div class="sidebar-bottom sidebar-portfolio" data-portfolio-progress>
+    ${infoTipButton('Seu portfólio',{title:'Seu portfólio',short:help})}
+    <p>Conteúdo: <strong>${withContent} de ${count} projetos elaborados</strong></p>
+    ${showStudy ? `<p>Seu estudo: <strong>${study.percent.toLocaleString('pt-BR')}%</strong></p>` : ''}</div>`;
+}
+
+export function renderProjectCards(state, icon, presentation = false) {
+  const items = new Map(state.dashboard.projects.items.map(item=>[item.id,item]));
+  return projectCards.map(([id,title,description,path,iconName],index)=>{
+    const {elaborated,study,actions,historicalValidation} = items.get(id);
+    const showStudy = !state.readOnly && !presentation && study;
+    return `<article class="card project-card" data-project-progress="${id}">
+      <header class="project-card-heading"><span class="project-icon">${icon(iconName)}</span>
+        <div><span class="eyebrow">Projeto ${index+1}</span><h3><a class="project-card-link" href="#/${path}">${title}</a></h3></div>
+      </header><p>${description}</p>
+      <dl class="project-indicators">
+        <div><dt>${infoTipButton('Conteúdo elaborado',{title:'Conteúdo elaborado',short:contentHelp})}</dt>
+          <dd><span class="pill ${elaborated?'teal':'unknown'}">${elaborated?'Elaborado':'Em elaboração'}</span></dd></div>
+        ${showStudy ? `<div><dt>${infoTipButton('Estudado por você',{title:'Estudado por você',short:studyHelp})}</dt>
+          <dd data-project-study><strong>${study.percent.toLocaleString('pt-BR')}%</strong><small>${study.studied} de ${study.materialCount} itens</small></dd></div>` : ''}
+        <div><dt>${infoTipButton('Ações pendentes',{title:'Ações no plano',short:actionsHelp})}</dt>
+          <dd><strong>${actions.pending}</strong></dd>
+          <dd class="project-action-breakdown"><ul>
+            <li>Ações em andamento <strong>${actions.inProgress}</strong></li>
+            <li>Ações concluídas mediante registro <strong>${actions.completed}</strong></li>
+            ${actions.verified ? `<li><span class="pill teal">Evidência verificada</span> <strong>${actions.verified}</strong></li>` : ''}
+          </ul></dd></div>
+      </dl>
+      ${historicalValidation && !presentation && !state.readOnly
+        ? `<div class="project-validation">${infoTipButton('Validação anterior registrada',{
+          title:'Validação anterior registrada',
+          short:'Registro educacional importado da versão anterior da Academy. É uma referência histórica, independente do estudo marcado e da verificação de controles.',
+        },'pill unknown')}</div>` : ''}
+    </article>`;
+  }).join('');
+}
+
+function chartCard(id, title, html, description = '') {
+  return `<section class="card dashboard-chart" data-dashboard-chart="${id}"${id === 'Matriz_de_riscos' ? ' data-tour-target="dashboard-matrix"' : ''}><div class="card-head"><h2>${title}</h2>
+    ${id!=='Matriz_de_riscos' && html.includes('<table>') ? '<button type="button" class="btn small" data-action="download-dashboard-chart">Baixar dados</button>' : ''}
+    </div><div class="card-body">${description ? `<p class="dashboard-chart-context muted">${description}</p>` : ''}${html}</div></section>`;
+}
+
+function posture(state) {
+  const { risks, urgentFinding } = state.dashboard.posture;
+  const metrics = state.phase1?.metrics.nist;
+  const gap = metrics?.functions.find(fn => fn.code === metrics.largestGap);
+  const gapName = gap && nistFunctionLabel(gap.code);
+  const translation = gap && state.meta?.nistFunctions?.find(([code]) => code === gap.code)?.[1];
+  const exposureTip = infoTipButton('Maiores exposições', { title: 'Maiores exposições',
+    short: 'Até três riscos ordenados pelo nível inerente registrado.',
+    description: 'Em empates, vêm primeiro os riscos associados a constatações com maior prioridade, depois os que têm os dois fatores informados e, por último, a ordem dos IDs.',
+  }, 'term-tip');
+  const urgencyTip = infoTipButton('Não conformidade mais urgente', { title: 'Não conformidade mais urgente',
+    short: 'Prioridade da constatação, seguida do menor prazo registrado em caso de empate.',
+    description: 'Só entram constatações com resultado atual Não conforme no checklist. O encerramento de uma ação não muda o resultado da auditoria.',
+  }, 'term-tip');
+  return `<section class="card dashboard-posture" data-tour-target="posture"><div class="card-head"><h2>Postura de risco em 10 segundos</h2></div>
+    <div class="dashboard-posture-grid"><div class="dashboard-posture-exposures"><h3>${exposureTip}</h3>
+    ${risks.length ? `<ol>${risks.map(risk => `<li><a class="link" href="${href('risk', risk.id)}"><span class="business-id">${escape(risk.id)}</span>
+      <span>${escape(risk.name)}</span></a><span class="pill ${escape(risk.key)}">${risk.score} · ${escape(risk.label)}</span></li>`).join('')}</ol>` :
+      '<p class="muted">A exposição é calculada quando há riscos com nível informado.</p><a class="link" href="#/risks">Consultar a matriz</a>'}</div>
+    <div><h3>Maior lacuna NIST</h3>${gap ? `<a class="dashboard-posture-link link" href="#/nist?function=${escape(gap.code)}" ${infoTipAttributes({ title: gapName, short: translation })}>${escape(gapName)}</a>
+    <p class="muted">${number.format(gap.gap)} pontos entre atual e alvo</p>` : '<p class="muted">A lacuna é calculada com pares de níveis atual e alvo.</p><a class="link" href="#/nist">Abrir perfil NIST</a>'}</div>
+    <div><h3>${urgencyTip}</h3>${urgentFinding ? `<a class="dashboard-posture-link link" href="${href('audit', urgentFinding.id)}">
+      <span class="business-id">${escape(urgentFinding.id)}</span> · ${escape(urgentFinding.title)}</a><p class="muted">
+      ${escape(urgentFinding.priority ?? 'Prioridade não informada')}${urgentFinding.deadlineDays ? ` · ${urgentFinding.deadlineDays} dias` : ''}</p>` :
+      '<p class="muted">O checklist atual está sem constatações não conformes.</p><a class="link" href="#/audit">Consultar checklist</a>'}</div></div></section>`;
+}
+
+function indicators(state) {
+  const { projects, policy, audit, treatment } = state.dashboard;
+  const results = audit.results;
+  const items = [
+    ['Projetos elaborados', `${projects.withContent}/${projects.count}`, 'Consultar conteúdo dos projetos', '#/portfolio', contentHelp],
+    ['Riscos cadastrados', state.risks.length, `${state.metrics.evaluated} com nível informado`, '#/risks',
+      'Conta todos os riscos cadastrados. O nível pode vir dos fatores registrados ou da pontuação consolidada no relatório.'],
+    ['Planos de tratamento', treatment.count, `${treatment.pending + treatment.inProgress} em aberto`, '#/plans',
+      'Total de planos salvos. Abertos são aqueles com situação Pendente ou Em andamento.'],
+    ['Seções da PSI', `${policy.withContent}/${policy.count}`, `${policy.revised} com revisão salva`, '#/policy',
+      'Seções com conteúdo disponível. Revisões salvas são registros de edição da política.'],
+    ['Controles ISO avaliados', `${audit.controls.evaluated}/${audit.controls.count}`, `${results.evaluated}/${results.criteriaCount} critérios avaliados`, '#/audit',
+      'Controles ISO distintos vinculados a critérios conclusivos. Um critério pode avaliar mais de um controle.'],
+    ['Conformidade da amostra', results.rate == null ? '—' : `${number.format(results.rate)}%`, `${results.conforming} de ${results.evaluated} avaliados`, '#/audit',
+      'Conformes ÷ itens com resultado conclusivo × 100. Não representa certificação ISO 27001.'],
+    ['Não conformidades', results.nonconforming, `${audit.findings} constatações vinculadas`, gridFilterHref('#/audit', 'auditoria', { status: 'Não conforme' }),
+      'Critérios atualmente não conformes. Itens não avaliados ficam fora desse total.'],
+    ['Ações corretivas propostas', audit.actions.count, `${audit.actions.completed} com encerramento registrado`, '#/audit?view=acoes',
+      'Total de ações corretivas cadastradas na auditoria. A eficácia exige verificação com evidência.'],
+  ];
+  return `<div class="stats dashboard-kpis">${items.map(([label, value, detail, link, short]) => `<div class="card stat">
+    ${infoTipButton(label, { title: label, short }, 'term-tip stat-label')}<div class="stat-value">${escape(value)}</div>
+    <a class="link stat-detail" href="${escape(link)}">${escape(detail)}</a></div>`).join('')}</div>`;
+}
+
+function treatmentChart(treatment) {
+  const rows = treatmentStates.map(([key, label, color]) => ({ label, count: treatment[key], color,
+    href: gridFilterHref('#/plans', 'tratamento', { status: label }) }));
+  if (treatment.unknown) rows.push({ label: 'Não informado', count: treatment.unknown, color: 'neutral' });
+  return renderCountBars({ rows, title: 'Situação dos planos de tratamento', empty: 'A distribuição é calculada a partir dos planos cadastrados.',
+    emptyAction: { href: '#/plans', label: 'Abrir planos de tratamento' },
+    source: 'planos de tratamento registrados na conta', rule: 'Participação = planos com este status ÷ total de planos.', tipAttrs: infoTipAttributes });
+}
+
+function auditCharts(audit) {
+  const results = auditStates.map(([key, label, color]) => ({ label, count: audit.results[key], color,
+    href: gridFilterHref('#/audit', 'auditoria', { status: label }) }));
+  const categories = Object.entries(auditCategories).filter(([key]) => key !== 'none' || audit.categories.none)
+    .map(([id, category]) => ({ label: id === 'none' ? category : `${id} · ${category}`, count: audit.categories[id], color: 'critical',
+      href: gridFilterHref('#/audit', 'auditoria', { status: 'Não conforme', category }) }));
+  const report = renderCountBars({ rows: results, title: 'Resultados do checklist', empty: 'A distribuição é calculada a partir dos critérios do checklist.',
+    emptyAction: { href: '#/audit', label: 'Abrir checklist' },
+    source: 'checklist da auditoria interna simulada', rule: 'Participação = critérios com este resultado ÷ total de critérios.', tipAttrs: infoTipAttributes });
+  const nonconformities = renderCountBars({ rows: categories, total: audit.results.nonconforming, title: 'Não conformidades por categoria',
+    empty: 'O checklist atual está sem critérios não conformes.', emptyAction: { href: '#/audit', label: 'Consultar resultados' },
+    source: 'controles vinculados aos critérios não conformes',
+    rule: 'Participação = critérios não conformes nesta categoria ÷ total de critérios não conformes.', tipAttrs: infoTipAttributes });
+  return [report, nonconformities];
+}
+
+function activityList(state, date) {
+  if (!state.changes.length) return '<p class="muted">As alterações salvas aparecem neste painel.</p><a class="link" href="#/history">Abrir histórico</a>';
+  return `<ol class="dashboard-activity">${state.changes.slice(0, 5).map(change => `<li>
+    <div><strong>${escape(change.entity)} · ${escape(change.action)}</strong>
+    <time datetime="${escape(change.createdAt)}" class="muted tiny">${escape(date(change.createdAt))}</time></div>
+    <button type="button" class="btn small" data-action="change" data-id="${escape(change.id)}">Detalhes</button></li>`).join('')}</ol>`;
+}
+
+function actionStatuses(actions) {
+  if (!actions.count) return '';
+  const statuses = [['Ações pendentes', actions.pending], ['Ações em andamento', actions.inProgress], ['Ações concluídas mediante registro', actions.completed]];
+  if (actions.unknown) statuses.push(['Sem status informado', actions.unknown]);
+  return `<dl class="dashboard-action-statuses" aria-label="Situação atual das ações">${statuses.map(([label, count]) =>
+    `<div><dt>${label}</dt><dd>${count}</dd></div>`).join('')}</dl>`;
+}
+
+export function renderDashboard(state, { heading, chart, icon, date, guided = false }) {
+  const { audit, treatment, actions, evolution } = state.dashboard;
+  const [auditResults, categories] = auditCharts(audit);
+  const presentation = state.readOnly || guided;
+  const showEvolution = !state.readOnly || evolution.length;
+  const evolutionChart = showEvolution ? renderActionEvolution({ days: evolution, tipAttrs: infoTipAttributes }) : '';
+  return heading('TECHSECURE GRC ACADEMY', 'Dashboard geral', 'Indicadores da simulação educacional.',
+    (presentation ? '' : '<a class="btn" href="#/journey">Minha jornada</a>')+'<a class="btn" href="#/reports">Indicadores e relatórios</a>') +
+    `<div class="dashboard-stack">${posture(state)}${indicators(state)}
+    <div class="grid2 dashboard-panels risk-matrix-layout">
+    ${chartCard('Matriz_de_riscos', 'Matriz de riscos 5×5', chart('matrix'), 'Posição definida pela probabilidade e pelo impacto registrados.')}
+    ${chartCard('Criticidade_dos_riscos', 'Riscos por criticidade', chart('distribution'), 'Inclui níveis calculados e pontuações consolidadas.')}
+    ${chartCard('Planos_de_tratamento', 'Situação dos planos de tratamento', treatmentChart(treatment))}
+    ${chartCard('Resultados_da_auditoria', 'Resultados da auditoria', auditResults)}
+    ${chartCard('NCs_por_categoria', 'Não conformidades por categoria', categories, 'Cada critério conta uma vez por categoria de controle do Anexo A.')}
+    ${chartCard('Evolucao_das_acoes', showEvolution ? 'Evolução das ações' : 'Situação das ações', actionStatuses(actions) + evolutionChart,
+      showEvolution ? 'Ações de auditoria e NIST. O gráfico reúne até 14 datas com mudanças registradas, em horário de Brasília.' : 'Ações de auditoria e NIST na simulação.')}
+    </div>
+    <section class="dashboard-stack" aria-labelledby="dashboard-nist"><h2 id="dashboard-nist">Perfil NIST CSF 2.0</h2>
+    ${chart('nist-metrics')}<div class="grid2 dashboard-panels">
+    ${chartCard('Radar_NIST', 'Radar das seis funções', chart('nist-radar'))}
+    ${chartCard('Atual_e_alvo_NIST', 'Atual × alvo por função', chart('nist-bars'))}</div></section>
+    ${presentation ? '' : `<div class="grid2 dashboard-panels"><section class="card"><div class="card-head"><h2>Registros de estudo</h2><a class="link tiny" href="#/journey">Minha jornada</a></div>
+    <div class="card-body">${renderReadingProgress(state)}</div></section>
+    <section class="card"><div class="card-head"><h2>Atividades recentes</h2><a href="#/history" class="link tiny">Ver histórico</a></div>
+    <div class="card-body">${activityList(state, date)}</div></section></div>`}
+    <section class="dashboard-stack" aria-labelledby="dashboard-projects"><h2 id="dashboard-projects">${presentation ? 'Projetos da simulação' : 'Seus projetos'}</h2><div class="grid2">${renderProjectCards(state,icon,presentation)}</div></section>
+    </div>`;
+}
+
+export function renderDashboardActionDay(state, day) {
+  const point = state.dashboard.evolution.find(item => item.day === day);
+  if (!point) return null;
+  const catalog = state.phase1.catalog;
+  return { title: `Mudanças nas ações · ${point.day.split('-').reverse().join('/')}`, html: `<ul class="dashboard-activity">
+    ${point.events.map(({ id, at, source, previousStatus, status }) => {
+      const action = catalog[source].find(item => item.id === id);
+      const module = source === 'auditActions' ? 'audit' : 'nist';
+      return `<li><div><a class="link" href="${href(module, id)}"><span class="business-id">${escape(id)}</span> · ${escape(action?.title)}</a>
+        <p>${escape(previousStatus)} → ${escape(status)}</p></div><time datetime="${escape(at)}" class="muted tiny">${actionTime.format(new Date(at))}</time></li>`;
+    }).join('')}</ul>` };
+}
+
+export function dashboardChartCsv(button, clean = value => value) {
+  const chart = button.closest('[data-dashboard-chart]');
+  const table = chart?.querySelector('table');
+  return table ? { name: `TechSecure_${chart.dataset.dashboardChart}.csv`,
+    content: rowsToCsv(Array.from(table.rows, (row, rowIndex) => Array.from(row.cells, (cell, columnIndex) => {
+      const value = cell.textContent.trim();
+      return chart.dataset.dashboardChart === 'Matriz_de_riscos' && rowIndex && columnIndex === 3 ? clean(value, 'risks') : value;
+    }))) } : null;
+}

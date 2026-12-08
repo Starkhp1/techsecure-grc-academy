@@ -1,0 +1,156 @@
+import { DEFAULT_CRITERIA, riskAssessment } from '../src/grc-calculations.mjs';
+import { infoTipButton } from './interactions.js';
+
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char]));
+const dates = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const formatDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Data não informada' : dates.format(date);
+};
+const term = (name) => infoTipButton(name, { term: name }, 'term-tip');
+const missing = value => value == null || value === '';
+const show = (value, fallback = 'Não informado') => escape(missing(value) ? fallback : value);
+
+function fields(items) {
+  return `<dl class="details-list risk-record-fields">${items.map(([label, value, glossary, target]) => `
+    <div${target ? ` data-tour-target="${target}"` : ''}><dt>${glossary ? term(label) : escape(label)}</dt><dd>${show(value)}</dd></div>`).join('')}</dl>`;
+}
+
+const scaleValue = value => Number.isInteger(value) && value >= 1 && value <= 5;
+const factor = (value) => scaleValue(value) ? `${value}/5` : undefined;
+
+export function renderRiskMethodology(criteria = DEFAULT_CRITERIA) {
+  return `<details class="risk-methodology"><summary>Como a matriz calcula o nível de risco</summary>
+    <p>Probabilidade e impacto variam de 1 a 5. A multiplicação determina o nível de risco inerente.</p>
+    <ul><li>Baixo: 1–${criteria.low}</li><li>Moderado: ${criteria.low + 1}–${criteria.moderate}</li>
+      <li>Alto: ${criteria.moderate + 1}–${criteria.high}</li><li>Crítico: ${criteria.high + 1}–25</li></ul>
+    <p>A matriz posiciona apenas riscos com os dois fatores informados. Uma pontuação consolidada existente aparece na lista e na distribuição. Quando faltam fatores e pontuação, a classificação é “Não avaliado”.</p>
+  </details>`;
+}
+
+export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {
+  const inherent = riskAssessment(risk, criteria);
+  const score = inherent.score == null ? 'Não avaliado' : `${inherent.score}/25 · ${inherent.label}`;
+  const provenance = inherent.reported ? (risk.reportedScoreSource || 'Pontuação consolidada disponível no registro') :
+    inherent.score === null ? 'Aguardando informação dos dois fatores' : (risk.inherentAssessmentOrigin || 'Fatores registrados no cenário simulado');
+  const deadline = typeof risk.deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(risk.deadline) ? risk.deadline.split('-').reverse().join('/') : risk.deadline;
+  return `<div class="risk-record-groups">
+    <section aria-labelledby="risk-context-heading"><h3 id="risk-context-heading">Identificação e contexto</h3>
+      ${fields([['ID', risk.id], ['Processo de negócio', risk.process], ['Descrição', risk.description], ['Ativo', risk.asset, true, 'risk-asset'],
+        ['Ameaça', risk.threat, true, 'risk-threat'], ['Vulnerabilidade', risk.vulnerability, true, 'risk-vulnerability'],
+        ['Consequências', risk.consequences, false, 'risk-consequence']])}
+    </section>
+    <section aria-labelledby="inherent-heading"><h3 id="inherent-heading">${term('Risco inerente')}</h3>
+      ${fields([['Probabilidade', factor(risk.probability), true], ['Impacto', factor(risk.impact), true], ['Nível e classificação', score],
+        ['Origem da avaliação', provenance], ['Justificativa da probabilidade', risk.probabilityJustification],
+        ['Justificativa do impacto', risk.impactJustification]])}
+      ${inherent.reported ? '<p class="tiny muted">Pontuação consolidada preservada. A matriz exige os dois fatores para posicionar este risco.</p>' : ''}
+    </section>
+    <section aria-labelledby="risk-treatment-heading"><h3 id="risk-treatment-heading">Tratamento e evidências</h3>
+      ${fields([['Controles existentes', risk.existingControls], ['Controles recomendados', risk.controls],
+        ['Estratégia de tratamento', risk.strategy, false, 'risk-treatment'],
+        ['Responsável', risk.owner], ['Prioridade', risk.priority], ['Prazo', deadline],
+        [risk.training ? 'Situação do exercício' : 'Situação do risco', risk.status], ['Evidências simuladas / referências', risk.evidence],
+        ['Última atualização', risk.updatedAt ? formatDate(risk.updatedAt) : null]])}
+    </section>
+  </div>`;
+}
+
+export function renderResidualRisk(risk, editAction = '') {
+  const manual = risk.residualAssessment;
+  const historical = risk.legacyResidualAssessment ?? (!manual ? {
+    probability: risk.probabilityResidual, impact: risk.impactResidual, rationale: risk.residualJustification,
+  } : null);
+  const historicalFactors = scaleValue(historical?.probability) && scaleValue(historical?.impact);
+  return `<section class="card risk-residual" aria-labelledby="risk-residual-heading" data-tour-target="risk-residual">
+    <div class="card-head"><div><h2 id="risk-residual-heading">${term('Risco residual')}</h2><p>Avaliação educacional simulada</p></div>${editAction}</div>
+    <div class="card-body">
+    ${manual ? `<p class="risk-residual-value"><strong>${escape(manual.score)}/25 · ${escape(manual.classification)}</strong><span class="pill teal">Avaliação manual</span></p>
+      ${fields([['Probabilidade residual', factor(manual.probability)], ['Impacto residual', factor(manual.impact)],
+        ['Controles considerados', manual.controls], ['Justificativa da avaliação', manual.rationale],
+        ['Registrada em', manual.assessedAt ? formatDate(manual.assessedAt) : null]])}` :
+    '<p><strong>Não avaliado manualmente.</strong> A avaliação manual registra os dois fatores residuais, os controles considerados e a justificativa.</p>'}
+    ${historicalFactors || historical?.rationale ? `<details class="risk-history-entry risk-legacy-residual"${manual ? '' : ' open'}>
+      <summary>Registro didático anterior</summary>
+      ${historicalFactors ? `<p>Fatores históricos: ${escape(historical.probability)} × ${escape(historical.impact)}.</p>` : ''}
+      ${historical.rationale ? `<p class="risk-copy">${escape(historical.rationale)}</p>` : ''}
+    </details>` : ''}
+    </div>
+  </section>`;
+}
+
+export function renderRiskReference(reference) {
+  const identification = reference?.modelAnswers?.identification;
+  if (!identification) return '';
+  return `<section class="card" aria-labelledby="risk-reference-heading">
+    <div class="card-head"><h2 id="risk-reference-heading">Referência do Anexo A</h2></div>
+    <div class="card-body"><details class="risk-methodology"><summary>${escape(reference.modelAnswers.origin)}</summary>
+      ${fields([['Ativo', identification.asset], ['Ameaça', identification.threat], ['Vulnerabilidade', identification.vulnerability],
+        ['Risco e consequências', identification.riskAndConsequences], ['Controles recomendados', identification.recommendedControls]])}
+    </details></div>
+  </section>`;
+}
+
+export function renderRiskAttachments(files) {
+  if (!files.length) return '';
+  return `<section class="card" aria-labelledby="risk-evidence-heading"><div class="card-head"><h2 id="risk-evidence-heading">Anexos de evidência</h2></div>
+    <ul class="risk-evidence-list">${files.map(file => `<li><a class="link" href="/api/evidence/${encodeURIComponent(file.id)}">${escape(file.filename)}</a>
+    ${file.createdAt ? `<small>${escape(formatDate(file.createdAt))}</small>` : ''}</li>`).join('')}</ul>
+  </section>`;
+}
+
+const labels = {
+  name: 'Nome', description: 'Descrição', process: 'Processo', asset: 'Ativo', threat: 'Ameaça', vulnerability: 'Vulnerabilidade',
+  consequences: 'Consequências', probability: 'Probabilidade', impact: 'Impacto', reportedScore: 'Nível consolidado',
+  probabilityJustification: 'Justificativa da probabilidade', impactJustification: 'Justificativa do impacto',
+  existingControls: 'Controles existentes', controls: 'Controles', strategy: 'Estratégia', owner: 'Responsável',
+  priority: 'Prioridade', deadline: 'Prazo', status: 'Situação', evidence: 'Evidências', source: 'Origem', title: 'Título',
+  criteriaVersion: 'Versão do critério', probabilityResidual: 'Probabilidade residual histórica', impactResidual: 'Impacto residual histórico',
+  residualAssessment: 'Avaliação manual do residual', residualJustification: 'Justificativa do residual',
+  inherentAssessmentOrigin: 'Origem da avaliação inerente', trainingResidualAnalysis: 'Análise educacional sobre o residual',
+  filename: 'Anexo', stage: 'Etapa do exercício', riskId: 'Risco vinculado', implementationStatus: 'Implementação do plano',
+};
+
+function formatChange(value) {
+  if (missing(value)) return '—';
+  if (typeof value !== 'object') return value;
+  if ('probability' in value && 'impact' in value) {
+    const factors = scaleValue(value.probability) && scaleValue(value.impact) ? `${value.probability} × ${value.impact}` : '';
+    return [factors, value.classification, value.controls, value.rationale].filter(Boolean).join(' · ') || '—';
+  }
+  return JSON.stringify(value);
+}
+
+function describeChange(event) {
+  if (event.after?.field) {
+    const { field, value } = event.after;
+    if (field === 'residualAssessment' && event.before?.value && !event.before.value.classification) {
+      return [['Registro didático anterior', event.before.value, 'Preservado na ficha'], [labels[field], null, value]];
+    }
+    return [[labels[field] || field, event.before?.value ?? event.after.previous, value]];
+  }
+  return Object.entries(labels).filter(([key]) => {
+    const before = event.before?.[key] ?? null;
+    const after = event.after?.[key] ?? null;
+    return before !== after && JSON.stringify(before) !== JSON.stringify(after);
+  }).map(([key, label]) => [label, event.before?.[key], event.after?.[key]]);
+}
+
+export function renderRiskChanges(view) {
+  const list = view.changes.map(event => {
+    const changes = describeChange(event);
+    return `<li><details class="risk-history-entry"><summary><span>${escape(event.action)}</span>
+      <time datetime="${escape(event.createdAt)}">${escape(formatDate(event.createdAt))}</time></summary>
+      ${changes.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Campo</th><th scope="col">Valor anterior</th><th scope="col">Valor novo</th></tr></thead><tbody>
+        ${changes.map(([label, before, after]) => `<tr><th scope="row">${escape(label)}</th><td>${escape(formatChange(before))}</td><td>${escape(formatChange(after))}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="tiny muted">Evento registrado na trilha deste risco.</p>'}
+      </details></li>`;
+  }).join('');
+  return `${list ? `<ol class="risk-history-list">${list}</ol>` : view.loading || view.error ? '' :
+    '<p class="muted">As alterações salvas aparecem nesta trilha.</p><a href="#/history" class="link">Consultar histórico geral</a>'}
+    ${view.loading ? '<p class="muted" role="status">Carregando alterações…</p>' : ''}
+    ${view.error ? `<p role="alert" class="notice warn">${escape(view.error)}</p><button type="button" class="btn small" data-action="risk-history-retry">Tentar novamente</button>` :
+      !view.loading && view.nextCursor !== null ? '<button type="button" class="btn small" data-action="risk-history-more">Mostrar alterações anteriores</button>' : ''}`;
+}

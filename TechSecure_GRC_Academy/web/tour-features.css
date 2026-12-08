@@ -1,0 +1,104 @@
+.tour-gesture,
+.tour-radar-caption {
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: .87rem;
+  line-height: 1.42;
+}
+
+.tour-gesture {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-gesture-hand { font-size: 1.2rem; line-height: 1; }
+.tour-feature-action { margin: 5px 5px 0 0; min-height: 34px; white-space: normal; }
+
+.tour-simulator {
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.tour-simulation-tag {
+  display: block;
+  font-size: .8rem;
+  line-height: 1.35;
+}
+
+.tour-simulation-title { display: block; margin-bottom: 3px; }
+
+.tour-sim-inputs {
+  display: flex;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.tour-sim-inputs label,
+.tour-function-picker {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.tour-sim-inputs :is(select, input),
+.tour-function-picker select { width: 100%; box-sizing: border-box; padding: 5px 7px; }
+.tour-sim-inputs input[type="range"] { padding: 4px 0; accent-color: var(--accent); }
+.tour-sim-result { display: block; margin-top: 7px; color: var(--ink); font-weight: 650; font-size: .88rem; }
+.tour-function-picker { margin-top: 6px; }
+
+.tour-nist-functions,
+.tour-practice-detail,
+.tour-gap-chart { display: grid; gap: 4px; list-style: none; margin: 6px 0; padding: 0; }
+
+.tour-nist-functions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 7px;
+  padding: 5px;
+}
+
+.tour-nist-functions li { display: flex; align-items: start; gap: 6px; }
+.tour-nist-functions svg { width: 17px; height: 17px; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 1.8; }
+.tour-nist-functions .tour-nist-transversal { grid-column: 1 / -1; padding: 4px; background: var(--soft); border-radius: 5px; }
+.tour-nist-functions small,
+.tour-practice-detail small { display: block; color: var(--ink); line-height: 1.33; overflow-wrap: anywhere; }
+
+.tour-practice-detail li { padding-inline-start: 8px; border-inline-start: 2px solid var(--line); font-size: .83rem; }
+.tour-practice-detail { max-height: 135px; overflow-y: auto; padding-right: 3px; }
+
+.tour-gap-chart li {
+  display: grid;
+  grid-template-columns: 5em minmax(20px, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: .8rem;
+}
+
+.tour-gap-track { position: relative; display: block; height: 5px; background: var(--line); border-radius: 6px; }
+.tour-gap-fill {
+  display: block;
+  width: var(--gap-width);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+}
+.tour-largest-gap { background: var(--soft); border-radius: 6px; outline: 1px solid var(--accent); }
+.tour-radar-preview { max-width: 180px; margin-inline: auto; }
+.policy-diff-text[data-tour-diff="del"] del,
+.policy-diff-text[data-tour-diff="ins"] ins { outline: 2px solid currentColor; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-largest-gap { animation: tour-gap-pulse 820ms ease-out 2; }
+  @keyframes tour-gap-pulse { 50% { outline-width: 2px; outline-offset: 2px; } }
+}

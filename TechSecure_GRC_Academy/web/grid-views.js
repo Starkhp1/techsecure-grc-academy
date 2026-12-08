@@ -1,0 +1,219 @@
+import { assessment } from './exports.js';
+import { renderDataGrid } from './data-grid.js';
+import { infoTipAttributes, interactionRecordHref, originNotes } from './interactions.js';
+import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
+import { nistFunctionLabel } from './nist-labels.js';
+import { matrixMode, matrixRiskRows } from './risk-matrix-view.js';
+import { riskMatrixPosition } from './risk-matrix.js';
+
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
+));
+const display = (value) => value === null || value === undefined || value === '' ? '—' : escape(value);
+const evidenceEdit = { type: 'text', nullable: true, maxLength: 12000 };
+const responsibleEdit = { type: 'text', nullable: true, maxLength: 200 };
+const auditResults = ['Conforme', 'Não conforme', 'Não avaliado', 'Não aplicável'];
+const explanation = {
+  'Não avaliado': 'A avaliação ainda carece de informação suficiente para uma conclusão.',
+  'Não aplicável': 'A análise registrou a ausência de aplicabilidade ao escopo simulado.',
+  'Conforme': 'A evidência hipotética atende ao critério da amostra simulada.',
+  'Não conforme': 'A evidência hipotética sustenta um desvio em relação ao critério avaliado.',
+  'Pendente': 'A atividade proposta ainda aguarda implementação ou registro.',
+  'Em andamento': 'O trabalho correspondente está em execução.',
+  'Concluído mediante registro': 'O encerramento possui registro. A verificação de eficácia é uma etapa distinta.',
+  ...originNotes,
+};
+const statusClass = {
+  'Conforme': 'low', 'Não conforme': 'critical', 'Não avaliado': 'unknown', 'Não aplicável': 'unknown',
+  'Pendente': 'unknown', 'Em andamento': 'blue', 'Concluído': 'teal', 'Concluído mediante registro': 'teal',
+};
+
+export function contextualTerm(term) {
+  return `<button type="button" class="term-tip" ${infoTipAttributes({ term })}>${escape(term)}</button>`;
+}
+
+function infoBadge(value, key = statusClass[value] || 'unknown', title = value, detail = explanation[value]) {
+  if (!value) return '—';
+  if (!detail) return `<span class="pill ${key}">${escape(value)}</span>`;
+  return `<button type="button" class="pill pill-tip ${key}" ${infoTipAttributes({ title, short: detail })}>${escape(value)}</button>`;
+}
+
+function recordLink(kind, id, label = id) {
+  return `<a class="link business-id" href="${escape(interactionRecordHref(kind, id))}">${escape(label)}</a>`;
+}
+
+function riskLink(id) {
+  return `<a class="link business-id" href="#/risk/${encodeURIComponent(id)}">${escape(id)}</a>`;
+}
+
+function auditLink(id) {
+  return id ? `<a class="link business-id" href="#/audit/${encodeURIComponent(id)}">${escape(id)}</a>` : '—';
+}
+
+function auditRows(state, catalog) {
+  const actions = new Map((catalog?.auditActions ?? []).map(action => [action.criterionId, action]));
+  const closing = new Map((state.auditEvidence ?? []).filter(item => item.kind === 'encerramento').reverse().map(item => [item.criterionId, item.title]));
+  return (catalog?.auditCriteria ?? []).map(row => {
+    const action = actions.get(row.id);
+    return { ...row, correctiveAction: action?.title ?? null, deadlineDays: action?.deadlineDays ?? row.dueDays,
+      actionStatus: action?.status ?? row.actionStatus, closingEvidence: action?.closingEvidence || closing.get(row.id) || row.closingEvidence };
+  });
+}
+
+export function gridRows(state, id, query = new URLSearchParams()) {
+  const catalog = state.phase1?.catalog;
+  if (id === 'riscos') return matrixRiskRows(state,query);
+  if (id === 'tratamento') return state.plans;
+  if (id === 'auditoria') return auditRows(state, catalog);
+  if (id === 'constatacoes') return catalog?.auditFindings || [];
+  if (id === 'acoes') return catalog?.auditActions || [];
+  if (id === 'nist') return (catalog?.nistPractices || []).filter(row =>
+    (!query.get('function') || row.functionCode === query.get('function')) && (!query.get('category') || row.category === query.get('category')));
+  return [];
+}
+
+export const gridTypes = {
+  riscos: 'risk', tratamento: 'treatment', auditoria: 'audit-criterion', constatacoes: 'finding', acoes: 'action', nist: 'nist-practice',
+};
+
+function selectEdit(options, confirm = false) {
+  return { type: 'select', options: options.map(value => [value, value]), confirm };
+}
+
+function numberEdit(min, max, confirm = false) {
+  return { type: 'number', min, max, integer: true, nullable: true, confirm };
+}
+
+function riskColumns(criteria) {
+  const calculated = (row) => assessment(row, criteria);
+  return [
+    { key: 'id', label: 'ID', render: riskLink },
+    { key: 'name', label: 'Risco', edit: { type: 'text', minLength: 3, maxLength: 200 } },
+    { key: 'asset', label: 'Ativo', edit: evidenceEdit, groupable: true },
+    { key: 'probability', label: 'Probabilidade', edit: numberEdit(1, 5, 'Confirme a alteração da probabilidade corporativa.') },
+    { key: 'impact', label: 'Impacto', edit: numberEdit(1, 5, 'Confirme a alteração do impacto corporativo.') },
+    { key: 'score', label: 'Nível', value: row => calculated(row).score, render: (value, row) => {
+      const risk = calculated(row);
+      const formula = risk.reported ? 'Pontuação consolidada do relatório histórico.' : 'Nível = probabilidade × impacto.';
+      return infoBadge(value ?? 'Não avaliado', risk.key, 'Nível de risco', formula);
+    }, cellClass: (_value, row) => `risk-cell risk-${calculated(row).key}` },
+    { key: 'severity', label: 'Criticidade', value: row => calculated(row).label, render: (value, row) => infoBadge(value, calculated(row).key, 'Criticidade', `Faixas da metodologia corporativa: 1–${criteria.low}, ${criteria.low+1}–${criteria.moderate}, ${criteria.moderate+1}–${criteria.high} e ${criteria.high+1}–25.`), groupable: true },
+    { key: 'owner', label: 'Responsável', edit: responsibleEdit, groupable: true },
+    { key: 'status', label: 'Situação', render: value => infoBadge(value), groupable: true },
+  ];
+}
+
+function treatmentColumns() {
+  return [
+    { key: 'riskId', label: 'Risco vinculado', render: riskLink, groupable: true },
+    { key: 'title', label: 'Tratamento', edit: { type: 'text', minLength: 3, maxLength: 300 } },
+    { key: 'strategy', label: 'Estratégia', groupable: true },
+    { key: 'owner', label: 'Responsável', groupable: true, edit: responsibleEdit },
+    { key: 'deadline', label: 'Prazo', edit: { type: 'date', nullable: true } },
+    { key: 'status', label: 'Situação da ação', groupable: true, render: value => infoBadge(value), edit: selectEdit(['Pendente', 'Em andamento', 'Concluído'], 'Confirme a mudança de situação do plano.') },
+    { key: 'evidence', label: 'Evidência', hidden: true, edit: evidenceEdit },
+    { key: 'authorSource', label: 'Origem', hidden: true, groupable: true, render: value => infoBadge(value) },
+  ];
+}
+
+function auditColumns() {
+  return [
+    { key: 'id', label: 'ID', render: auditLink },
+    { key: 'title', label: 'Tema' },
+    { key: 'controls', label: 'Referência normativa', value: row => row.references.join(' · '), render: (_value, row) => row.controlIds.map(id => recordLink('control', id)).join(' · ') },
+    { key: 'category', label: 'Categoria do controle', hidden: true, value: row => auditCategoryKeys(row.controlIds).map(key => auditCategories[key]).join(' · ') },
+    { key: 'criterion', label: 'Critério aplicável', hidden: true },
+    { key: 'question', label: 'Pergunta de auditoria', hidden: true },
+    { key: 'status', label: 'Resultado', groupable: true, render: value => infoBadge(value), edit: selectEdit(auditResults, 'Confirme a alteração do resultado de auditoria.') },
+    { key: 'presentedEvidence', label: 'Evidência apresentada', edit: evidenceEdit },
+    { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true },
+    { key: 'owner', label: 'Responsável', hidden: true, groupable: true, edit: responsibleEdit },
+    { key: 'observations', label: 'Observações', hidden: true, edit: evidenceEdit },
+    { key: 'risks', label: 'Risco associado', hidden: true, value: row => row.riskIds.join(' · '), render: (_value, row) => row.riskIds.map(riskLink).join(' · ') || '—' },
+    { key: 'correctiveAction', label: 'Ação corretiva', hidden: true, render: (value, row) => value ? `${auditLink(row.actionId)} · ${escape(value)}` : '—' },
+    { key: 'deadlineDays', label: 'Prazo (dias)', hidden: true },
+    { key: 'actionStatus', label: 'Status da ação', hidden: true, render: value => infoBadge(value) },
+    { key: 'closingEvidence', label: 'Evidência de encerramento', hidden: true },
+    { key: 'origin', label: 'Origem', hidden: true, render: value => infoBadge(value) },
+  ];
+}
+
+function findingColumns() {
+  return [
+    { key: 'id', label: 'Constatação', render: auditLink },
+    { key: 'title', label: 'Tema' },
+    { key: 'criterionId', label: 'Critério vinculado', render: auditLink },
+    { key: 'priority', label: 'Prioridade', groupable: true },
+    { key: 'owner', label: 'Responsável', groupable: true, edit: responsibleEdit },
+    { key: 'evidence', label: 'Evidência simulada', hidden: true },
+    { key: 'origin', label: 'Origem', hidden: true, render: value => infoBadge(value) },
+  ];
+}
+
+function actionColumns() {
+  return [
+    { key: 'id', label: 'ID', render: auditLink },
+    { key: 'title', label: 'Ação' },
+    { key: 'criterionId', label: 'Critério', render: auditLink },
+    { key: 'findingId', label: 'Constatação', render: auditLink, hidden: true },
+    { key: 'responsible', label: 'Responsável', groupable: true, edit: responsibleEdit },
+    { key: 'deadlineDays', label: 'Prazo (dias)', edit: numberEdit(1, 3650) },
+    { key: 'status', label: 'Status', groupable: true, render: value => infoBadge(value), edit: selectEdit(['Pendente', 'Em andamento', 'Concluído mediante registro'], 'Confirme a mudança de situação da ação.') },
+    { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true },
+    { key: 'closingEvidence', label: 'Registro de encerramento', edit: evidenceEdit },
+  ];
+}
+
+function nistColumns(labels) {
+  const didacticScale = selectEdit([0, 1, 2, 3, 4], 'Confirme a alteração no perfil didático.');
+  didacticScale.options = [[null, 'Não avaliado'], ...didacticScale.options];
+  const scaleValue = value => value == null ? infoBadge('Não avaliado') : display(value);
+  return [
+    { key: 'id', label: 'Prática', render: value => `<a class="link business-id" href="#/nist/${encodeURIComponent(value)}">${escape(value)}</a>` },
+    { key: 'title', label: 'Descrição' },
+    { key: 'functionCode', label: 'Função', value: row => `${row.functionCode} · ${labels[row.functionCode] || row.functionCode}`,
+      valueLabel: value => nistFunctionLabel(String(value).split(' · ')[0]), groupable: true,
+      render: (_value, row) => infoBadge(nistFunctionLabel(row.functionCode), 'unknown', nistFunctionLabel(row.functionCode), labels[row.functionCode]) },
+    { key: 'category', label: 'Categoria', groupable: true },
+    { key: 'current', label: 'Atual', render: scaleValue },
+    { key: 'target', label: 'Alvo', render: scaleValue, edit: didacticScale },
+    { key: 'gap', label: 'Lacuna', value: row => Number.isInteger(row.current) && Number.isInteger(row.target) ? row.target - row.current : null, render: value => value == null ? '—' : infoBadge(String(value), value > 0 ? 'high' : 'low', 'Lacuna NIST', 'Lacuna = nível-alvo − nível atual na escala didática de 0 a 4.') },
+    { key: 'justification', label: 'Justificativa', hidden: true, edit: { type: 'text', minLength: 3, maxLength: 12000 } },
+    { key: 'origin', label: 'Origem', hidden: true, render: value => infoBadge(value) },
+  ];
+}
+
+export function workspaceGridColumns(id,state,query = new URLSearchParams()) {
+  return {
+    riscos: () => {
+      const columns = riskColumns(state.settings.criteria);
+      if (matrixMode(query)==='inherent') return columns;
+      return [...columns,{key:'matrixResidual',label:'Posição residual manual',value:row=>{
+        const position=riskMatrixPosition(row,'residual');
+        return position ? 'P'+position.probability+' × I'+position.impact : 'Sem avaliação residual';
+      }}];
+    }, tratamento: treatmentColumns,
+    auditoria: auditColumns, constatacoes: findingColumns, acoes: actionColumns,
+    nist: () => nistColumns(Object.fromEntries(state.meta.nistFunctions)),
+  }[id]();
+}
+
+export function renderWorkspaceGrid({ id, label, state, query, persist, csvPrivacy }) {
+  const columns = workspaceGridColumns(id,state,query);
+  const rows = gridRows(state, id, query);
+  const emptyStates = {
+    riscos: ['A matriz e a distribuição são preenchidas quando há riscos cadastrados.', '<button type="button" class="btn small" data-action="edit-risk">Adicionar risco</button>'],
+    tratamento: ['Planos de tratamento registram medidas, responsáveis e prazos dos riscos.', '<button type="button" class="btn small" data-action="edit-plan">Adicionar plano</button>'],
+    auditoria: ['Os critérios do checklist partem do plano de auditoria.', '<a class="btn small" href="#/audit?view=plano">Consultar plano</a>'],
+    constatacoes: ['As constatações surgem dos critérios com evidência de desvio.', '<a class="btn small" href="#/audit">Abrir checklist</a>'],
+    acoes: ['As ações corretivas documentam o tratamento das constatações.', '<a class="btn small" href="#/audit?view=constatacoes">Consultar constatações</a>'],
+    nist: ['As práticas servem de base para a avaliação e o plano de 90 dias.', '<a class="btn small" href="#/nist?view=plano">Consultar plano</a>'],
+  };
+  const hasRouteFilter = !rows.length && gridRows(state, id).length > 0;
+  const [empty, emptyAction] = hasRouteFilter
+    ? ['O recorte atual não contém registros. A lista completa reaparece após limpar a seleção.',
+      `<a class="btn small" href="#/${id === 'riscos' ? 'risks' : 'nist'}">Limpar seleção</a>`]
+    : emptyStates[id];
+  return renderDataGrid({ id, label, rows, columns, scope: state.user?.id ?? 'demo', pageSize: ['auditoria', 'nist'].includes(id) ? 12 : undefined,
+    query, syncUrl: true, exportCsv: id !== 'nist', persist, csvPrivacy, empty, emptyAction });
+}

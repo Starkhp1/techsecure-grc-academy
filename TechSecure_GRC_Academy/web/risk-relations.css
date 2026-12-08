@@ -1,0 +1,46 @@
+.risk-relations-body {
+  display: grid;
+  gap: 13px;
+}
+
+.risk-relations-group + .risk-relations-group {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+
+.risk-relations-group h3 {
+  color: var(--muted);
+  font-size: .84rem;
+  margin: 0 0 6px;
+}
+
+.risk-relations-group ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.risk-relation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 7px;
+  padding: 5px 6px;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.risk-relation .business-id {
+  color: var(--accent);
+  font-size: .82em;
+  font-weight: 700;
+}
+
+.risk-relation:is(:hover, :focus-visible) {
+  background: var(--soft);
+  text-decoration: underline;
+}

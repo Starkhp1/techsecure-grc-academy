@@ -1,0 +1,95 @@
+.tour-background { padding-block-end: var(--tour-reserve, 0px); }
+.tour-presenting #interaction-info-popover:not([data-lesson-tip]) { display: none; }
+#interaction-info-popover[data-lesson-tip] { z-index: 210; }
+.tour-spotlight {
+  position: fixed;
+  z-index: 170;
+  inset: 0;
+  background: rgb(6 22 34 / 58%);
+  pointer-events: none;
+}
+.tour-spotlight-visible {
+  inset: auto;
+  background: transparent;
+  border-radius: .5rem;
+  outline: 3px solid #25ad9e;
+  box-shadow: 0 0 0 200vmax rgb(6 22 34 / 56%);
+  animation: tour-spotlight 1.8s ease-in-out 2;
+}
+@keyframes tour-spotlight {
+  50% { outline-color: #a0eadf; outline-offset: 3px; }
+}
+.info-tip.tour-dialog {
+  --tour-surface: var(--surface-raised, var(--surface));
+  z-index: 180;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: .45rem;
+  inline-size: min(24rem, calc(100vw - 28px));
+  max-inline-size: none;
+  max-block-size: min(35rem, calc(100dvh - 28px));
+  padding: .9rem;
+  overflow: visible;
+  color: var(--ink);
+  background: var(--tour-surface);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  box-shadow: 0 12px 42px #00101860;
+}
+.info-tip.tour-chooser { inline-size: min(29rem, calc(100vw - 28px)); grid-template-rows: auto minmax(0, 1fr) auto; }
+.tour-heading h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.tour-heading p { margin-block: .35rem 0; }
+.tour-body { overflow-y: auto; overscroll-behavior: contain; margin-inline-end: -.35rem; padding-inline-end: .35rem; }
+.tour-description { display: grid; gap: .45rem; line-height: 1.35; }
+.tour-description dt { font-weight: 700; }
+.tour-description dd { margin: 0; }
+.tour-progress-label { display: flex; justify-content: space-between; gap: .5rem; color: var(--muted); font-size: .78rem; }
+.tour-progress progress { display: block; width: 100%; height: .45rem; margin-block: .35rem; accent-color: var(--accent); }
+.tour-intro-meta { font-weight: 700; color: var(--accent); }
+.tour-more { margin-block: .45rem; }
+.tour-more summary { cursor: pointer; font-weight: 700; padding-block: .15rem; }
+.tour-message:empty, .tour-dialog [data-tour-feature]:empty { display: none; }
+.tour-message { font-size: .82rem; line-height: 1.35; margin-top: .45rem; font-weight: 650; }
+.tour-controls { display: flex; flex-wrap: wrap; gap: .35rem; padding-block-start: .55rem; border-block-start: 1px solid var(--line); }
+.tour-controls .btn { min-block-size: 34px; }
+.tour-dialog :focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
+.tour-choices { list-style: none; display: grid; gap: .35rem; padding: 0 .18rem; margin: .2rem 0; }
+.tour-choice {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .2rem .55rem;
+  padding: .55rem;
+  text-align: start;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  cursor: pointer;
+}
+.tour-choice:hover { border-color: var(--accent); }
+.tour-choice span { font-size: .8rem; color: var(--muted); }
+.tour-pointer {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  inline-size: 13px;
+  block-size: 13px;
+  background: var(--tour-surface);
+  border: solid var(--line);
+  transform: rotate(45deg);
+}
+.tour-dialog[data-side]:not([data-side=""]) .tour-pointer { display: block; }
+.tour-dialog[data-side="below"] .tour-pointer { top: -7px; left: calc(var(--tour-arrow-x) - 7px); border-width: 1px 0 0 1px; }
+.tour-dialog[data-side="above"] .tour-pointer { bottom: -7px; left: calc(var(--tour-arrow-x) - 7px); border-width: 0 1px 1px 0; }
+.tour-dialog[data-side="right"] .tour-pointer { left: -7px; top: calc(var(--tour-arrow-y) - 7px); border-width: 0 0 1px 1px; }
+.tour-dialog[data-side="left"] .tour-pointer { right: -7px; top: calc(var(--tour-arrow-y) - 7px); border-width: 1px 1px 0 0; }
+.info-tip.tour-dialog.tour-mobile { max-block-size: min(51dvh, calc(100dvh - 28px)); inline-size: calc(100vw - 24px); }
+.info-tip.tour-dialog.tour-mobile:has(.tour-simulator) { max-block-size: min(57dvh, calc(100dvh - 28px)); }
+.tour-mobile .tour-simulation-title { display: none; }
+.tour-mobile .tour-controls .btn { min-block-size: 40px; padding-inline: .55rem; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-spotlight, .tour-dialog *, .tour-background [data-tour-target] { animation: none !important; scroll-behavior: auto; }
+}
