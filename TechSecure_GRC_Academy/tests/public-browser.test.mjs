@@ -13,12 +13,12 @@ const playwrightPath = process.env.TECHSECURE_PLAYWRIGHT;
 const executablePath = process.env.TECHSECURE_CHROMIUM;
 const basePath = '/portfolio-grc/';
 
-const routes = ['#/portfolio','#/dashboard','#/matriz','#/risks','#/risk/R-02','#/plans','#/policy','#/policy/PSI-03',
+const routes = ['#/portfolio','#/dashboard','#/matriz','#/risk/R-02','#/plans','#/policy','#/policy/PSI-03',
   '#/audit','#/audit?view=plano','#/audit?view=evidencias','#/audit?view=constatacoes','#/audit?view=acoes',
   '#/audit?view=relatorio','#/nist','#/nist?view=plano','#/reports','#/estudos'];
 // Rotas pessoais ou legadas: no modo Público abrem uma tela permitida.
 const redirects = [['#/journey','#/portfolio'],['#/settings','#/portfolio'],['#/entrevistas','#/portfolio'],['#/history','#/portfolio'],
-  ['#/exercise/R-07','#/portfolio'],['#/audit?view=registros','#/audit'],['#/nist?view=registros','#/nist'],['#/policy/legado','#/policy']];
+  ['#/exercise/R-07','#/portfolio'],['#/risks','#/matriz'],['#/risks?level=Cr%C3%ADtico','#/matriz?level=Cr%C3%ADtico'],['#/audit?view=registros','#/audit'],['#/nist?view=registros','#/nist'],['#/policy/legado','#/policy']];
 const hiddenText = /Minha Jornada|Preparação para Entrevistas|Como apresentar este projeto em uma entrevista|Registros legados|Seu estudo:|Sair da demonstração|Modo Demonstração/;
 const hiddenLinks = 'a[href="#/journey"],a[href="#/settings"],a[href="#/entrevistas"],a[href="#/history"],a[href^="/"],a[href*="/api/"]';
 

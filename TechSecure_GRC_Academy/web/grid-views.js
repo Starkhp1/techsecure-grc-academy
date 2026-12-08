@@ -4,6 +4,7 @@ import { infoTipAttributes, interactionRecordHref, originNotes } from './interac
 import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
 import { nistFunctionLabel } from './nist-labels.js';
 import { matrixMode, matrixRiskRows } from './risk-matrix-view.js';
+import { displayDay } from './text-format.js';
 import { riskMatrixPosition } from './risk-matrix.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
@@ -109,7 +110,7 @@ function treatmentColumns() {
     { key: 'title', label: 'Tratamento', edit: { type: 'text', minLength: 3, maxLength: 300 } },
     { key: 'strategy', label: 'Estratégia', groupable: true },
     { key: 'owner', label: 'Responsável', groupable: true, edit: responsibleEdit },
-    { key: 'deadline', label: 'Prazo', edit: { type: 'date', nullable: true } },
+    { key: 'deadline', label: 'Prazo', render: value => value ? escape(displayDay(value)) : '—', edit: { type: 'date', nullable: true } },
     { key: 'status', label: 'Situação da ação', groupable: true, render: value => infoBadge(value), edit: selectEdit(['Pendente', 'Em andamento', 'Concluído'], 'Confirme a mudança de situação do plano.') },
     { key: 'evidence', label: 'Evidência', hidden: true, edit: evidenceEdit },
     { key: 'authorSource', label: 'Origem', hidden: true, groupable: true, render: value => infoBadge(value) },

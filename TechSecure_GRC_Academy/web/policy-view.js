@@ -3,6 +3,7 @@ import { renderMarkdownSafe } from './rich-text.js';
 import { projectExportButtons } from './export-ui.js';
 import { renderPolicyDiff } from './policy-diff.js';
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
+import { plural } from './text-format.js';
 
 export const policyOrigins = [CONTENT_ORIGINS.author, CONTENT_ORIGINS.reference, CONTENT_ORIGINS.hypothetical];
 
@@ -188,7 +189,7 @@ export function renderPolicyView(state, route, { guided = false } = {}) {
           <div class="policy-search-input"><input id="policy-query" type="search" placeholder="Rotulagem, autenticação…" maxlength="100" value="${escape(query)}" data-policy-query>
           <button class="btn small" type="button" data-policy-clear${query ? '' : ' hidden'}>Limpar</button></div></div>
           <button class="btn small" type="button" data-policy-expand>Expandir todas</button>
-          <p class="policy-search-status muted" role="status" data-policy-count>${sections.length} seções</p></div>
+          <p class="policy-search-status muted" role="status" data-policy-count>${plural(sections.length, 'seção', 'seções')}</p></div>
         <section class="card card-body empty" data-policy-empty hidden><h2>Nenhum resultado</h2><p>O termo pesquisado não aparece nas seções da política.</p><button type="button" class="btn small" data-policy-clear>Limpar busca</button></section>
         <div class="policy-sections">${sections.map(item => renderSection(state, policySectionState(state, item.id), active, guided)).join('')}
           ${renderCombinedLegacy(combined, active)}</div>

@@ -1,5 +1,6 @@
 import { infoTipAttributes, interactionRecordHref } from './interactions.js';
 import { studyCategories, studyToggle } from './study.js';
+import { plural } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -66,7 +67,7 @@ function simulationPage(state, session, list, category, categories, helpers) {
       ${list.length ? '<button type="submit" class="btn primary">Iniciar simulação</button>' : '<p class="muted">A categoria não contém perguntas para simular.</p><a class="link" href="#/entrevistas">Ver cartões de entrevista</a>'}</form></section>`;
   }
   const question = list.find(item => item.id === session.order[session.position]);
-  if (!question) return `<section class="card card-body study-filter-card"><h2>Simulação concluída</h2><p>Você percorreu ${session.order.length} perguntas.</p>
+  if (!question) return `<section class="card card-body study-filter-card"><h2>Simulação concluída</h2><p>Você percorreu ${plural(session.order.length, 'pergunta')}.</p>
     <div class="row wrap"><button type="button" class="btn primary" data-action="reset-interview">Nova simulação</button>
     <a class="btn" href="${escape(interviewHref('revisao', category))}">Abrir modo revisão</a></div></section>`;
   return `<div class="study-stack interview-session"><div class="row between wrap"><p class="muted">Pergunta ${session.position + 1} de ${session.order.length}</p>
@@ -83,7 +84,7 @@ export function renderInterviews(state, route, session, helpers) {
   const category = categories.includes(route.query.get('categoria')) ? route.query.get('categoria') : '';
   const mode = modes.some(([id]) => id === route.query.get('modo')) ? route.query.get('modo') : 'cartoes';
   const studied = cards.filter(item => item.studied === true).length;
-  const header = heading('ESTUDO', title, `${studied} de ${cards.length} perguntas estudadas.`,
+  const header = heading('ESTUDO', title, `${studied} de ${plural(cards.length, 'pergunta estudada', 'perguntas estudadas')}.`,
     route.id ? '<a class="btn" href="#/entrevistas">Ver todas as perguntas</a>' : '<a class="btn" href="#/estudos">Central de Estudos GRC</a>');
   if (route.id) {
     const question = cards.find(item => item.id === route.id);

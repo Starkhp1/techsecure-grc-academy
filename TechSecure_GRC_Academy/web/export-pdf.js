@@ -1,5 +1,6 @@
 import { defaultDocumentAuthor, simulationContext, simulationSeal } from './export-data.js';
 import { buildReport } from './export-report.js';
+import { plural } from './text-format.js';
 import { riskColorNote, riskLegend, riskTone } from './risk-palette.js';
 
 const width = 595.28;
@@ -130,7 +131,7 @@ function matrix(page, y, { risks, criteria }) {
     text(page,`${label} ${min}–${max}`,left+21,y+213,9,true);
   });
   text(page,riskColorNote,margin + 10,y + 229,9,false,muted);
-  text(page,`${positioned} riscos posicionados. ${risks.length - positioned} sem os dois fatores.`,margin + 10,y + 243,9,false,muted);
+  text(page,`${plural(positioned, 'risco posicionado', 'riscos posicionados')}. ${risks.length - positioned} sem os dois fatores.`,margin + 10,y + 243,9,false,muted);
 }
 
 function radar(page, y, { functions }) {

@@ -4,6 +4,7 @@ import { gridFilterHref, rowsToCsv } from './data-grid.js';
 import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { renderReadingProgress } from './study.js';
 import { nistFunctionLabel } from './nist-labels.js';
+import { plural, pluralWord } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -32,7 +33,7 @@ export function renderPortfolioProgress(state, presentation = false) {
     : 'Conteúdo elaborado indica que o material do projeto está disponível.';
   return `<div class="sidebar-bottom sidebar-portfolio" data-portfolio-progress>
     ${infoTipButton('Seu portfólio',{title:'Seu portfólio',short:help})}
-    <p>Conteúdo: <strong>${withContent} de ${count} projetos elaborados</strong></p>
+    <p>Conteúdo: <strong>${withContent} de ${count} ${pluralWord(count, 'projeto elaborado', 'projetos elaborados')}</strong></p>
     ${showStudy ? `<p>Seu estudo: <strong>${study.percent.toLocaleString('pt-BR')}%</strong></p>` : ''}</div>`;
 }
 
@@ -49,7 +50,7 @@ export function renderProjectCards(state, icon, presentation = false) {
         <div><dt>${infoTipButton('Conteúdo elaborado',{title:'Conteúdo elaborado',short:contentHelp})}</dt>
           <dd><span class="pill ${elaborated?'teal':'unknown'}">${elaborated?'Elaborado':'Em elaboração'}</span></dd></div>
         ${showStudy ? `<div><dt>${infoTipButton('Estudado por você',{title:'Estudado por você',short:studyHelp})}</dt>
-          <dd data-project-study><strong>${study.percent.toLocaleString('pt-BR')}%</strong><small>${study.studied} de ${study.materialCount} itens</small></dd></div>` : ''}
+          <dd data-project-study><strong>${study.percent.toLocaleString('pt-BR')}%</strong><small>${study.studied} de ${plural(study.materialCount, 'item', 'itens')}</small></dd></div>` : ''}
         <div><dt>${infoTipButton('Ações pendentes',{title:'Ações no plano',short:actionsHelp})}</dt>
           <dd><strong>${actions.pending}</strong></dd>
           <dd class="project-action-breakdown"><ul>
@@ -91,12 +92,12 @@ function posture(state) {
     <div class="dashboard-posture-grid"><div class="dashboard-posture-exposures"><h3>${exposureTip}</h3>
     ${risks.length ? `<ol>${risks.map(risk => `<li><a class="link" href="${href('risk', risk.id)}"><span class="business-id">${escape(risk.id)}</span>
       <span>${escape(risk.name)}</span></a><span class="pill ${escape(risk.key)}">${risk.score} · ${escape(risk.label)}</span></li>`).join('')}</ol>` :
-      '<p class="muted">A exposição é calculada quando há riscos com nível informado.</p><a class="link" href="#/risks">Consultar a matriz</a>'}</div>
+      '<p class="muted">A exposição é calculada quando há riscos com nível informado.</p><a class="link" href="#/matriz">Consultar a matriz</a>'}</div>
     <div><h3>Maior lacuna NIST</h3>${gap ? `<a class="dashboard-posture-link link" href="#/nist?function=${escape(gap.code)}" ${infoTipAttributes({ title: gapName, short: translation })}>${escape(gapName)}</a>
     <p class="muted">${number.format(gap.gap)} pontos entre atual e alvo</p>` : '<p class="muted">A lacuna é calculada com pares de níveis atual e alvo.</p><a class="link" href="#/nist">Abrir perfil NIST</a>'}</div>
     <div><h3>${urgencyTip}</h3>${urgentFinding ? `<a class="dashboard-posture-link link" href="${href('audit', urgentFinding.id)}">
       <span class="business-id">${escape(urgentFinding.id)}</span> · ${escape(urgentFinding.title)}</a><p class="muted">
-      ${escape(urgentFinding.priority ?? 'Prioridade não informada')}${urgentFinding.deadlineDays ? ` · ${urgentFinding.deadlineDays} dias` : ''}</p>` :
+      ${escape(urgentFinding.priority ?? 'Prioridade não informada')}${urgentFinding.deadlineDays ? ` · ${plural(urgentFinding.deadlineDays, 'dia')}` : ''}</p>` :
       '<p class="muted">O checklist atual está sem constatações não conformes.</p><a class="link" href="#/audit">Consultar checklist</a>'}</div></div></section>`;
 }
 
@@ -105,17 +106,17 @@ function indicators(state) {
   const results = audit.results;
   const items = [
     ['Projetos elaborados', `${projects.withContent}/${projects.count}`, 'Consultar conteúdo dos projetos', '#/portfolio', contentHelp],
-    ['Riscos cadastrados', state.risks.length, `${state.metrics.evaluated} com nível informado`, '#/risks',
+    ['Riscos cadastrados', state.risks.length, `${state.metrics.evaluated} com nível informado`, '#/matriz',
       'Conta todos os riscos cadastrados. O nível pode vir dos fatores registrados ou da pontuação consolidada no relatório.'],
     ['Planos de tratamento', treatment.count, `${treatment.pending + treatment.inProgress} em aberto`, '#/plans',
       'Total de planos salvos. Abertos são aqueles com situação Pendente ou Em andamento.'],
     ['Seções da PSI', `${policy.withContent}/${policy.count}`, `${policy.revised} com revisão salva`, '#/policy',
       'Seções com conteúdo disponível. Revisões salvas são registros de edição da política.'],
-    ['Controles ISO avaliados', `${audit.controls.evaluated}/${audit.controls.count}`, `${results.evaluated}/${results.criteriaCount} critérios avaliados`, '#/audit',
+    ['Controles ISO avaliados', `${audit.controls.evaluated}/${audit.controls.count}`, `${results.evaluated}/${results.criteriaCount} ${pluralWord(results.criteriaCount, 'critério avaliado', 'critérios avaliados')}`, '#/audit',
       'Controles ISO distintos vinculados a critérios conclusivos. Um critério pode avaliar mais de um controle.'],
     ['Conformidade da amostra', results.rate == null ? '—' : `${number.format(results.rate)}%`, `${results.conforming} de ${results.evaluated} avaliados`, '#/audit',
       'Conformes ÷ itens com resultado conclusivo × 100. Não representa certificação ISO 27001.'],
-    ['Não conformidades', results.nonconforming, `${audit.findings} constatações vinculadas`, gridFilterHref('#/audit', 'auditoria', { status: 'Não conforme' }),
+    ['Não conformidades', results.nonconforming, plural(audit.findings, 'constatação vinculada', 'constatações vinculadas'), gridFilterHref('#/audit', 'auditoria', { status: 'Não conforme' }),
       'Critérios atualmente não conformes. Itens não avaliados ficam fora desse total.'],
     ['Ações corretivas propostas', audit.actions.count, `${audit.actions.completed} com encerramento registrado`, '#/audit?view=acoes',
       'Total de ações corretivas cadastradas na auditoria. A eficácia exige verificação com evidência.'],

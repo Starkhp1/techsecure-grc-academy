@@ -16,7 +16,7 @@ test('Matriz fornece filtros por célula, fórmulas e dados tabulares com riscos
   });
 
   assert.equal([...html.matchAll(/class="grc-matrix-cell /g)].length, 25);
-  assert.match(html, /href="#\/risks" class="grc-matrix-link" data-matrix-trigger data-p="4" data-i="5"[^>]+aria-current="location"/);
+  assert.match(html, /href="#\/matriz" class="grc-matrix-link" data-matrix-trigger data-p="4" data-i="5"[^>]+aria-current="location"/);
   assert.match(html, /aria-label="Probabilidade 4, impacto 5, nível 20, Crítico, 1 risco"/);
   assert.doesNotMatch(html, /class="grc-chart-info"/);
   assert.match(html, /P4 × I5 = 20 · Crítico · 1 risco/);
@@ -36,8 +36,8 @@ test('Distribuição inclui níveis calculados e pontuações consolidadas e usa
     selectedLevel: 'Alto',
   });
   assert.match(html, /Alto · 1 risco de 2 avaliados · 50%/);
-  assert.match(html, /#\/risks\?level=Cr%C3%ADtico/);
-  assert.match(html, /href="#\/risks"[^>]+aria-current="location"/);
+  assert.match(html, /#\/matriz\?level=Cr%C3%ADtico/);
+  assert.match(html, /href="#\/matriz"[^>]+aria-current="location"/);
   assert.match(renderRiskDistribution({ risks: [{ id: 'R-SEM-AVALIACAO' }] }), /quando houver riscos/);
 });
 

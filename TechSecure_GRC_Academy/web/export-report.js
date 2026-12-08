@@ -1,4 +1,5 @@
 import { exportsByKind, list, missing, policySeal, residualNotes } from './export-data.js';
+import { displayDay, plural } from './text-format.js';
 
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = value => value == null ? 'Não avaliado' : decimal.format(value);
@@ -13,7 +14,7 @@ function riskReport(data, historical = true) {
   const { low, moderate, high, version } = data.criteria;
   const sections = [
     section('Metodologia e indicadores', [
-      `${data.risks.length} riscos cadastrados, ${evaluated.length} com avaliação ou nível consolidado. Critérios v${version}. Baixo até ${low}, Moderado até ${moderate}, Alto até ${high} e Crítico até 25.`,
+      `${plural(data.risks.length, 'risco cadastrado', 'riscos cadastrados')}, ${evaluated.length} com avaliação ou nível consolidado. Critérios v${version}. Baixo até ${low}, Moderado até ${moderate}, Alto até ${high} e Crítico até 25.`,
       'Nível inerente = probabilidade × impacto. O nível consolidado é utilizado quando os fatores estão ausentes e há pontuação registrada. O residual exige avaliação manual.',
       chart('bars', { title: 'Distribuição por criticidade', rows: ['Baixo','Moderado','Alto','Crítico'].map(label => [label,evaluated.filter(item => item.current.label === label).length]) }),
     ]),
@@ -22,13 +23,13 @@ function riskReport(data, historical = true) {
       ['Ativo',risk.asset],['Ameaça',risk.threat],['Vulnerabilidade',risk.vulnerability],['Descrição',risk.description],['Consequências',risk.consequences],
       ['Probabilidade',risk.probability],['Impacto',risk.impact],['Nível inerente',risk.current.score == null ? 'Não avaliado' : `${risk.current.score}/25 · ${risk.current.label}`],
       ['Origem da avaliação',risk.assessmentSource],['Controles existentes',risk.existingControls],['Controles propostos',risk.controls],
-      ['Responsável',risk.owner],['Prazo',risk.deadline],['Evidência',risk.evidence],
+      ['Responsável',risk.owner],['Prazo',displayDay(risk.deadline)],['Evidência',risk.evidence],
       ['Residual manual',risk.residualAssessment ? `${risk.residualAssessment.score}/25 · ${risk.residualAssessment.classification}` : 'Não avaliado'],
     ]), ...[risk.probabilityJustification && `Justificativa da probabilidade — ${risk.probabilityJustification}`,
       risk.impactJustification && `Justificativa do impacto — ${risk.impactJustification}`, residualNotes(risk)].filter(Boolean)],
     'Nenhum risco corresponde ao recorte exportado.')),
     section('Planos de tratamento', records(data.plans, plan => [heading(`${plan.riskId} · ${plan.title}`), ...facts([
-      ['Estratégia',plan.strategy],['Responsável',plan.owner],['Prazo',plan.deadline],['Situação do plano',plan.status],
+      ['Estratégia',plan.strategy],['Responsável',plan.owner],['Prazo',displayDay(plan.deadline)],['Situação do plano',plan.status],
       ['Comprovação da implementação',plan.implementationStatus],['Controles',plan.controls],
       ['Evidência',plan.evidence],['Origem',plan.authorSource ?? plan.source],
     ])], 'Nenhum plano de tratamento corresponde ao recorte exportado.')),
@@ -51,12 +52,12 @@ function policyReport(data) {
 function auditReport({ audit }) {
   const { plan = {}, metrics, criteria, findings, actions, evidence } = audit;
   const summaries = new Map([
-    ['01', [`${metrics.conforming} de ${metrics.evaluated} critérios avaliados estão conformes. Conformidade da amostra — ${metrics.rate == null ? 'Não avaliada' : `${number(metrics.rate)}%`}.`,
+    ['01', [`${metrics.conforming} de ${plural(metrics.evaluated, 'critério avaliado', 'critérios avaliados')} ${metrics.conforming === 1 ? 'está conforme' : 'estão conformes'}. Conformidade da amostra — ${metrics.rate == null ? 'Não avaliada' : `${number(metrics.rate)}%`}.`,
       `${metrics.notEvaluated} sem avaliação e ${metrics.notApplicable} não aplicáveis. A conformidade da amostra não representa certificação ISO 27001.`,
       chart('bars', { title: 'Resultados da auditoria', rows: [['Conforme',metrics.conforming],['Não conforme',metrics.nonconforming],['Não avaliado',metrics.notEvaluated],['Não aplicável',metrics.notApplicable]] })]],
     ['02', [missing(plan.objective), ...facts([['Organização',plan.organization],['Responsável',plan.owner],['Data planejada',plan.date]])]],
     ['03', [missing(plan.scope)]], ['04', [missing(plan.criteria)]],
-    ['05', [missing(plan.methodology), `Duração planejada — ${plan.durationBusinessDays ? `${plan.durationBusinessDays} dias úteis` : 'Não informada'}.`]],
+    ['05', [missing(plan.methodology), `Duração planejada — ${plan.durationBusinessDays ? plural(plan.durationBusinessDays, 'dia útil', 'dias úteis') : 'Não informada'}.`]],
     ['06', [...records(criteria, item => [heading(`${item.id} · ${item.title}`), ...facts([
       ['Resultado',item.status],['Controles',list(item.controlIds)],['Pergunta',item.question],['Critério acordado',item.criterion],
       ['Evidência esperada',item.expectedEvidence],['Evidência apresentada',item.presentedEvidence],['Observações',item.observations],['Origem',item.origin],
@@ -70,10 +71,10 @@ function auditReport({ audit }) {
       return [`${item.id} · ${item.title} · ${finding?.id ?? 'Constatação não incluída no recorte'}`];
     }, 'O checklist no recorte exportado não contém critérios não conformes.')],
     ['10', records(actions, item => [heading(`${item.id} · ${item.title}`), ...facts([
-      ['Critério',item.criterionId],['Constatação',item.findingId],['Responsável',item.responsible],['Prazo',item.deadlineDays == null ? null : `${item.deadlineDays} dias`],
+      ['Critério',item.criterionId],['Constatação',item.findingId],['Responsável',item.responsible],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
       ['Situação',item.status],['Evidência esperada',item.expectedEvidence],['Evidência de encerramento',item.closingEvidence],['Origem',item.origin],
     ])], 'Nenhuma ação corretiva corresponde ao recorte exportado.')],
-    ['11', [`Dos ${metrics.total} critérios no recorte, ${metrics.evaluated} têm resultado conclusivo e ${metrics.nonconforming} estão não conformes. A eficácia das ações requer verificação com evidência simulada.`]],
+    ['11', [`${metrics.total === 1 ? 'Do' : 'Dos'} ${plural(metrics.total, 'critério')} no recorte, ${metrics.evaluated} têm resultado conclusivo e ${metrics.nonconforming} estão não conformes. A eficácia das ações requer verificação com evidência simulada.`]],
   ]);
   const source = audit.report?.sections ?? [...summaries.keys()].map(id => ({ id, title: {
     '01':'Resumo executivo','02':'Objetivo','03':'Escopo','04':'Critérios','05':'Metodologia','06':'Evidências simuladas',
@@ -97,7 +98,7 @@ function nistReport({ nist }) {
     ...(item.assessmentEvidence ? [['Evidência de reavaliação',item.assessmentEvidence]] : []),
   ])], 'Nenhuma prática corresponde ao recorte exportado.')),
   section('Plano de melhorias de 90 dias', records(actions, item => [heading(`${item.id} · ${item.title}`), ...facts([
-    ['Práticas',list(item.practiceIds)],['Responsável',item.responsible],['Prazo',item.deadlineDays == null ? null : `${item.deadlineDays} dias`],
+    ['Práticas',list(item.practiceIds)],['Responsável',item.responsible],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
     ['Situação',item.status],['Evidência esperada',item.expectedEvidence],['Evidência de encerramento',item.closingEvidence],['Origem',item.origin],
   ])], 'Nenhuma ação de melhoria corresponde ao recorte exportado.'))];
 }

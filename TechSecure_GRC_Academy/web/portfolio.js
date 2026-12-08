@@ -2,6 +2,7 @@ import { riskRelationGroups } from './risk-relations.js';
 import { exportButton, portfolioExcelButton } from './export-ui.js';
 import { infoTipAttributes } from './interactions.js';
 import { simulationNotice } from './export-data.js';
+import { codeNotes } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -78,7 +79,7 @@ export function renderPortfolioTraceability(state) {
     ${featured.length ? `<div class="table-wrap" role="region" aria-label="Cadeias de rastreabilidade por risco" tabindex="0"><table role="table" aria-labelledby="portfolio-trace-title">
     <colgroup>${traceColumns.map(([key]) => `<col class="portfolio-column-${key}">`).join('')}</colgroup>
     <thead role="rowgroup"><tr role="row">${traceColumns.map(([key, label]) => `<th id="portfolio-column-${key}" role="columnheader" scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando R-02, R-03 ou R-06 está disponível no cadastro.</p><a class="link" href="#/risks">Consultar riscos corporativos</a></div>'}</section>`;
+    <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando R-02, R-03 ou R-06 está disponível no cadastro.</p><a class="link" href="#/matriz">Consultar riscos corporativos</a></div>'}</section>`;
 }
 
 function projectCards(state) {
@@ -150,7 +151,7 @@ export function renderPortfolio(state, helpers, { guided = false, noticeInLayout
     ${presentation ? `<p class="portfolio-copy">${escape(presentation)}</p>` : '<p>Portfólio de aprendizagem em governança, riscos e compliance, com entregas dos quatro projetos da TechSecure.</p>'}
     </div><div><h2>Contexto da TechSecure</h2><p>Empresa fictícia de tecnologia, com cerca de 250 colaboradores e sistemas que tratam informações internas e de clientes. A simulação cobre acessos, dados pessoais, continuidade, fornecedores e resposta a incidentes.</p></div>
     <div><h2>Metodologias e conhecimentos</h2><p>Matriz 5×5, PSI vinculada a riscos e controles ISO, auditoria baseada em evidências e análise de lacunas NIST CSF 2.0.</p>
-    ${saved.methodologies ? `<p class="portfolio-copy">${escape(saved.methodologies)}</p>` : ''}${saved.knowledge ? `<p class="portfolio-copy">${escape(saved.knowledge)}</p>` : ''}
+    ${saved.methodologies ? `<p class="portfolio-copy">${escape(saved.methodologies)}</p>${codeNotes(saved.methodologies).map(note => `<p class="muted text-sm">${escape(note)}</p>`).join('')}` : ''}${saved.knowledge ? `<p class="portfolio-copy">${escape(saved.knowledge)}</p>` : ''}
     <a class="link" href="#/dashboard">Ver indicadores no Dashboard Geral</a></div></section>
     ${projectCards(state)}
     ${matrix ? `<section class="card portfolio-risk-matrix"><div class="card-head"><h2>Matriz de riscos 5×5</h2></div>

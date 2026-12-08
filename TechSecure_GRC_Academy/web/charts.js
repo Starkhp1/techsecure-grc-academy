@@ -17,7 +17,7 @@ function defaultRiskHref({ probability, impact, level } = {}) {
   if (probability) params.set('p', probability);
   if (impact) params.set('i', impact);
   if (level) params.set('level', level);
-  return '#/risks' + (params.size ? '?' + params : '');
+  return '#/matriz' + (params.size ? '?' + params : '');
 }
 
 const defaultFunctionHref = code => '#/nist?function=' + encodeURIComponent(code);

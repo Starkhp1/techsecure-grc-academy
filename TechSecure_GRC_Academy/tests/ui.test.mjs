@@ -33,8 +33,9 @@ import {exportPrivacyNote} from '../web/export-privacy.js';
 import {isDemoRoute} from '../web/demo.js';
 import {createGuidedTour} from '../web/tour.js';
 import {nistFunctionLabel} from '../web/nist-labels.js';
+import {displayDay,plural} from '../web/text-format.js';
 import {demoState} from '../src/demo-state.mjs';
-function uiFixture(options={importReport:false}){const dir=mkdtempSync(path.join(tmpdir(),'academy-ui-')),store=new Store(dir,options),user=createUser(store,{name:'Pedro QA',username:'qa-ui',password:'SenhaQA12345!'},true),academy=new Academy(store);const state={...academy.state(user),meta:{stages:STAGES,fields:FIELDS,policySections,nistFunctions,nistReferences,docRubric}};const app={innerHTML:''},toast={className:''},modal={innerHTML:'',children:[],querySelector(){return null}};const document={querySelector(selector){return {'#app':app,'#toast':toast,'#modal-root':modal}[selector]||null},addEventListener(){},body:{classList:{contains(){return false},add(){},remove(){}},style:{}},title:''};const location={hash:'#/exercise/R-07'};const window={addEventListener(){},scrollTo(){},history:{pushState(_state,_title,hash){location.hash=hash},replaceState(_state,_title,hash){location.hash=hash}}};const context=vm.createContext({document,window,location,URLSearchParams,localStorage:{getItem(){return null}},setTimeout,clearTimeout,console,nistFunctionLabel,demoMode:false,publicMode:false,stateUrl:'/demo/api/state',downloadLinks:()=>'',usePublicDownloads(){},createGuidedTour,isDemoRoute,simulationNotice,exportPrivacyNote,exportsByKind,exportButton,projectExportButtons,renderSidebarMenu,mountInterviewClock,renderInterviews,renderPortfolio,renderReadingProgress,renderStudyCenter,renderStudySchedule,renderDashboard,renderPortfolioProgress,renderProjectCards,renderNistForm,renderNistMetrics,renderNistProject,renderAuditForm,renderAuditHistory,renderAuditMetrics,renderAuditProject,installPolicyView:()=>()=>{},policyComparisonState,policyOrigins,policySectionState,renderPolicyView,renderStoredPolicyVersion,renderPolicyDiff,renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology,renderRiskRelations,initDataGrids(){},installInteractions(){},installRiskMatrixInteractions:()=>()=>false,matrixFilterKeys,matrixFilterOptions,matrixHref,matrixMode,matrixReturnHref,matrixRiskRows,matrixRoutes,matrixSelection,renderRiskMatrix,renderRiskDistribution,renderNistRadar,renderNistBars,infoTipAttributes,renderInteractionRecord,contextualTerm,gridRows,gridTypes,renderWorkspaceGrid,level,assessment,renderMarkdownSafe,tutorPanel,tutorHistoryPanel,renderLesson,lessonAction,updateLessonProgress});let source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8').replace(/^import .*\n/gm,'').replace(/^await boot\(\);/gm,'');source+='\nglobalThis.testUI={tour:(command,choice)=>{tour.handle(command,choice);return root.innerHTML},setState:s=>S=s,render:hash=>{location.hash=hash;render();return root.innerHTML},auth:setup=>{authPage(setup);return root.innerHTML},manual:a=>{manualModal(a);return document.querySelector("#modal-root").innerHTML},residual:r=>{assessResidual(r);return document.querySelector("#modal-root").innerHTML},policyEdit:id=>{editPolicySection(id);return document.querySelector("#modal-root").innerHTML},policyCompare:id=>{comparePolicyVersions(id);return document.querySelector("#modal-root").innerHTML},exerciseAnswers};';vm.runInContext(source,context);context.testUI.setState(state);return {store,context,state}}
+function uiFixture(options={importReport:false}){const dir=mkdtempSync(path.join(tmpdir(),'academy-ui-')),store=new Store(dir,options),user=createUser(store,{name:'Pedro QA',username:'qa-ui',password:'SenhaQA12345!'},true),academy=new Academy(store);const state={...academy.state(user),meta:{stages:STAGES,fields:FIELDS,policySections,nistFunctions,nistReferences,docRubric}};const app={innerHTML:''},toast={className:''},modal={innerHTML:'',children:[],querySelector(){return null}};const document={querySelector(selector){return {'#app':app,'#toast':toast,'#modal-root':modal}[selector]||null},addEventListener(){},body:{classList:{contains(){return false},add(){},remove(){}},style:{}},title:''};const location={hash:'#/exercise/R-07'};const window={addEventListener(){},scrollTo(){},history:{pushState(_state,_title,hash){location.hash=hash},replaceState(_state,_title,hash){location.hash=hash}}};const context=vm.createContext({document,window,location,URLSearchParams,localStorage:{getItem(){return null}},setTimeout,clearTimeout,console,nistFunctionLabel,displayDay,plural,demoMode:false,publicMode:false,stateUrl:'/demo/api/state',downloadLinks:()=>'',usePublicDownloads(){},createGuidedTour,isDemoRoute,simulationNotice,exportPrivacyNote,exportsByKind,exportButton,projectExportButtons,renderSidebarMenu,mountInterviewClock,renderInterviews,renderPortfolio,renderReadingProgress,renderStudyCenter,renderStudySchedule,renderDashboard,renderPortfolioProgress,renderProjectCards,renderNistForm,renderNistMetrics,renderNistProject,renderAuditForm,renderAuditHistory,renderAuditMetrics,renderAuditProject,installPolicyView:()=>()=>{},policyComparisonState,policyOrigins,policySectionState,renderPolicyView,renderStoredPolicyVersion,renderPolicyDiff,renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology,renderRiskRelations,initDataGrids(){},installInteractions(){},installRiskMatrixInteractions:()=>()=>false,matrixFilterKeys,matrixFilterOptions,matrixHref,matrixMode,matrixReturnHref,matrixRiskRows,matrixRoutes,matrixSelection,renderRiskMatrix,renderRiskDistribution,renderNistRadar,renderNistBars,infoTipAttributes,renderInteractionRecord,contextualTerm,gridRows,gridTypes,renderWorkspaceGrid,level,assessment,renderMarkdownSafe,tutorPanel,tutorHistoryPanel,renderLesson,lessonAction,updateLessonProgress});let source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8').replace(/^import .*\n/gm,'').replace(/^await boot\(\);/gm,'');source+='\nglobalThis.testUI={tour:(command,choice)=>{tour.handle(command,choice);return root.innerHTML},setState:s=>S=s,render:hash=>{location.hash=hash;render();return root.innerHTML},auth:setup=>{authPage(setup);return root.innerHTML},manual:a=>{manualModal(a);return document.querySelector("#modal-root").innerHTML},residual:r=>{assessResidual(r);return document.querySelector("#modal-root").innerHTML},policyEdit:id=>{editPolicySection(id);return document.querySelector("#modal-root").innerHTML},policyCompare:id=>{comparePolicyVersions(id);return document.querySelector("#modal-root").innerHTML},exerciseAnswers};';vm.runInContext(source,context);context.testUI.setState(state);return {store,context,state}}
 
 test('A auditoria abre plano, checklist completo, evidências, constatações, ações e relatório',()=>{
  const {store,context}=uiFixture();
@@ -254,7 +255,7 @@ test('Menu do Anexo A, glossário, entrevistas e cronograma abrem materiais e mo
     const menu=dashboard.split('aria-label="Menu principal"')[1].split('</nav>')[0];
     assert.deepEqual([...menu.matchAll(/aria-label="([^"]+)" title=/g)].map(match=>match[1]),[
       'Dashboard Geral','Minha Jornada','Projeto 1 — Matriz de Riscos','Projeto 2 — Política de Segurança da Informação',
-      'Projeto 3 — Auditoria ISO 27001','Projeto 4 — NIST CSF 2.0','Matriz de Riscos Corporativos','Planos de Tratamento',
+      'Projeto 3 — Auditoria ISO 27001','Projeto 4 — NIST CSF 2.0','Planos de Tratamento',
       'Não Conformidades','Planos de Ação','Indicadores e Relatórios','Central de Estudos GRC','Preparação para Entrevistas',
       'Meu Portfólio GRC','Configurações',
     ]);
@@ -362,4 +363,39 @@ test('Exercício em andamento mostra o tutor em modo externo, sem correção aut
   } finally {
     store.close();
   }
+});
+
+test('Melhorias da Fase 2: entrada no Dashboard, matriz com um só endereço, plural, datas e sigla H-02',()=>{
+  const {store,context,state}=uiFixture({importReport:true});
+  try{
+    const home=context.testUI.render('');
+    assert.match(home,/class="nav-item active" href="#\/dashboard"/);
+    assert.match(context.testUI.auth(true),/Criar conta e abrir o Dashboard/);
+
+    const matrix=context.testUI.render('#/risks?p=4&i=5');
+    assert.equal(context.location.hash,'#/matriz?p=4&i=5');
+    assert.match(matrix,/class="nav-item active" href="#\/matriz"/);
+    assert.doesNotMatch(matrix,/href="#\/risks/);
+    assert.doesNotMatch(matrix,/Matriz de Riscos Corporativos<\/span>/);
+    assert.match(context.testUI.render('#/risk/R-02'),/class="nav-item active" href="#\/matriz"/);
+
+    const attempt={id:'tentativa-1',riskId:'R-07',stage:0,status:'pending',createdAt:'2026-11-13T12:00:00.000Z',answers:{},criteria:{}};
+    context.testUI.setState({...state,attempts:[attempt]});
+    const history=context.testUI.render('#/history');
+    assert.match(history,/>1 tentativa</);
+    assert.doesNotMatch(history,/1 tentativas/);
+
+    assert.ok(state.plans.length>0);
+    const plans=state.plans.map((plan,index)=>index===0?{...plan,deadline:'2026-12-11'}:plan);
+    context.testUI.setState({...state,plans});
+    const planList=context.testUI.render('#/plans');
+    assert.match(planList,/11\/12\/2026/);
+    assert.doesNotMatch(planList,/>2026-12-11</);
+
+    const documents=[...state.documents,{id:'portfolio-h02',kind:'portfolio',version:1,ownerId:state.user.id,data:{methodologies:'Análise hipotética de risco residual no cenário H-02.'}}];
+    context.testUI.setState({...state,documents});
+    const portfolio=context.testUI.render('#/portfolio');
+    assert.match(portfolio,/no cenário H-02\./);
+    assert.match(portfolio,/H-02 é a hipótese didática de risco residual do R-02/);
+  }finally{store.close()}
 });

@@ -1,4 +1,5 @@
 import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
+import { plural } from './text-format.js';
 import {
   actionColors, actionStates, addBlock, addChart, cell, col, colors, colorRules, columnName, dateSerial,
   firstRow, formula, listCol, listText, panel, range, resultColors, rule, sheet,
@@ -146,15 +147,15 @@ function reportSheet(data,name,dash,check,find,actions) {
     'Não conformidades','Recomendações','Plano de ações corretivas','Conclusão'];
   const lines = new Map([
     [0,formula(`${cell(dash,'B6')}&" critérios. "&${cell(dash,'B7')}&" conformes e "&${cell(dash,'B8')}&" não conformes. Conformidade: "&IF(ISNUMBER(${cell(dash,'B11')}),TEXT(${cell(dash,'B11')},"0.00%"),"não avaliada")`,
-      `${totals.total} critérios. ${totals.conforming} conformes e ${totals.nonconforming} não conformes. Conformidade: ${totals.rate == null ? 'não avaliada' : totals.rate.toFixed(2)+'%'}`)],
+      `${plural(totals.total, 'critério')}. ${totals.conforming} ${totals.conforming === 1 ? 'conforme' : 'conformes'} e ${totals.nonconforming} ${totals.nonconforming === 1 ? 'não conforme' : 'não conformes'}. Conformidade: ${totals.rate == null ? 'não avaliada' : totals.rate.toFixed(2)+'%'}`)],
     [5,formula(`COUNTIFS(${range(check,'A')},"<>",${range(check,'G')},"<>")&" critérios com evidência apresentada"`,
       audit.criteria.filter(item=>item.presentedEvidence).length+' critérios com evidência apresentada')],
     [6,formula(`COUNTA(${range(find,'A')})&" constatações registradas"`,audit.findings.length+' constatações registradas')],
     [7,formula(`${cell(dash,'B8')}&" critérios não conformes"`,totals.nonconforming+' critérios não conformes')],
     [9,formula(`COUNTA(${range(actions,'A')})&" ações cadastradas e "&${cell(dash,'B12')}&" pendentes"`,
-      `${audit.actions.length} ações cadastradas e ${audit.actions.filter(item=>item.status==='Pendente').length} pendentes`)],
+      `${plural(audit.actions.length, 'ação cadastrada', 'ações cadastradas')} e ${plural(audit.actions.filter(item=>item.status==='Pendente').length, 'pendente')}`)],
     [10,formula(`${cell(dash,'B9')}&" critérios sem avaliação. "&${cell(dash,'B10')}&" não aplicáveis."`,
-      `${totals.notEvaluated} critérios sem avaliação. ${totals.notApplicable} não aplicáveis.`)],
+      `${plural(totals.notEvaluated, 'critério')} sem avaliação. ${plural(totals.notApplicable, 'não aplicável', 'não aplicáveis')}.`)],
   ]);
   return sheet(name,`Relatório em 11 seções. ${certification}`,'method',
     [col('Nº',9),col('Seção',27),col('Texto de referência',75),col('Dados do recorte',43)],

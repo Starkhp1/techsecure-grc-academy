@@ -9,7 +9,7 @@ const groups = [
     ['Projeto 4 — NIST CSF 2.0','nist','target'],
   ]],
   ['GESTÃO E RESULTADOS', [
-    ['Matriz de Riscos Corporativos','risks','risk'], ['Planos de Tratamento','plans','clipboard'],
+    ['Planos de Tratamento','plans','clipboard'],
     ['Não Conformidades','audit?view=constatacoes','shield'], ['Planos de Ação','audit?view=acoes','check'],
     ['Indicadores e Relatórios','reports','chart'],
   ]],
@@ -20,8 +20,7 @@ const groups = [
 ];
 
 function activeItem(route) {
-  if (route.name === 'risk') return 'risks';
-  if (route.name === 'exercise' || route.name === 'project1') return 'matriz';
+  if (['risk', 'risks', 'exercise', 'project1'].includes(route.name)) return 'matriz';
   if (route.name === 'audit') {
     if (route.id?.startsWith('AC-') || route.query.get('view') === 'acoes') return 'audit?view=acoes';
     if (/^(NC-|CONST-)/.test(route.id ?? '') || route.query.get('view') === 'constatacoes') return 'audit?view=constatacoes';

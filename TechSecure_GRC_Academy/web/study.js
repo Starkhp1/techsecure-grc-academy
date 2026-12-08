@@ -1,4 +1,5 @@
 import { highlightSearch, infoTipAttributes, interactionRecordHref, matchSearchRecords } from './interactions.js';
+import { plural } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -49,7 +50,7 @@ export function renderStudyCenter(state, route, { heading, field, select }) {
   }
   const list = search ? matchSearchRecords(state, search).filter(item => item.type === 'glossary').map(item => item.record) : glossary;
   const visible = list.filter(item => !category || item.category === category);
-  return heading('ESTUDO', studyTitle, state.readOnly ? `${glossary.length} conceitos de referência.` : `${countStudied(glossary)} de ${glossary.length} conceitos estudados.`,
+  return heading('ESTUDO', studyTitle, state.readOnly ? `${plural(glossary.length, 'conceito de referência', 'conceitos de referência')}.` : `${countStudied(glossary)} de ${plural(glossary.length, 'conceito estudado', 'conceitos estudados')}.`,
     state.readOnly ? '' : '<a class="btn" href="#/journey/cronograma">Cronograma de 7 dias</a>') +
     `<section class="card card-body study-filter-card"><form class="study-filters" data-form="study-filters" aria-label="Filtros dos conceitos">
     ${field('Buscar conceito', 'q', search, 'search', '', 'maxlength="160" placeholder="Ex.: risco residual"')}
@@ -88,7 +89,7 @@ export function renderStudySchedule(state, heading) {
   const studied = countStudied(activities);
   return heading('MINHA JORNADA', 'Cronograma intensivo de 7 dias', `${studied} de ${activities.length} atividades estudadas · ${percent(studied, activities.length)}%`,
     '<a class="btn" href="#/journey">Voltar à jornada</a>') +
-    (days.length ? `<section class="card card-body study-summary"><h2>Progresso geral</h2><p>${countDaysStudied(days)} de ${days.length} dias concluídos</p>
+    (days.length ? `<section class="card card-body study-summary"><h2>Progresso geral</h2><p>${countDaysStudied(days)} de ${plural(days.length, 'dia concluído', 'dias concluídos')}</p>
     ${progress(studied, activities.length, 'Progresso geral do cronograma')}</section><div class="study-stack spaced">${days.map(day => {
       const done = countStudied(day.activities);
       return `<section class="card study-day" data-study-day="${escape(day.id)}"><div class="card-head"><div><h2>Dia ${day.day} · ${escape(day.title)}</h2></div>

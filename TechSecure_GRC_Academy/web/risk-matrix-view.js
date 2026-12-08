@@ -52,7 +52,7 @@ export function matrixRiskRows(state, query, { select = true } = {}) {
 }
 
 export function matrixHref(name, query, { mode = matrixMode(query), probability, impact, risk, missing } = {}) {
-  const path = matrixRoutes.has(name) ? name : 'risks';
+  const path = matrixRoutes.has(name) && name !== 'risks' ? name : 'matriz';
   const next = new URLSearchParams(query);
   for (const key of ['p','i','mode','risk','missing']) next.delete(key);
   if (mode==='residual'||mode==='compare') next.set('mode',mode);
@@ -64,5 +64,5 @@ export function matrixHref(name, query, { mode = matrixMode(query), probability,
 }
 
 export function matrixReturnHref(hash) {
-  return /^#\/(?:matriz|risks|dashboard|portfolio)(?:\?[^#]*)?$/.test(hash??'') ? hash : '#/risks';
+  return /^#\/(?:matriz|risks|dashboard|portfolio)(?:\?[^#]*)?$/.test(hash??'') ? hash.replace(/^#\/risks\b/, '#/matriz') : '#/matriz';
 }

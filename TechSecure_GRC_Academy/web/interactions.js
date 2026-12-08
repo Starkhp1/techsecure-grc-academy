@@ -1,6 +1,7 @@
 import { renderMarkdownSafe } from './rich-text.js';
 import { nistFunctionLabel } from './nist-labels.js';
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
+import { plural, withCodeNotes } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -179,10 +180,10 @@ function recordFields(type, record) {
       ['Perfil-alvo', format(record.target)], ['Lacuna', format(record.current == null || record.target == null ? null : record.target - record.current)],
       ['Justificativa', record.justification]];
     case 'action': return [['Situação', record.status], ['Responsável proposto', record.responsible],
-      ['Prazo', record.deadlineDays == null ? null : `${record.deadlineDays} dias`], ['Evidência esperada', record.expectedEvidence],
+      ['Prazo', record.deadlineDays == null ? null : plural(record.deadlineDays, 'dia')], ['Evidência esperada', record.expectedEvidence],
       ['Evidência de encerramento', record.closingEvidence]];
     case 'glossary': return [['Definição', record.definition], ['Finalidade', record.purpose], ['Exemplo corporativo', record.corporateExample],
-      ['Aplicação na TechSecure', record.techSecureExample], ['Como explicar em entrevista', record.interviewAnswer]];
+      ['Aplicação na TechSecure', withCodeNotes(record.techSecureExample)], ['Como explicar em entrevista', record.interviewAnswer]];
     case 'interview': return [['Categoria', record.category], ['Conteúdo de referência', record.answer]];
     default: return [];
   }

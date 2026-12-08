@@ -1,5 +1,6 @@
 import { infoTipButton, interactionRecordHref } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
+import { plural, pluralWord } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -71,7 +72,7 @@ export function renderAuditMetrics(metrics) {
     description: 'Somente os resultados Conforme e Não conforme entram no denominador. Itens não avaliados ou não aplicáveis ficam fora do cálculo.',
   }, 'term-tip stat-label');
   return `<div class="stats audit-metrics" data-tour-target="audit-metrics">
-    <div class="card stat" data-tour-target="audit-rate">${tip}<div class="stat-value">${percentage}</div><div class="stat-detail">${metrics.conforming} de ${metrics.evaluated} itens avaliados</div></div>
+    <div class="card stat" data-tour-target="audit-rate">${tip}<div class="stat-value">${percentage}</div><div class="stat-detail">${metrics.conforming} de ${metrics.evaluated} ${pluralWord(metrics.evaluated, 'item avaliado', 'itens avaliados')}</div></div>
     <div class="card stat"><div class="stat-label">Critérios da amostra</div><div class="stat-value">${metrics.total}</div><div class="stat-detail">${metrics.evaluated} com resultado conclusivo</div></div>
     <div class="card stat"><div class="stat-label">Não conformes</div><div class="stat-value">${metrics.nonconforming}</div><div class="stat-detail"><span data-tour-count>${metrics.conforming}</span> conformes</div></div>
     <div class="card stat"><div class="stat-label">Fora do cálculo</div><div class="stat-value">${metrics.notEvaluated + metrics.notApplicable}</div><div class="stat-detail"><span data-tour-count>${metrics.notEvaluated}</span> não avaliados · ${metrics.notApplicable} não aplicáveis</div></div>
@@ -84,7 +85,7 @@ function planPage(plan) {
   return card('Planejamento da auditoria', `<p class="audit-origin">${origin(plan.origin)}</p>${facts([
     ['Organização', formatted(plan.organization)], ['Tipo', formatted(plan.type)], ['Objetivo', formatted(plan.objective)], ['Escopo', formatted(plan.scope)],
     ['Critérios acordados para a simulação', formatted(plan.criteria)], ['Metodologia', formatted(plan.methodology)],
-    ['Duração sugerida', plan.durationBusinessDays == null ? 'Não informada' : `${Number(plan.durationBusinessDays)} dias úteis`],
+    ['Duração sugerida', plan.durationBusinessDays == null ? 'Não informada' : plural(Number(plan.durationBusinessDays), 'dia útil', 'dias úteis')],
     ['Data planejada', formatted(planned)], ['Responsável', formatted(plan.owner)],
   ])}`, button('Editar plano', 'edit-audit-plan', plan.id), 'audit-plan');
 }
@@ -177,7 +178,7 @@ function reportPage(catalog, metrics, entries) {
   if (!report) return '<div class="notice"><p>Os resultados disponíveis podem ser consultados no checklist.</p><a class="link" href="#/audit">Abrir checklist</a></div>';
   const plan = catalog.auditPlan[0];
   const groups = {
-    '01': `<p>A auditoria interna simulada abrange ${metrics.total} critérios. Dos ${metrics.evaluated} avaliados, ${metrics.conforming} estão conformes e ${metrics.nonconforming} estão não conformes.</p>
+    '01': `<p>A auditoria interna simulada abrange ${plural(metrics.total, 'critério')}. Dos ${metrics.evaluated} avaliados, ${metrics.conforming} estão conformes e ${metrics.nonconforming} estão não conformes.</p>
       <p>Conformidade da amostra · ${metrics.rate == null ? 'sem resultados conclusivos' : numberFormatter.format(metrics.rate) + '%'}.</p>`,
     '02': `<p>${formatted(plan?.objective)}</p>`, '03': `<p>${formatted(plan?.scope)}</p>`,
     '04': `<p>${formatted(plan?.criteria)}</p>`, '05': `<p>${formatted(plan?.methodology)}</p>`,

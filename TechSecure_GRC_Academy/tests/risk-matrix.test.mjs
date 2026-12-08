@@ -28,7 +28,7 @@ test('Matriz posiciona os dez riscos da amostra e usa os mesmos tons na legenda'
   assert.deepEqual([...panel.matchAll(/data-matrix-risk="(R-\d+)"/g)].map(match => match[1]),
     ['R-04', 'R-06', 'R-08', 'R-09', 'R-10']);
   assert.match(panel, /Ativo[\s\S]*Responsável[\s\S]*Status[\s\S]*Abrir ficha/);
-  assert.match(html, /href="#\/risks" class="grc-matrix-link" data-matrix-trigger data-p="4" data-i="4"/);
+  assert.match(html, /href="#\/matriz" class="grc-matrix-link" data-matrix-trigger data-p="4" data-i="4"/);
   for (const band of riskLegend()) {
     assert.ok(html.includes(`data-matrix-range="${band.min}–${band.max}"`));
     const marker = html.match(new RegExp(`data-matrix-band="${band.key}"[^>]*>\\s*<span[^>]*data-matrix-swatches="([^"]+)"`));
@@ -68,7 +68,7 @@ test('Matriz residual ignora fatores históricos e comparação conserva a posi�
   const html = renderRiskMatrix({ risks: records, mode: 'compare' });
   assert.match(html, /data-matrix-vector data-from-p="4" data-from-i="5" data-to-p="2" data-to-i="3"/);
   assert.match(html, /1 risco fora da matriz por falta de probabilidade ou impacto/);
-  assert.match(html, /href="#\/risks\?mode=compare&amp;missing=1"/);
+  assert.match(html, /href="#\/matriz\?mode=compare&amp;missing=1"/);
   assert.doesNotMatch(html, /#\/risk\/R-01/);
   const missing = renderRiskMatrix({ risks: records, mode: 'residual', missing: true });
   assert.match(missing, /data-matrix-panel data-matrix-panel-active aria-label="Sem avaliação residual"/);

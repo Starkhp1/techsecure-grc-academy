@@ -53,7 +53,7 @@ function defaultHref({ probability, impact, mode, risk, missing } = {}) {
   if (mode && mode !== 'inherent') params.set('mode', mode);
   if (risk) params.set('risk', risk);
   if (missing) params.set('missing', '1');
-  return '#/risks' + (params.size ? '?' + params : '');
+  return '#/matriz' + (params.size ? '?' + params : '');
 }
 
 const defaultRiskDetailHref = risk => '#/risk/' + encodeURIComponent(risk.id);

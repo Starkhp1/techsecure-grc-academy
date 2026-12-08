@@ -42,5 +42,5 @@ test('URLs da matriz preservam filtro rápido e retornam da ficha ao recorte',()
   const next = matrixHref('dashboard',query,{mode:'compare',probability:4,impact:5,risk:'R-02'});
   assert.equal(next,'#/dashboard?owner=TI&mode=compare&p=4&i=5&risk=R-02');
   assert.equal(matrixReturnHref(next),next);
-  assert.equal(matrixReturnHref('https://example.invalid/risks'),'#/risks');
+  assert.equal(matrixReturnHref('https://example.invalid/risks'),'#/matriz');
 });
