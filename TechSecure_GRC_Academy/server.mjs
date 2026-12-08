@@ -49,7 +49,7 @@ export const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.
  '/study.js':'study.js','/study.css':'study.css','/interviews.js':'interviews.js','/portfolio.js':'portfolio.js','/navigation.js':'navigation.js',
  '/export-data.js':'export-data.js','/export-office.js':'export-office.js','/export-xlsx.js':'export-xlsx.js',
  '/export-docx.js':'export-docx.js','/export-report.js':'export-report.js','/export-pdf.js':'export-pdf.js','/export-ui.js':'export-ui.js',
- '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/change-groups.js':'change-groups.js','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
+ '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/change-groups.js':'change-groups.js','/term-hints.js':'term-hints.js','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
  '/tour.css':'tour.css','/tour-presentation.js':'tour-presentation.js','/tour-features.js':'tour-features.js','/tour-features.css':'tour-features.css',
  '/guided-lesson.js':'guided-lesson.js','/guided-lesson.css':'guided-lesson.css',
  '/export-xlsx-data.js':'export-xlsx-data.js','/export-xlsx-layout.js':'export-xlsx-layout.js','/export-xlsx-package.js':'export-xlsx-package.js',

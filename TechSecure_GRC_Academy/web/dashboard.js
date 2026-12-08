@@ -6,6 +6,7 @@ import { nistFunctionLabel } from './nist-labels.js';
 import { plural, pluralWord } from './text-format.js';
 import { overduePlans } from './plan-deadlines.js';
 import { changeEntities, groupChanges } from './change-groups.js';
+import { riskMatrixPosition } from './risk-matrix.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -32,8 +33,10 @@ export function renderPortfolioProgress(state, presentation = false) {
   const help = showStudy
     ? 'Conteúdo elaborado indica que o material do projeto está disponível. Seu estudo mostra o que você marcou como estudado. Não é nota nem avaliação.'
     : 'Conteúdo elaborado indica que o material do projeto está disponível.';
+  // Nas telas públicas o texto fica impessoal: o visitante não tem portfólio próprio na página.
+  const label = state.readOnly || presentation ? 'Portfólio' : 'Seu portfólio';
   return `<div class="sidebar-bottom sidebar-portfolio" data-portfolio-progress>
-    ${infoTipButton('Seu portfólio',{title:'Seu portfólio',short:help})}
+    ${infoTipButton(label,{title:label,short:help})}
     <p>Conteúdo: <strong>${withContent} de ${count} ${pluralWord(count, 'projeto elaborado', 'projetos elaborados')}</strong></p>
     ${showStudy ? `<p>Seu estudo: <strong>${study.percent.toLocaleString('pt-BR')}%</strong></p>` : ''}</div>`;
 }
@@ -75,6 +78,44 @@ function chartCard(id, title, html, description = '') {
   return `<section class="card dashboard-chart" data-dashboard-chart="${id}"${id === 'Matriz_de_riscos' ? ' data-tour-target="dashboard-matrix"' : ''}><div class="card-head"><h2>${title}</h2>
     ${id!=='Matriz_de_riscos' && html.includes('<table>') ? '<button type="button" class="btn small" data-action="download-dashboard-chart">Baixar dados</button>' : ''}
     </div><div class="card-body">${description ? `<p class="dashboard-chart-context muted">${description}</p>` : ''}${html}</div></section>`;
+}
+
+// Modo Privado: as pendências que pedem ação agora, cada uma com o link para a lista já filtrada.
+// Só leitura dos dados exibidos; nada é gravado nem recalculado.
+export function todoItems(state) {
+  const overdue = overduePlans(state.plans ?? []);
+  const evaluated = new Set((state.evaluations ?? []).map(item => item.attemptId));
+  const waiting = (state.attempts ?? []).filter(attempt => !evaluated.has(attempt.id));
+  const withoutResidual = (state.risks ?? []).filter(risk => riskMatrixPosition(risk) && !riskMatrixPosition(risk, 'residual'));
+  const withoutPriority = (state.phase1?.catalog?.auditFindings ?? []).filter(finding => !String(finding.priority ?? '').trim());
+  const ids = list => list.slice(0, 3).map(item => item.id).filter(Boolean);
+  return [
+    { key: 'overdue', count: overdue.length, label: plural(overdue.length, 'plano de tratamento com prazo vencido', 'planos de tratamento com prazo vencido'),
+      detail: 'Prazo anterior a hoje e situação diferente de Concluído.', ids: [...new Set(overdue.map(plan => plan.riskId || plan.id))].slice(0, 3),
+      href: gridFilterHref('#/plans', 'tratamento', { deadlineState: 'Atrasado' }), cta: 'Ver planos atrasados' },
+    { key: 'waiting', count: waiting.length, label: plural(waiting.length, 'tentativa aguardando correção', 'tentativas aguardando correção'),
+      detail: 'Respostas enviadas que ainda não têm parecer registrado.', ids: [...new Set(waiting.map(item => item.riskId))].slice(0, 3),
+      href: '#/history', cta: 'Ver tentativas' },
+    { key: 'residual', count: withoutResidual.length, label: plural(withoutResidual.length, 'risco sem avaliação residual', 'riscos sem avaliação residual'),
+      detail: 'Riscos com posição inerente na matriz e sem posição depois do tratamento.', ids: ids(withoutResidual),
+      href: '#/matriz?mode=residual', cta: 'Abrir a matriz residual' },
+    { key: 'priority', count: withoutPriority.length, label: plural(withoutPriority.length, 'constatação sem prioridade', 'constatações sem prioridade'),
+      detail: 'Constatações da auditoria ainda sem prioridade definida.', ids: ids(withoutPriority),
+      href: '#/audit?view=constatacoes', cta: 'Ver constatações' },
+  ];
+}
+
+function todoNow(state) {
+  const items = todoItems(state);
+  const open = items.filter(item => item.count);
+  const body = open.length
+    ? `<ul class="dashboard-todo-list">${open.map(item => `<li data-todo="${item.key}"><div><strong>${escape(item.label)}</strong>
+      <p class="muted">${escape(item.detail)}${item.ids.length ? ` Primeiros: ${item.ids.map(id => `<span class="business-id">${escape(id)}</span>`).join(', ')}.` : ''}</p></div>
+      <a class="btn small" href="${escape(item.href)}">${escape(item.cta)}</a></li>`).join('')}</ul>`
+    : '<p class="muted">Sem pendências nos quatro pontos acompanhados: planos atrasados, tentativas sem correção, riscos sem avaliação residual e constatações sem prioridade.</p>';
+  return `<section class="card dashboard-todo" data-dashboard-todo aria-labelledby="dashboard-todo"><div class="card-head"><h2 id="dashboard-todo">O que fazer agora</h2>
+    ${open.length ? `<span class="muted tiny">${plural(open.reduce((sum, item) => sum + item.count, 0), 'pendência', 'pendências')}</span>` : ''}</div>
+    <div class="card-body">${body}</div></section>`;
 }
 
 function posture(state) {
@@ -195,7 +236,7 @@ export function renderDashboard(state, { heading, chart, icon, date, guided = fa
   const evolutionChart = showEvolution ? renderActionEvolution({ days: evolution, tipAttrs: infoTipAttributes }) : '';
   return heading('TECHSECURE GRC ACADEMY', 'Dashboard geral', 'Indicadores da simulação educacional.',
     (presentation ? '' : '<a class="btn" href="#/journey">Minha jornada</a>')+'<a class="btn" href="#/reports">Indicadores e relatórios</a>') +
-    `<div class="dashboard-stack">${posture(state)}${indicators(state)}
+    `<div class="dashboard-stack">${presentation ? '' : todoNow(state)}${posture(state)}${indicators(state)}
     <div class="grid2 dashboard-panels risk-matrix-layout">
     ${chartCard('Matriz_de_riscos', 'Matriz de riscos 5×5', chart('matrix'), 'Posição definida pela probabilidade e pelo impacto registrados.')}
     ${chartCard('Criticidade_dos_riscos', 'Riscos por criticidade', chart('distribution'), 'Inclui níveis calculados e pontuações consolidadas.')}

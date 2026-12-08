@@ -10,10 +10,18 @@ import { neutralContent } from './content-origin.mjs';
 
 export const stateMeta = { stages: STAGES, fields: FIELDS, policySections, nistFunctions, nistReferences, docRubric };
 
+// O conteúdo público não traz preparação para entrevista: sem respostas modelo no glossário, sem cartões
+// de entrevista e sem o cronograma pessoal de estudo (telas que só existem no modo Privado).
+function publicPhase1(phase1) {
+  const catalog = phase1.catalog;
+  return { ...phase1, catalog: { ...catalog, interviewCards: [], studySchedule: [],
+    glossary: (catalog.glossary ?? []).map(({ interviewAnswer, ...concept }) => concept) } };
+}
+
 // Only repository-authored reference records are used. An authenticated session
 // or Store must never be needed to produce the public response.
 export function demoState() {
-  const phase1 = referencePhase1();
+  const phase1 = publicPhase1(referencePhase1());
   const origin = 'Dado hipotético da simulação';
   const simulationRisks = project1Scenarios();
   const baseline = new Map(seedRisks().map(risk => [risk.id, risk]));

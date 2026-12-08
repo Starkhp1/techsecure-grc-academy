@@ -84,7 +84,7 @@ export function indexSearchRecords(state) {
   }
   for (const concept of catalog.glossary ?? []) {
     add('glossary', concept, concept.term, [concept.shortDefinition, concept.definition, concept.category,
-      concept.purpose, concept.corporateExample, concept.techSecureExample, concept.interviewAnswer]);
+      concept.purpose, concept.corporateExample, concept.techSecureExample, ...(state.readOnly ? [] : [concept.interviewAnswer])]);
   }
   if (!state.readOnly) {
     for (const interview of catalog.interviewCards ?? []) {
@@ -168,7 +168,7 @@ function snippet(entry, query) {
   return (start ? '…' : '') + source.slice(start, end) + (end < source.length ? '…' : '');
 }
 
-function recordFields(type, record) {
+function recordFields(type, record, readOnly = false) {
   switch (type) {
     case 'policy': return [['Situação', record.status], ['Versão', record.documentVersion]];
     case 'control': return [['Intenção', record.intent], ['Referência', record.reference]];
@@ -184,7 +184,8 @@ function recordFields(type, record) {
       ['Prazo', record.deadlineDays == null ? null : plural(record.deadlineDays, 'dia')], ['Evidência esperada', record.expectedEvidence],
       ['Evidência de encerramento', record.closingEvidence]];
     case 'glossary': return [['Definição', record.definition], ['Finalidade', record.purpose], ['Exemplo corporativo', record.corporateExample],
-      ['Aplicação na TechSecure', withCodeNotes(record.techSecureExample)], ['Como explicar em entrevista', record.interviewAnswer]];
+      ['Aplicação na TechSecure', withCodeNotes(record.techSecureExample)],
+      ...(readOnly ? [] : [['Como explicar em entrevista', record.interviewAnswer]])];
     case 'interview': return [['Categoria', record.category], ['Conteúdo de referência', record.answer]];
     default: return [];
   }
@@ -213,7 +214,7 @@ export function renderInteractionRecord(state, key) {
   const legacy = type === 'policy' && state.phase1?.legacyPolicySections?.find(item => item.sectionId === id);
   const original = legacy && state.documents?.find(item => item.id === legacy.documentId);
   const heading = type === 'glossary' ? 'Central de Estudos · Glossário' : groups[type];
-  const content = recordFields(type, record).filter(([, value]) => value !== null && value !== undefined && value !== '');
+  const content = recordFields(type, record, state.readOnly).filter(([, value]) => value !== null && value !== undefined && value !== '');
   const origin = record.origin && infoTipButton(record.origin, { short: originNotes[record.origin] }, 'pill');
   const auditRoute = (type === 'audit' && /^AUD-\d+$/.test(id)) || (type === 'finding' && /^(?:NC-|CONST-AUD-)\d+$/.test(id)) ||
     (type === 'action' && /^AC-AUD-\d+$/.test(id));
