@@ -13,6 +13,8 @@ function openTarget(root, id) {
     if (target.matches('details')) target.open = true;
     for (let parent=target.parentElement;parent&&parent!==root;parent=parent.parentElement) {
       if (parent.matches('details')) parent.open = true;
+      // Celular: ação guardada em "Mais ações" fica visível enquanto o passo aponta para ela.
+      if (parent.matches('.page-head:not(.head-open)')) parent.classList.add('head-open');
     }
     if (target.getClientRects().length && getComputedStyle(target).visibility==='visible') return target;
   }

@@ -34,6 +34,7 @@ import {renderRelatedActions} from './related-actions.js';
 import {projectOfRoute} from '../src/study-links.mjs';
 import {traceDiagram} from './trace-diagram.js';
 import {openPresentation} from './presentation.js';
+import {adaptLayout,narrowQuery,pageHeader,toggleHeadActions} from './components.js';
 import {renderSidebarMenu} from './navigation.js';
 import {demoHome,demoMode,publicMode,siteInfo,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
@@ -201,7 +202,8 @@ async function downloadExcel(kind, view){
 async function action(data,{redraw=true,loading=false}={}){if(loading)document.body.insertAdjacentHTML('beforeend','<div class="busy-overlay" role="status"><div><span class="spinner"></span>Avaliando suas respostas… A tentativa já está salva.</div></div>');try{const result=await request('/api/action',{method:'POST',body:JSON.stringify(data)});await refresh();if(redraw)render();if(result.message)toast(result.message);return result}finally{$('.busy-overlay')?.remove()}}
 function readRoute(){const raw=(location.hash||'#/dashboard').slice(2),[path,qs='']=raw.split('?'),parts=path.split('/');return {name:parts[0],id:parts[1],query:new URLSearchParams(qs)}}
 const names={inicio:'Início',dashboard:'Dashboard Geral',journey:'Minha Jornada',exercise:'Projeto 1 · Matriz de riscos',policy:'Projeto 2 · Política de segurança',audit:'Projeto 3 · Auditoria ISO 27001',nist:'Projeto 4 · NIST CSF 2.0',matriz:'Projeto 1 · Matriz de riscos',risks:'Matriz de riscos corporativos',risk:'Detalhes do risco',plans:'Planos de tratamento',reports:'Indicadores e relatórios',estudos:'Central de Estudos GRC',entrevistas:'Preparação para Entrevistas',portfolio:'Meu Portfólio GRC',history:'Histórico de avaliações',settings:'Configurações',registros:'Registro de referência',project1:'Relatório final do Projeto 1'};
-function heading(eyebrow,title,sub='',actions=''){return `<div class="page-head"><div><span class="eyebrow">${e(eyebrow)}</span><h1>${e(title)}</h1>${sub?`<p>${e(sub)}</p>`:''}</div><div class="head-actions">${actions}</div></div>`}
+// Cabeçalho de página único (components.js): no celular, ação principal visível e as demais em "Mais ações".
+function heading(eyebrow,title,sub='',actions=''){return pageHeader(eyebrow,title,sub,actions)}
 function tourStartButton(){return S.tourCopy?btn(e(S.tourCopy.title),'tour-start','','small'):''}
 function shell(content){
   const initials=S.user?.name.split(' ').slice(0,2).map(name=>name[0]).join('');
@@ -548,6 +550,8 @@ function render(scrollPolicy=true,tourFocus=false){
   else root.innerHTML=html;
   const sidebar=root.querySelector?.('.sidebar');
   if(sidebar)sidebar.scrollTop=menuScroll;
+  // Celular: cabeçalho compacto e cartões recolhidos (o tour abre o que precisar).
+  adaptLayout(root);
   // No site público, o Início leva o título do portfólio (o mesmo da prévia de link).
   document.title=route.name==='inicio'&&demoMode&&siteInfo.siteTitle?siteInfo.siteTitle:`${names[route.name]||'Academy'} · TechSecure`;
   syncPolicyView({scroll:scrollPolicy});
@@ -766,6 +770,7 @@ case 'mobile':toggleMobileMenu(!$('.sidebar').classList.contains('open'));return
   return;
  }
  case 'presentation-open':openPresentation(S,b,S.site??siteInfo);return;
+ case 'head-more':toggleHeadActions(b);return;
  case 'approve-trace-link':{
   // Vínculo sugerido do mapa de rastreabilidade: só é gravado depois da confirmação explícita.
   const suggestion=traceSuggestions(S,d.risk).find(item=>item.toType===d.type&&item.toId===id);
@@ -1067,6 +1072,8 @@ window.matchMedia?.('(max-width: 700px)').addEventListener('change',event=>{
 try{if(localStorage.getItem('techsecure-sidebar')==='compact')document.body.classList.add('console-compact')}catch{}
 // Tema automático: quando o sistema troca de claro para escuro (ou o contrário), o botão e a tela acompanham.
 document.addEventListener?.('techsecure-theme',()=>{if(S)render(false)});
+// Ao cruzar a largura do celular, a tela é montada de novo com o cabeçalho e os cartões certos.
+globalThis.matchMedia?.(narrowQuery)?.addEventListener?.('change',()=>{if(S)render(false)});
 await boot();
 
 function project1Report(){const d=S.documents.find(d=>d.kind==='project1-final');return heading('PORTFÓLIO · SIMULAÇÃO EDUCACIONAL','Relatório final — Projeto 1',d?'Conclusão educacional confirmada em 18/11/2026.':'Consolidação histórica do Projeto 1.',projectExportButtons('project1')+btn('Editável (TXT)','editable','data-kind="project1"'))+(d?'<section class="card"><div class="card-body"><p class="notice">Fonte: '+e(d.data.source)+'. Fotografia da conclusão educacional; alterações posteriores na matriz são consultadas em Riscos corporativos.</p><article class="lesson-rich report-rich spaced">'+renderMarkdownSafe(d.data.content)+'</article></div></section>':empty('Relatório final ainda não incorporado.','A matriz e as fichas mostram os registros disponíveis do Projeto 1.','<a class="btn small" href="#/matriz">Abrir matriz</a>'))}

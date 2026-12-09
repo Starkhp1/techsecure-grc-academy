@@ -80,7 +80,7 @@ test('Primeira tela: quatro números calculados, SoA como "mapeados", quatro pro
   assert.match(html, /data-action="presentation-open"/);
   // Alvos do tour e da Aula guiada continuam na página.
   for (const target of ['trace-R-02', 'trace-R-03', 'trace-R-06', 'portfolio-exports']) assert.match(html, new RegExp(`data-tour-target="${target}"`));
-  assert.match(html, /class="card card-body portfolio-overview"/);
+  assert.match(html, /class="card-body portfolio-overview"/);
 });
 
 test('Diagrama: mesma cadeia do mapa, as seis etapas sempre presentes e "Sem vínculo" explícito com o motivo', () => {

@@ -34,7 +34,7 @@
 .portfolio-origin { margin: 0; }
 .portfolio-overview, .portfolio-project, .portfolio-interview { display: grid; gap: 9px; }
 .portfolio-overview > div + div { border-top: 1px solid var(--line); padding-top: 10px; }
-.portfolio-overview h2, .portfolio-interview h3 { margin-bottom: 5px; }
+.portfolio-overview h3, .portfolio-interview h3 { margin-bottom: 5px; font-size: 15px; }
 .portfolio-project { align-self: stretch; }
 .portfolio-interview-grid > div { border-inline-start: 2px solid var(--line); padding-inline: 10px; }
 .portfolio-editor form { margin-top: 14px; }

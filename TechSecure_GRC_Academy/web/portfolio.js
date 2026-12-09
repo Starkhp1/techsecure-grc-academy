@@ -7,6 +7,7 @@ import { renderTraceSection, traceHref } from './trace-diagram.js';
 import { riskAssessment } from '../src/grc-calculations.mjs';
 import { soaRows } from './soa.js';
 import { codeNotes, conformityText } from './text-format.js';
+import { foldCard, kpiCard } from './components.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -117,12 +118,12 @@ export function renderPortfolioTraceability(state) {
     : `Cada linha liga um risco à PSI, aos controles ISO, à auditoria, ao NIST e aos planos de ação registrados. ${pending
       ? `Itens marcados como Sugerido completam a cadeia pelo tema e pelo controle (${pending === 1 ? '1 sugestão' : `${pending} sugestões`}): só passam a valer depois de aprovados, e a aprovação fica no histórico do risco.`
       : 'Não há vínculos sugeridos pendentes.'}`;
-  return `<section class="card portfolio-trace"><div class="card-head"><h2 id="portfolio-trace-title">Mapa de rastreabilidade</h2></div>
+  return `<details class="card fold-card portfolio-trace" data-collapse-mobile open><summary class="fold-card-summary"><h2 id="portfolio-trace-title">Mapa de rastreabilidade</h2><span class="muted tiny">${risks.length} ${risks.length === 1 ? 'risco' : 'riscos'} lado a lado</span><span class="fold-card-chevron" aria-hidden="true"></span></summary>
     ${risks.length ? `<div class="card-body portfolio-trace-intro"><p class="muted">${escape(intro)}</p></div>
     <div class="table-wrap" role="region" aria-label="Cadeias de rastreabilidade por risco" tabindex="0"><table role="table" aria-labelledby="portfolio-trace-title">
     <colgroup>${traceColumns.map(([key]) => `<col class="portfolio-column-${key}">`).join('')}</colgroup>
     <thead role="rowgroup"><tr role="row">${traceColumns.map(([key, label]) => `<th id="portfolio-column-${key}" role="columnheader" scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando há riscos cadastrados.</p><a class="link" href="#/matriz">Consultar riscos corporativos</a></div>'}</section>`;
+    <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando há riscos cadastrados.</p><a class="link" href="#/matriz">Consultar riscos corporativos</a></div>'}</details>`;
 }
 
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -171,8 +172,7 @@ function portfolioHero(state, { noticeInLayout, site = {} }) {
   const facts = portfolioFacts(state);
   const results = projectResults(state, facts);
   const report = state.documents?.some(item => item.kind === 'project1-final');
-  const kpis = portfolioHighlights(state, facts).map(([value, label, detail]) => `<li class="portfolio-kpi"><strong>${escape(value)}</strong>
-    <span>${escape(label)}</span>${detail ? `<small>${escape(detail)}</small>` : ''}</li>`).join('');
+  const kpis = portfolioHighlights(state, facts).map(([value, label, detail]) => kpiCard(value, label, detail)).join('');
   const cards = portfolioProjects.map((project, index) => {
     const links = [...project.links, ...(index === 0 ? [['Ver matriz', '#/matriz']] : []), ...(index === 0 && report ? [['Relatório final', '#/project1']] : [])];
     return `<article class="card portfolio-project-card"><p class="portfolio-project-number">Projeto ${index + 1}</p>
@@ -210,10 +210,10 @@ function sharePanel(publicPortfolio, { btn, icon, status }) {
 }
 
 function projectNarrative(presentationMode) {
-  return `<section class="card card-body portfolio-interview"><h2>${presentationMode ? 'Resumo do projeto' : 'Como apresentar este projeto em uma entrevista'}</h2>
+  return foldCard({ title: presentationMode ? 'Resumo do projeto' : 'Como apresentar este projeto em uma entrevista', body: `<div class="card-body portfolio-interview">
     <div class="portfolio-interview-grid">${portfolioProjects.map((project, index) => `<div><h3><a class="link" href="${project.href}">Projeto ${index + 1} · ${project.title}</a></h3>
       <p>${presentationMode ? project.summary : project.interview}</p></div>`).join('')}</div>
-    ${presentationMode ? '' : '<a class="link" href="#/entrevistas?modo=simulada">Praticar na entrevista simulada</a>'}</section>`;
+    ${presentationMode ? '' : '<a class="link" href="#/entrevistas?modo=simulada">Praticar na entrevista simulada</a>'}</div>` });
 }
 
 function reflections(state, saved, profile, { status, btn }, presentationMode) {
@@ -223,13 +223,13 @@ function reflections(state, saved, profile, { status, btn }, presentationMode) {
     ['Lições aprendidas', saved.lessons?.trim() || profile.lessons, model?.lessons],
   ];
   const content = sections.map(([title, authored, reference]) => {
-    if (authored?.trim()) return `<div><h2>${title}</h2><p class="portfolio-copy">${escape(authored)}</p></div>`;
-    if (reference?.length) return `<div><div class="portfolio-reflection-title"><h2>${title}</h2>${status(model.origin, 'blue')}</div>
+    if (authored?.trim()) return `<div><h3>${title}</h3><p class="portfolio-copy">${escape(authored)}</p></div>`;
+    if (reference?.length) return `<div><div class="portfolio-reflection-title"><h3>${title}</h3>${status(model.origin, 'blue')}</div>
       <ul class="portfolio-reflection-list">${reference.map(line => `<li>${escape(line)}</li>`).join('')}</ul></div>`;
-    return presentationMode ? '' : `<div><h2>${title}</h2><p>As reflexões da simulação podem ser registradas na edição do portfólio.</p>
+    return presentationMode ? '' : `<div><h3>${title}</h3><p>As reflexões da simulação podem ser registradas na edição do portfólio.</p>
       ${btn('Abrir editor do portfólio', 'open-portfolio-editor', '', 'small')}</div>`;
   }).join('');
-  return content ? `<section class="card card-body portfolio-overview">${content}</section>` : '';
+  return content ? foldCard({ title: 'Conclusões e lições aprendidas', body: `<div class="card-body portfolio-overview">${content}</div>` }) : '';
 }
 
 export function renderPortfolio(state, helpers, { guided = false, noticeInLayout = false, traceRisk = null, site = state.site ?? {} } = {}) {
@@ -247,11 +247,11 @@ export function renderPortfolio(state, helpers, { guided = false, noticeInLayout
     `<div class="study-stack portfolio-page">${portfolioHero(state, { noticeInLayout, site })}
     ${renderTraceSection(state, traceRisk)}
     ${renderPortfolioTraceability(state)}
-    <section class="card card-body portfolio-overview"><div><h2>Contexto da TechSecure</h2><p>Empresa fictícia de tecnologia, com cerca de 250 colaboradores e sistemas que tratam informações internas e de clientes. A simulação cobre acessos, dados pessoais, continuidade, fornecedores e resposta a incidentes.</p></div>
-    <div><h2>Metodologias e conhecimentos</h2><p>Matriz 5×5, PSI vinculada a riscos e controles ISO, auditoria baseada em evidências e análise de lacunas NIST CSF 2.0.</p>
+    ${foldCard({ title: 'Contexto e metodologias', body: `<div class="card-body portfolio-overview"><div><h3>Contexto da TechSecure</h3><p>Empresa fictícia de tecnologia, com cerca de 250 colaboradores e sistemas que tratam informações internas e de clientes. A simulação cobre acessos, dados pessoais, continuidade, fornecedores e resposta a incidentes.</p></div>
+    <div><h3>Metodologias e conhecimentos</h3><p>Matriz 5×5, PSI vinculada a riscos e controles ISO, auditoria baseada em evidências e análise de lacunas NIST CSF 2.0.</p>
     ${saved.methodologies ? `<p class="portfolio-copy">${escape(saved.methodologies)}</p>${codeNotes(saved.methodologies).map(note => `<p class="muted text-sm">${escape(note)}</p>`).join('')}` : ''}${saved.knowledge ? `<p class="portfolio-copy">${escape(saved.knowledge)}</p>` : ''}
     <a class="link" href="#/dashboard">Ver indicadores no Dashboard Geral</a></div>
-    ${presentation ? `<div><h2>Apresentação do portfólio</h2><p class="portfolio-copy">${escape(presentation)}</p></div>` : ''}</section>
+    ${presentation ? `<div><h3>Apresentação do portfólio</h3><p class="portfolio-copy">${escape(presentation)}</p></div>` : ''}</div>` })}
     ${guided ? '' : projectNarrative(presentationMode)}${reflections(state, saved, profile, helpers, presentationMode)}
     ${presentationMode ? '' : editPortfolio(document, profile, helpers)+sharePanel(state.publicPortfolio, helpers)}</div>`;
 }

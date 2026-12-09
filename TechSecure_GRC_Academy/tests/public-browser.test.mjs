@@ -127,7 +127,13 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
         await open('#/portfolio');
         const dialog = page.getByRole('dialog',{name:/.+/,includeHidden:false});
         const control = name=>dialog.locator('[data-tour-control="'+name+'"]');
-        await page.locator('[data-action="tour-start"]').first().click();
+        // No celular, o Tour guiado fica em "Mais ações" (cabeçalho compacto, MODERNIZAÇÃO 1.6).
+        const startTour = async ()=>{
+          const tour = page.locator('[data-action="tour-start"]').first();
+          if (!(await tour.isVisible())) await page.locator('[data-action="head-more"]').click();
+          await tour.click();
+        };
+        await startTour();
         await dialog.locator('[data-tour-choice="quick"]').click();
         for (const step of tourStepsFor(state,'quick')) {
           assert.equal(await dialog.locator('h2').textContent(),step.title);
@@ -135,7 +141,7 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
           await control('next').click();
         }
         assert.equal(await dialog.count(),0);
-        await page.locator('[data-action="tour-start"]').first().click();
+        await startTour();
         await control('lesson-start').click();
         const lesson = page.locator('.guided-lesson-dialog');
         await lesson.locator('[data-lesson-chapter]').waitFor();

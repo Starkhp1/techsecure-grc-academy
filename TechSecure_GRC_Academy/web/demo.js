@@ -26,7 +26,7 @@ export const isDemoRoute = name => demoRoutes.has(name);
 const demoActions = new Set([
   'theme', 'mobile', 'collapse-nav', 'reload', 'close', 'skip-content',
   'open-export', 'preview-report', 'download-dashboard-chart', 'download-excel', 'export-csv', 'toggle-about',
-  'view-policy-version', 'compare-policy-versions', 'policy-history', 'trace-risk', 'presentation-open',
+  'view-policy-version', 'compare-policy-versions', 'policy-history', 'trace-risk', 'presentation-open', 'head-more',
 ]);
 export const isDemoAction = action => demoActions.has(action) || action.startsWith('tour-');
 export const isDemoForm = form => ['export-file', 'nist-filters', 'study-filters'].includes(form);

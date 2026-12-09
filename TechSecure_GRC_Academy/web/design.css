@@ -317,3 +317,32 @@ body .pill.teal { background: var(--status-recorded-bg); color: var(--status-rec
 .change-group-details ul { display: grid; gap: 6px; padding: 0; margin: 8px 0 0; list-style: none; }
 .change-group-details li { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 360px; }
 .risk-caveat { margin-top: 10px; }
+
+/* MODERNIZAÇÃO 3.2 e 1.6 · cartões recolhíveis e cabeçalho compacto no celular. */
+.fold-card > .fold-card-summary { display: flex; align-items: center; gap: 10px; padding: 18px 23px; cursor: pointer; list-style: none; border-bottom: 1px solid var(--line); }
+.fold-card > .fold-card-summary::-webkit-details-marker { display: none; }
+.fold-card > .fold-card-summary h2 { margin: 0; font-size: 16px; }
+.fold-card > .fold-card-summary .muted { margin-inline-start: auto; }
+.fold-card-chevron { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s ease; flex: none; margin-inline-start: 6px; }
+.fold-card:not([open]) > .fold-card-summary { border-bottom: 0; }
+.fold-card:not([open]) .fold-card-chevron { transform: rotate(-45deg); }
+.fold-card > .fold-card-summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.head-more { display: none; }
+@media (max-width: 700px) {
+  .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 10px; margin-bottom: 14px; }
+  .page-head-titles { min-width: 0; }
+  .page-head .eyebrow { font-size: 9px; letter-spacing: 1.2px; margin-bottom: 4px; }
+  .page-head h1 { font-size: 21px; line-height: 1.2; }
+  .page-head p { font-size: 11px; margin-top: 4px; }
+  .head-more:not([hidden]) { display: inline-flex; grid-column: 2; grid-row: 1; white-space: nowrap; }
+  .page-head .head-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .page-head .head-actions:empty { display: none; }
+  .page-head:not(.head-open) .head-actions > :not(.head-primary) { display: none; }
+  .page-head:not(.head-open):not(.has-primary) .head-actions { display: none; }
+  .page-head .head-actions .btn { padding: 8px 12px; font-size: 11px; }
+  .tour-entry:not(:has(*)) { display: none; }
+  .demo-banner { padding: 8px 12px; margin-bottom: 10px; font-size: 11px; line-height: 1.45; }
+  .demo-banner > span { font-size: .74rem; }
+  .fold-card > .fold-card-summary { padding: 14px 16px; }
+  .fold-card > .fold-card-summary h2 { font-size: 14px; }
+}

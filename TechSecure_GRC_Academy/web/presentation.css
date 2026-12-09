@@ -94,3 +94,31 @@ body.presentation-open { overflow: hidden; }
 @media (max-width: 1180px) { .presentation-slide-wide .trace-stage { min-height: 0; } }
 .trace-node .portfolio-action-origin { justify-self: start; }
 .presentation-slide-wide .portfolio-action-origin { font-size: clamp(11px, .9vw, 14px); padding: 1px 6px; }
+
+/* MODERNIZAÇÃO 1.6 · Portfólio mais curto no celular: números 2×2 compactos, projetos em lista curta e diagrama
+   numa faixa horizontal (deslize para o lado), em vez de seis blocos empilhados. */
+@media (max-width: 700px) {
+  .portfolio-hero { padding: 16px; gap: 14px; }
+  .portfolio-hero h2 { font-size: 22px; }
+  .portfolio-tagline { font-size: 13px; line-height: 1.5; }
+  .portfolio-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .portfolio-kpi { padding: 10px 12px; }
+  .portfolio-kpi strong { font-size: 20px; }
+  .portfolio-kpi span { font-size: 11px; }
+  .portfolio-kpi small { font-size: 10px; }
+  .portfolio-project-grid { grid-template-columns: 1fr; gap: 8px; }
+  .portfolio-project-card { padding: 12px 14px; gap: 4px; }
+  .portfolio-project-card > p:not(.portfolio-project-number):not(.portfolio-project-result) { display: none; }
+  .portfolio-project-card .study-links { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .portfolio-diagram .card-head { padding: 14px 16px; }
+  .portfolio-diagram .card-head p { display: none; }
+  .portfolio-diagram .card-body { padding: 14px 16px; }
+  .trace-risk-picker { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+  .trace-risk-picker .btn { flex: none; }
+  .trace-diagram .trace-flow { display: grid; grid-auto-flow: column; grid-auto-columns: 74%; grid-template-columns: none; gap: 18px;
+    overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .trace-diagram .trace-stage { scroll-snap-align: start; }
+  .trace-diagram .trace-stage + .trace-stage::before { content: '→'; inset-inline-start: -15px; top: 12px; }
+  .trace-diagram .trace-stage:nth-child(3n + 1)::before { content: '→'; }
+  .trace-diagram .trace-stage:first-child::before { content: none; }
+}
