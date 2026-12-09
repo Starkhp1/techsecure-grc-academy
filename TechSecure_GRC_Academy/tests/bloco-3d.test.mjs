@@ -71,7 +71,8 @@ test('O que fazer agora: pendências contadas sem alterar dados e com link para 
   const before = JSON.stringify(state);
   const items = todoItems(state);
   assert.deepEqual(items.map(item => [item.key, item.count, item.ids]), [
-    ['overdue', 1, ['R-02']], ['actions', 0, []], ['reassess', 0, []], ['waiting', 1, ['R-07']], ['residual', 1, ['R-01']], ['priority', 1, ['NC-02']],
+    ['overdue', 1, ['R-02']], ['actions', 0, []], ['related', 0, []], ['reassess', 0, []], ['waiting', 1, ['R-07']], ['residual', 1, ['R-01']],
+    ['trace', 0, []], ['coherence', 0, []], ['priority', 1, ['NC-02']],
   ]);
   assert.match(items[0].href, /^#\/plans\?/);
   assert.match(decodeURIComponent(items[0].href), /Atrasado/);
@@ -87,7 +88,7 @@ test('O que fazer agora: pendências contadas sem alterar dados e com link para 
   assert.doesNotMatch(renderDashboard({ ...reference, readOnly: false }, { ...dashboardHelpers, guided: true }), /O que fazer agora/);
   // Sem pendência, o bloco explica o que foi verificado em vez de ficar vazio.
   const clean = renderDashboard({ ...reference, readOnly: false, risks: [], plans: [], attempts: [],
-    phase1: { ...reference.phase1, catalog: { ...reference.phase1.catalog, auditFindings: [], auditActions: [] } } }, dashboardHelpers);
+    phase1: { ...reference.phase1, catalog: { ...reference.phase1.catalog, auditFindings: [], auditActions: [], auditCriteria: [] } } }, dashboardHelpers);
   assert.match(visibleText(clean), /Sem pendências nos pontos acompanhados/);
 });
 

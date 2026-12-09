@@ -20,12 +20,9 @@ export function addDays(day, days) {
   return date.toISOString().slice(0, 10);
 }
 
-// Regras de vínculo usadas só na exibição (SoA e prioridade sugerida). Não gravam vínculos nem alteram registros.
-// A.5.1 é transversal, como a PSI-01, seção de contexto que se aplica a todos os riscos.
-export const transversalControls = new Map([['A.5.1', 'PSI-01']]);
-// O R-01 é tratado pela PSI-05 (com R-02 e R-06), que cita o A.5.18; nenhum critério de auditoria o liga a um controle.
-export const displayControlRisks = new Map([['A.5.18', ['R-01']]]);
-export const allRisksText = 'Todos os riscos';
+// Regras de vínculo usadas só na exibição (SoA e prioridade sugerida), definidas em src/trace-links.mjs.
+import { transversalControls } from '../src/trace-links.mjs';
+export { allRisksText, displayControlRisks, transversalControls } from '../src/trace-links.mjs';
 
 // Controle transversal citado pela constatação (ou pelo critério dela), quando houver.
 export function transversalControl(state, finding) {

@@ -29,6 +29,8 @@ import {dashboardChartCsv,renderDashboard,renderDashboardActionDay,renderPortfol
 import {renderReadingProgress,renderStudyCenter,renderStudySchedule} from './study.js';
 import {interviewHref,mountInterviewClock,renderInterviews,startInterviewSession} from './interviews.js';
 import {renderPortfolio} from './portfolio.js';
+import {traceSuggestions} from '../src/trace-links.mjs';
+import {renderRelatedActions} from './related-actions.js';
 import {renderSidebarMenu} from './navigation.js';
 import {demoHome,demoMode,publicMode,siteInfo,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
@@ -354,6 +356,7 @@ function riskPage(){
           <div class="card-head"><h2>Planos de tratamento</h2>${plans.length?btn(icon('plus')+' Adicionar','edit-plan',`data-risk="${e(r.id)}"`,'small'):''}</div>
           ${planList(plans,{expanded:true,riskId:r.id})}
         </section>`}
+        ${plans.map(plan=>renderRelatedActions(S,'plan',plan.id)).join('')}
         ${r.training&&!tour.active?`<a href="#/exercise/${e(r.id)}" class="btn">Abrir atividade educacional ${icon('arrow')}</a>`:''}
       </div>
     </div>`;
@@ -738,6 +741,18 @@ case 'mobile':toggleMobileMenu(!$('.sidebar').classList.contains('open'));return
  case 'theme':{document.body.classList.toggle('theme-dark');localStorage.setItem('techsecure-theme',document.body.classList.contains('theme-dark')?'dark':'light');render(false);$('[data-action="theme"]')?.focus();return}
  case 'reload':await boot();return;
  case 'close':closeModal();return;
+ case 'approve-trace-link':{
+  // Vínculo sugerido do mapa de rastreabilidade: só é gravado depois da confirmação explícita.
+  const suggestion=traceSuggestions(S,d.risk).find(item=>item.toType===d.type&&item.toId===id);
+  if(!suggestion){toast('Este vínculo não está mais entre as sugestões.');render();return}
+  modal('Aprovar vínculo sugerido',`<p>Vincular <strong>${e(d.risk)}</strong> a <strong>${e(id)}</strong>.</p>
+    <p class="muted spaced">${e(suggestion.reason)}</p>
+    <p class="notice spaced">O vínculo passa a valer no mapa de rastreabilidade e na ficha do risco${d.type==="audit-criterion"?", e o critério passa a contar entre os que avaliam o risco":""}. A aprovação fica no histórico do ${e(d.risk)}; os demais registros não mudam.</p>
+    <div class="row spaced"><button type="button" class="btn primary" data-action="confirm-trace-link" data-risk="${e(d.risk)}" data-type="${e(d.type)}" data-id="${e(id)}">Aprovar vínculo</button>
+    <button type="button" class="btn" data-action="close">Cancelar</button></div>`);
+  return;
+ }
+ case 'confirm-trace-link':closeModal();await action({action:'approve-trace-link',riskId:d.risk,toType:d.type,toId:id});return;
  case 'draft':clearTimeout(saveTimer);await saveDraft($('form[data-form="exercise"]'));return;
  case 'manual':{const a=S.attempts.find(a=>a.id===id);manualModal(a);return}
  case 'advance':{const r=S.risks.find(r=>r.id===id);clearTimeout(saveTimer);await action({action:'advance',riskId:id,attemptId:d.attempt,revision:r.revision});window.scrollTo(0,0);return}

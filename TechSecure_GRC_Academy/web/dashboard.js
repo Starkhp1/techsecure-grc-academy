@@ -6,6 +6,8 @@ import { nistFunctionLabel } from './nist-labels.js';
 import { plural, pluralWord } from './text-format.js';
 import { overduePlans } from './plan-deadlines.js';
 import { overdueActions } from './audit-rules.js';
+import { divergentActionWarnings, traceSuggestions } from '../src/trace-links.mjs';
+import { coherenceAlerts } from './coherence-notes.js';
 import { changeEntities, groupChanges } from './change-groups.js';
 import { riskMatrixPosition } from './risk-matrix.js';
 
@@ -108,6 +110,11 @@ export function todoItems(state) {
   const withoutResidual = (state.risks ?? []).filter(risk => !reviewIds.has(risk.id) && riskMatrixPosition(risk) && !riskMatrixPosition(risk, 'residual'));
   const withoutPriority = (state.phase1?.catalog?.auditFindings ?? []).filter(finding => !String(finding.priority ?? '').trim());
   const ids = list => list.slice(0, 3).map(item => item.id).filter(Boolean);
+  const divergent = divergentActionWarnings(state);
+  const suggestions = (state.risks ?? []).flatMap(risk => traceSuggestions(state, risk.id));
+  const unexplained = coherenceAlerts(state).filter(alert => !alert.explained);
+  const relatedHref = item => item.kind === 'plan' ? `#/risk/${encodeURIComponent(item.riskId)}`
+    : `#/${/^AC-/.test(item.id) ? 'audit' : 'nist'}/${encodeURIComponent(item.id)}`;
   return [
     { key: 'overdue', count: overdue.length, label: plural(overdue.length, 'plano de tratamento com prazo vencido', 'planos de tratamento com prazo vencido'),
       detail: 'Prazo anterior a hoje e situação diferente de Concluído.', ids: [...new Set(overdue.map(plan => plan.riskId || plan.id))].slice(0, 3),
@@ -115,6 +122,10 @@ export function todoItems(state) {
     { key: 'actions', count: lateActions.length, label: plural(lateActions.length, 'ação corretiva com prazo vencido', 'ações corretivas com prazo vencido'),
       detail: 'Data-limite (data da auditoria + prazo em dias) anterior a hoje e ação não concluída.', ids: ids(lateActions),
       href: gridFilterHref('#/audit?view=acoes', 'acoes', { deadlineState: 'Atrasado' }), cta: 'Ver ações atrasadas' },
+    { key: 'related', count: divergent.length, label: plural(divergent.length, 'ação relacionada com situações diferentes', 'ações relacionadas com situações diferentes'),
+      detail: 'A mesma ação aparece em mais de um projeto, e os status não são sincronizados. Atualize cada registro no seu projeto.',
+      ids: [...new Set(divergent.map(item => item.kind === 'plan' ? item.riskId : item.id))].slice(0, 3),
+      href: divergent[0] ? relatedHref(divergent[0]) : '#/audit?view=acoes', cta: 'Ver ações relacionadas' },
     { key: 'reassess', count: reviews.length,
       label: reviews.length === 1 ? `Reavaliar residual do ${reviews[0].id}` : plural(reviews.length, 'risco com plano concluído para reavaliar o residual', 'riscos com plano concluído para reavaliar o residual'),
       detail: 'O plano de tratamento foi concluído e o risco residual ainda não foi avaliado depois disso.', ids: ids(reviews),
@@ -125,6 +136,12 @@ export function todoItems(state) {
     { key: 'residual', count: withoutResidual.length, label: plural(withoutResidual.length, 'risco sem avaliação residual', 'riscos sem avaliação residual'),
       detail: 'Riscos com posição inerente na matriz e sem posição depois do tratamento.', ids: ids(withoutResidual),
       href: '#/matriz?mode=residual', cta: 'Abrir a matriz residual' },
+    { key: 'trace', count: suggestions.length, label: plural(suggestions.length, 'vínculo sugerido aguardando aprovação', 'vínculos sugeridos aguardando aprovação'),
+      detail: 'Sugestões para completar a rastreabilidade pelo tema e pelo controle. Nada é gravado sem aprovação.',
+      ids: [...new Set(suggestions.map(item => item.fromId))].slice(0, 3), href: '#/portfolio', cta: 'Abrir o mapa' },
+    { key: 'coherence', count: unexplained.length, label: plural(unexplained.length, 'possível inconsistência entre projetos', 'possíveis inconsistências entre projetos'),
+      detail: 'Critério Conforme com risco ligado em nível Alto ou Crítico, ou com prática NIST em nível inicial, sem explicação registrada.',
+      ids: unexplained.slice(0, 3).map(alert => alert.criterion), href: unexplained[0] ? `#/audit/${encodeURIComponent(unexplained[0].criterion)}` : '#/audit', cta: 'Ver critério' },
     { key: 'priority', count: withoutPriority.length, label: plural(withoutPriority.length, 'constatação sem prioridade', 'constatações sem prioridade'),
       detail: 'Constatações sem prioridade gravada. A tabela sugere uma pelo risco vinculado; registre-a para que conte na postura.', ids: ids(withoutPriority),
       href: '#/audit?view=constatacoes', cta: 'Ver constatações' },
@@ -138,7 +155,7 @@ function todoNow(state) {
     ? `<ul class="dashboard-todo-list">${open.map(item => `<li data-todo="${item.key}"><div><strong>${escape(item.label)}</strong>
       <p class="muted">${escape(item.detail)}${item.ids.length ? ` Primeiros: ${item.ids.map(id => `<span class="business-id">${escape(id)}</span>`).join(', ')}.` : ''}</p></div>
       <a class="btn small" href="${escape(item.href)}">${escape(item.cta)}</a></li>`).join('')}</ul>`
-    : '<p class="muted">Sem pendências nos pontos acompanhados: planos e ações corretivas atrasados, residual a reavaliar após plano concluído, tentativas sem correção, riscos sem avaliação residual e constatações sem prioridade.</p>';
+    : '<p class="muted">Sem pendências nos pontos acompanhados: planos e ações corretivas atrasados, ações relacionadas com situações diferentes, residual a reavaliar após plano concluído, tentativas sem correção, riscos sem avaliação residual, vínculos sugeridos, possíveis inconsistências e constatações sem prioridade.</p>';
   return `<section class="card dashboard-todo" data-dashboard-todo aria-labelledby="dashboard-todo"><div class="card-head"><h2 id="dashboard-todo">O que fazer agora</h2>
     ${open.length ? `<span class="muted tiny">${plural(open.reduce((sum, item) => sum + item.count, 0), 'pendência', 'pendências')}</span>` : ''}</div>
     <div class="card-body">${body}</div></section>`;

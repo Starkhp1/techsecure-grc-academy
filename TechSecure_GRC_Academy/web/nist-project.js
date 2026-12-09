@@ -3,6 +3,7 @@ import { projectExportButtons } from './export-ui.js';
 import { nistFunctionLabel } from './nist-labels.js';
 import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
 import { renderCoherenceNotes } from './coherence-notes.js';
+import { renderRelatedActions } from './related-actions.js';
 
 const eyebrow = 'PROJETO 04 · NIST CSF 2.0';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -165,7 +166,8 @@ function actionDetail(state, action, heading) {
       ['Responsável proposto', valueText(canonicalResponsible(responsible))], ['Evidência esperada', valueText(expectedEvidence)],
       ['Evidência de encerramento', valueText(closingEvidence)]])}
     <p class="notice">O perfil atual só muda com uma reavaliação da prática acompanhada de evidência simulada.</p></div></section>
-    <div class="spaced">${relationList('Práticas relacionadas', practices, state.readOnly)}</div>`;
+    <div class="spaced">${relationList('Práticas relacionadas', practices, state.readOnly)}</div>
+    <div class="spaced">${renderRelatedActions(state, 'action', id)}</div>`;
 }
 
 export function renderNistProject(state, route, helpers) {

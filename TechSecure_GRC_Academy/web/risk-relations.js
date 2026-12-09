@@ -1,31 +1,14 @@
 import { indexSearchRecords } from './interactions.js';
+import { riskChainIds } from '../src/trace-links.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 
+// A cadeia vem de src/trace-links.mjs, a mesma regra usada no mapa de rastreabilidade e na aprovação de vínculos.
 export function riskRelationGroups(state, riskId) {
-  const links = state.phase1?.links ?? [];
-  const outgoing = (fromType, fromIds, relation, toType) => links
-    .filter(edge => edge.fromType === fromType && fromIds.includes(edge.fromId)
-      && edge.relation === relation && edge.toType === toType)
-    .map(edge => edge.toId);
-  const policy = outgoing('risk', [riskId], 'addressed-by', 'policy');
-  const audit = outgoing('risk', [riskId], 'evaluated-by', 'audit-criterion');
-  const findings = outgoing('audit-criterion', audit, 'produces-finding', 'finding');
-  const auditedControls = links.filter(edge => edge.fromType === 'control' && edge.relation === 'tested-by'
-    && edge.toType === 'audit-criterion' && audit.includes(edge.toId)).map(edge => edge.fromId);
-  const controls = auditedControls.length ? auditedControls : outgoing('policy', policy, 'references-control', 'control');
-  const practices = [
-    ...outgoing('audit-criterion', audit, 'related-practice', 'nist-practice'),
-    ...outgoing('finding', findings, 'related-practice', 'nist-practice'),
-  ];
-  const auditActions = [
-    ...outgoing('audit-criterion', audit, 'planned-action', 'action'),
-    ...outgoing('finding', findings, 'corrected-by', 'action'),
-  ];
-  // Uma mesma prática NIST pode servir a riscos distintos. O vínculo da ação de auditoria delimita o plano correspondente.
-  const actions = [...auditActions, ...outgoing('action', auditActions, 'related-action', 'action')];
+  const { policy, controls, controlsAudited, audit, findings, practices, actions } = riskChainIds(state, riskId);
+  const auditedControls = controlsAudited ? controls : [];
   const groups = [
     ['policy', 'Política de Segurança da Informação', policy],
     ['control', auditedControls.length ? 'Controles auditados' : 'Controles referenciados na PSI', controls],

@@ -1,6 +1,7 @@
 import { riskRelationGroups } from './risk-relations.js';
 import { exportButton, portfolioExcelButton } from './export-ui.js';
-import { infoTipAttributes } from './interactions.js';
+import { indexSearchRecords, infoTipAttributes } from './interactions.js';
+import { traceGaps, traceSuggestionPreview, traceSuggestions } from '../src/trace-links.mjs';
 import { simulationNotice } from './export-data.js';
 import { codeNotes } from './text-format.js';
 
@@ -52,34 +53,73 @@ function projectLink(item) {
   return page ? `#/${page}/${encodeURIComponent(item.id)}` : item.href;
 }
 
-function traceLinks(entries) {
-  if (!entries.length) return '<span class="muted">Sem vínculo cadastrado para este risco.</span>';
-  return `<ul>${entries.map(item => {
-    const name = item.type === 'nist' ? [item.record.category, item.title].filter(Boolean).join(' · ') : item.title;
-    const source = item.type === 'action' ? (item.record.criterionId ? 'Auditoria' : 'NIST') : '';
-    return `<li><a class="link" href="${escape(projectLink(item))}"><span class="portfolio-trace-id"><code>${escape(item.id)}</code>
-      ${source ? `<span class="portfolio-action-origin">${source}</span>` : ''}</span><span>${escape(name)}</span></a></li>`;
-  }).join('')}</ul>`;
+function traceItem(item, extra = '') {
+  const name = item.type === 'nist' ? [item.record.category, item.title].filter(Boolean).join(' · ') : item.title;
+  const source = item.type === 'action' ? (item.record.criterionId ? 'Auditoria' : 'NIST') : '';
+  return `<a class="link" href="${escape(projectLink(item))}"><span class="portfolio-trace-id"><code>${escape(item.id)}</code>
+    ${source ? `<span class="portfolio-action-origin">${source}</span>` : ''}${extra}</span><span>${escape(name)}</span></a>`;
 }
 
+// Célula do mapa: vínculos gravados; no modo Privado, também os sugeridos (com botão de aprovação) e o que viria junto.
+function traceCell({ recorded, suggested = [], preview = [], gap = null }) {
+  const items = [
+    ...recorded.map(item => `<li>${traceItem(item)}</li>`),
+    ...suggested.map(({ item, suggestion }) => `<li class="portfolio-trace-suggested">${traceItem(item, '<span class="portfolio-suggestion-tag">Sugerido</span>')}
+      <p class="portfolio-trace-reason">${escape(suggestion.reason)}</p>
+      <button type="button" class="btn small" data-action="approve-trace-link" data-risk="${escape(suggestion.fromId)}" data-type="${escape(suggestion.toType)}" data-id="${escape(suggestion.toId)}">Aprovar vínculo</button></li>`),
+    ...preview.map(item => `<li class="portfolio-trace-preview">${traceItem(item, '<span class="portfolio-suggestion-tag">Com a aprovação</span>')}</li>`),
+  ];
+  const note = gap ? `<p class="muted portfolio-trace-gap">${escape(gap)}</p>` : '';
+  if (!items.length) return note || '<span class="muted">Sem vínculo cadastrado para este risco.</span>';
+  return `<ul>${items.join('')}</ul>${note}`;
+}
+
+const suggestionTypes = { 'audit-criterion': 'audit', 'nist-practice': 'nist', action: 'action' };
+
 export function renderPortfolioTraceability(state) {
-  const featured = ['R-02', 'R-03', 'R-06'].map(id => state.risks.find(risk => risk.id === id)).filter(Boolean);
-  if (!featured.length && state.readOnly) return '';
-  const body = featured.map(risk => {
+  const risks = [...(state.risks ?? [])].sort((a, b) => String(a.id).localeCompare(String(b.id), 'pt-BR', { numeric: true }));
+  if (!risks.length && state.readOnly) return '';
+  const records = new Map(indexSearchRecords(state).map(item => [`${item.type}~${item.id}`, item]));
+  const record = (type, id) => records.get(`${type}~${id}`);
+  let pending = 0;
+  const body = risks.map(risk => {
     const groups = Object.fromEntries(riskRelationGroups(state, risk.id).map(({ type, items }) => [type, items]));
-    groups.audit = [...groups.audit, ...groups.finding];
+    const gaps = traceGaps(state, risk.id);
+    const suggestions = state.readOnly ? [] : traceSuggestions(state, risk.id);
+    const preview = suggestions.length ? traceSuggestionPreview(state, risk.id, suggestions) : { audit: [], findings: [], practices: [], actions: [] };
+    pending += suggestions.length;
+    const suggested = column => suggestions.filter(item => suggestionTypes[item.toType] === column)
+      .map(suggestion => ({ suggestion, item: record(column, suggestion.toId) })).filter(entry => entry.item);
+    const primary = new Set(suggestions.map(item => item.toId));
+    const previewed = (type, ids) => ids.filter(id => !primary.has(id)).map(id => record(type, id)).filter(Boolean);
+    const cells = {
+      policy: traceCell({ recorded: groups.policy }),
+      control: traceCell({ recorded: groups.control }),
+      audit: traceCell({ recorded: [...groups.audit, ...groups.finding], suggested: suggested('audit'),
+        preview: [...previewed('audit', preview.audit), ...previewed('finding', preview.findings)], gap: suggestions.some(item => item.toType === 'audit-criterion') || preview.findings.length ? null : gaps.audit ?? gaps.findings }),
+      nist: traceCell({ recorded: groups.nist, suggested: suggested('nist'), preview: previewed('nist', preview.practices),
+        gap: suggestions.some(item => item.toType === 'nist-practice') || preview.practices.length ? null : gaps.practices }),
+      action: traceCell({ recorded: groups.action, suggested: suggested('action'), preview: previewed('action', preview.actions),
+        gap: suggestions.some(item => item.toType === 'action') || preview.actions.length ? null : gaps.actions }),
+    };
     const riskId = `portfolio-trace-${risk.id}`;
     return `<tr role="row" data-portfolio-chain="${escape(risk.id)}" data-tour-target="trace-${escape(risk.id)}"><th id="${escape(riskId)}" role="rowheader" scope="row">
       <a class="link" href="#/risk/${encodeURIComponent(risk.id)}" ${infoTipAttributes({ title: risk.id, short: risk.name })}>
       <code>${escape(risk.id)}</code><span class="portfolio-risk-title">${escape(risk.name)}</span></a></th>
       ${traceColumns.slice(1).map(([key, label]) => `<td role="cell" headers="${escape(riskId)} portfolio-column-${key}">
-      <span class="portfolio-trace-label" aria-hidden="true">${label}</span>${traceLinks(groups[key])}</td>`).join('')}</tr>`;
+      <span class="portfolio-trace-label" aria-hidden="true">${label}</span>${cells[key]}</td>`).join('')}</tr>`;
   }).join('');
+  const intro = state.readOnly
+    ? 'Cada linha liga um risco à PSI, aos controles ISO, à auditoria, ao NIST e aos planos de ação registrados. Quando falta um elo, a célula explica o motivo.'
+    : `Cada linha liga um risco à PSI, aos controles ISO, à auditoria, ao NIST e aos planos de ação registrados. ${pending
+      ? `Itens marcados como Sugerido completam a cadeia pelo tema e pelo controle (${pending === 1 ? '1 sugestão' : `${pending} sugestões`}): só passam a valer depois de aprovados, e a aprovação fica no histórico do risco.`
+      : 'Não há vínculos sugeridos pendentes.'}`;
   return `<section class="card portfolio-trace"><div class="card-head"><h2 id="portfolio-trace-title">Mapa de rastreabilidade</h2></div>
-    ${featured.length ? `<div class="table-wrap" role="region" aria-label="Cadeias de rastreabilidade por risco" tabindex="0"><table role="table" aria-labelledby="portfolio-trace-title">
+    ${risks.length ? `<div class="card-body portfolio-trace-intro"><p class="muted">${escape(intro)}</p></div>
+    <div class="table-wrap" role="region" aria-label="Cadeias de rastreabilidade por risco" tabindex="0"><table role="table" aria-labelledby="portfolio-trace-title">
     <colgroup>${traceColumns.map(([key]) => `<col class="portfolio-column-${key}">`).join('')}</colgroup>
     <thead role="rowgroup"><tr role="row">${traceColumns.map(([key, label]) => `<th id="portfolio-column-${key}" role="columnheader" scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando R-02, R-03 ou R-06 está disponível no cadastro.</p><a class="link" href="#/matriz">Consultar riscos corporativos</a></div>'}</section>`;
+    <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando há riscos cadastrados.</p><a class="link" href="#/matriz">Consultar riscos corporativos</a></div>'}</section>`;
 }
 
 function projectCards(state) {

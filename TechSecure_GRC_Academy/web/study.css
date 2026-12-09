@@ -64,6 +64,13 @@
 .portfolio-trace-label { display: none; }
 .portfolio-trace tbody tr:is(:hover, :focus-within) > * { background: var(--soft); }
 .portfolio-trace tbody tr:is(:hover, :focus-within) > :first-child { background: var(--soft); }
+/* Fase 4 · vínculos sugeridos (modo Privado): borda tracejada até a aprovação; a prévia mostra o que viria junto. */
+.portfolio-trace-intro { padding-block: 0 12px; }
+.portfolio-trace-suggested, .portfolio-trace-preview { padding: 6px 8px; border: 1px dashed var(--line-strong, var(--line)); border-radius: 6px; }
+.portfolio-trace-preview { opacity: .85; }
+.portfolio-suggestion-tag { color: var(--accent); font-size: 10px; font-weight: 700; padding-inline: 4px; border: 1px solid currentColor; border-radius: 4px; }
+.portfolio-trace-reason { margin: 4px 0 6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.portfolio-trace-gap { margin: 6px 0 0; font-size: 11px; line-height: 1.45; }
 .sidebar-menu .nav-label { padding-block: 15px 7px; }
 .sidebar-menu .nav-item { white-space: normal; min-height: 32px; padding-block: 7px; line-height: 1.3; }
 .sidebar-menu .nav-item svg { flex: 0 0 16px; }

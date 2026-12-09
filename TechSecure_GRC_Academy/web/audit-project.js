@@ -5,6 +5,7 @@ import { canonicalResponsible, responsibleOptions } from '../src/responsible-nam
 import { actionDeadline, actionDeadlineState, allRisksText, auditBaseDate, auditReferenceDate, priorityLabel, priorityNote, transversalControl, transversalControls } from './audit-rules.js';
 import { displayDay } from './text-format.js';
 import { renderCoherenceNotes } from './coherence-notes.js';
+import { renderRelatedActions } from './related-actions.js';
 import { gridFilterHref } from './data-grid.js';
 import { renderSoaSummary } from './soa.js';
 
@@ -157,7 +158,7 @@ function criterionPage(state, catalog, item) {
     ${facts([
       ['Referência normativa', `${links('control', item.controlIds)}<p>${formatted(item.references?.join(' · '))}</p>`],
       ['Pergunta de auditoria', formatted(item.question)],
-      ['Observações', formatted(item.observations)], ['Riscos associados', links('risk', item.riskIds)],
+      ['Observações', formatted(item.observations)], ['Riscos associados', findingRisks(state, item)],
       ['Responsável no checklist', formatted(canonicalResponsible(item.owner))], ['Constatação', finding ? auditLink(finding.id, `${finding.id} · ${finding.title}`) : 'Sem constatação registrada'],
       ['Ação corretiva', action ? auditLink(action.id, `${action.id} · ${action.title}`) : 'Sem ação vinculada'],
       ['Prazo da ação', action ? deadlineText(state, action) : days(item.dueDays)], ['Status da ação', status(action?.status ?? item.actionStatus)],
@@ -213,6 +214,7 @@ function actionPage(state, item) {
       ['Prazo simulado', deadlineText(state, item)], ['Evidência esperada de encerramento', formatted(item.expectedEvidence)],
       ['Registro de encerramento', formatted(item.closingEvidence)],
     ])}`, button('Editar ação', 'edit-audit-action', item.id, 'primary'))}
+    ${renderRelatedActions(state, 'action', item.id)}
     ${!state.readOnly || closing.length ? card('Evidências de encerramento', evidenceEntries(closing), button('Cadastrar evidência de encerramento', 'register-audit-closure', item.criterionId)) : ''}</div>`;
 }
 
