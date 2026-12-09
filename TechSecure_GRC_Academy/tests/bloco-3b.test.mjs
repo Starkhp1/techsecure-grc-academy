@@ -191,9 +191,16 @@ test('site.config.json: GitHub e LinkedIn só como https do próprio site; curr�
   assert.equal(validateSiteConfig(base).config.githubUrl, '');
   for (const wrong of [{ githubUrl: 'http://github.com/x' }, { githubUrl: 'https://github.com.exemplo.com/x' }, { githubUrl: 'https://github.com/' },
     { linkedinUrl: 'https://linkedin.com.br/in/x' }, { linkedinUrl: 'https://www.linkedin.com/in/x?trk=1' },
-    { resumeFile: '../curriculo.pdf' }, { resumeFile: 'C:/curriculo.pdf' }, { resumeFile: 'curriculo.docx' }]) {
+    { resumeFile: '../curriculo.pdf' }, { resumeFile: 'C:/curriculo.pdf' }, { resumeFile: 'curriculo.docx' },
+    // Caminhos locais de qualquer sistema, recusados também quando o teste roda no Linux ou no macOS.
+    { resumeFile: 'C:\\Users\\conta\\curriculo.pdf' }, { resumeFile: 'C:curriculo.pdf' }, { resumeFile: 'd:/docs/curriculo.pdf' },
+    { resumeFile: '\\\\servidor\\pasta\\curriculo.pdf' }, { resumeFile: '//servidor/pasta/curriculo.pdf' },
+    { resumeFile: '/home/conta/curriculo.pdf' }, { resumeFile: '/curriculo.pdf' }, { resumeFile: '\\curriculo.pdf' },
+    { resumeFile: '~/curriculo.pdf' }, { resumeFile: 'file:///C:/curriculo.pdf' }, { resumeFile: 'public-assets\\curriculo.pdf' },
+    { resumeFile: 'public-assets/../../curriculo.pdf' }]) {
     assert.throws(() => validateSiteConfig({ ...base, ...wrong }), /site\.config\.json inválido/, JSON.stringify(wrong));
   }
+  assert.equal(validateSiteConfig({ ...base, resumeFile: 'public-assets/curriculo.pdf' }).config.resumeFile, 'public-assets/curriculo.pdf');
   const dir = mkdtempSync(path.join(tmpdir(), 'techsecure-curriculo-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
   const pdf = (name, body) => { writeFileSync(path.join(dir, name), '%PDF-1.4\n' + body + '\n%%EOF'); return name; };

@@ -23,6 +23,15 @@ const fallbackImage = join(appRoot, 'public-assets', 'og-image.png');
 
 // ---------- site.config.json ----------
 
+// Caminho que aponta para fora do projeto, reconhecido da mesma forma em qualquer sistema (o isAbsolute do Node
+// depende do sistema onde roda: no Linux, "C:/curriculo.pdf" não é absoluto). Recusa letra de unidade (C:, C:/, C:\),
+// UNC (\\servidor ou //servidor), caminho iniciado por / ou \, pasta pessoal (~), endereço com esquema (file:, https:)
+// e barra invertida, que não é separador no Linux.
+export function localPath(value) {
+  return /^[a-z]:/i.test(value) || /^[\\/]/.test(value) || /^~/.test(value) || /^[a-z][a-z0-9+.-]*:/i.test(value)
+    || value.includes('\\') || isAbsolute(value);
+}
+
 export function validateSiteConfig(input) {
   const config = { ...input };
   const errors = [], warnings = [];
@@ -53,7 +62,7 @@ export function validateSiteConfig(input) {
   }
   // Currículo: vazio oculta o botão; preenchido, um PDF dentro do projeto (por exemplo "public-assets/curriculo.pdf").
   const resumeFile = config.resumeFile ?? '';
-  if (typeof resumeFile !== 'string' || (resumeFile !== '' && (!/\.pdf$/i.test(resumeFile) || isAbsolute(resumeFile) || resumeFile.split(/[\\/]/).includes('..')))) {
+  if (typeof resumeFile !== 'string' || (resumeFile !== '' && (!/\.pdf$/i.test(resumeFile) || localPath(resumeFile) || resumeFile.split(/[\\/]/).includes('..')))) {
     errors.push('"resumeFile" deve ficar vazio ou indicar um PDF dentro do projeto, por exemplo "public-assets/curriculo.pdf".');
   } else config.resumeFile = resumeFile;
   const siteUrl = config.siteUrl ?? '';
