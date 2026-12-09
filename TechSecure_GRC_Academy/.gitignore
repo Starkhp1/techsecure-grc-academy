@@ -6,3 +6,12 @@ runtime/
 node_modules/
 *.log
 *.local.*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-journal
+master.key
+*.enc
+.env
+.env.*

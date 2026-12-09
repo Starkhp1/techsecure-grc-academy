@@ -1,0 +1,25 @@
+# Verificação a cada push e pull request: sintaxe, termos e segredos, testes, links e build público.
+# Este fluxo não publica nada: o site só é publicado quando um fluxo de publicação for criado e aprovado.
+name: Verificação
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: TechSecure_GRC_Academy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: npm run check
+        run: npm run check

@@ -1,12 +1,12 @@
 import http from 'node:http';
 import {readFileSync,existsSync,statSync,readdirSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {Store} from './src/store.mjs';
 import {Academy} from './src/service.mjs';
 import {installationId} from './src/installation.mjs';
-import {getSession,createSession,createUser,passwordMatches} from './src/auth.mjs';
+import {getSession,createSession,createUser,passwordHash,passwordMatches} from './src/auth.mjs';
 import {check,AppError} from './src/domain.mjs';
 import {demoState,stateMeta} from './src/demo-state.mjs';
 import {listAuditEvidence,readAuditHistory} from './src/audit-project.mjs';
@@ -92,8 +92,10 @@ export function serverRestartWatcher(baseDir=root){
 }
 
 export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.data'),port=Number(process.env.PORT||4387)}={}){
- const store=new Store(dataDir),academy=new Academy(store),logins=new Map(),restartNeeded=serverRestartWatcher();
- const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"};
+ const store=new Store(dataDir),academy=new Academy(store),logins=new Map(),failures=new Map(),restartNeeded=serverRestartWatcher();
+ // Hash de referência: login com usuário inexistente custa o mesmo que um login real (não revela quais logins existem).
+ let decoyHash=null;const decoy=()=>decoyHash??=passwordHash(randomBytes(24).toString('hex'));
+ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"};
  async function body(req){let data='';for await(const chunk of req){data+=chunk;check(Buffer.byteLength(data)<4_000_000,'Envio excede o limite de 4 MB.',413)}try{return JSON.parse(data)}catch{throw new AppError('JSON inválido.')}}
  const server=http.createServer(async(req,res)=>{
   const publicView=(req.url??'').split('?')[0]==='/demo/api/state';
@@ -119,7 +121,7 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
   if(url.pathname==='/api/version'&&req.method==='GET')return send(res,200,{codeVersion:codeVersion(),serverRestart:restartNeeded()});
   if(url.pathname==='/api/boot'&&req.method==='GET')return send(res,200,{installationId:installationId(dataDir),appVersion,codeVersion:codeVersion(),setupRequired:!store.one('SELECT id FROM users LIMIT 1'),authenticated:!!user,user:user?{name:user.name,role:user.role}:null});
   if(url.pathname==='/api/setup'&&req.method==='POST'){check(!store.one('SELECT id FROM users LIMIT 1'),'A configuração inicial já foi concluída.',403);const p=await body(req);const u=createUser(store,p,true);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
-  if(url.pathname==='/api/login'&&req.method==='POST'){const key=req.socket.remoteAddress;const recent=(logins.get(key)||[]).filter(t=>Date.now()-t<60000);check(recent.length<12,'Muitas tentativas. Aguarde um minuto.',429);recent.push(Date.now());logins.set(key,recent);const p=await body(req);const u=typeof p.username==='string'?store.one('SELECT * FROM users WHERE username=?',p.username.toLowerCase()):null;check(typeof p.password==='string'&&p.password.length<=256&&u&&passwordMatches(p.password,u.password_hash),'Login ou senha incorretos.',401);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
+  if(url.pathname==='/api/login'&&req.method==='POST'){const key=req.socket.remoteAddress;const recent=(logins.get(key)||[]).filter(t=>Date.now()-t<60000);check(recent.length<12,'Muitas tentativas. Aguarde um minuto.',429);recent.push(Date.now());logins.set(key,recent);const p=await body(req);const account=typeof p.username==='string'?p.username.trim().toLowerCase().slice(0,80):'';const failed=(failures.get(account)||[]).filter(t=>Date.now()-t<15*60000);check(failed.length<8,'Muitas tentativas para esta conta. Aguarde 15 minutos.',429);const u=account?store.one('SELECT * FROM users WHERE username=?',account):null;const valid=typeof p.password==='string'&&p.password.length<=256&&passwordMatches(p.password,u?u.password_hash:decoy())&&Boolean(u);if(!valid){failed.push(Date.now());failures.set(account,failed)}check(valid,'Login ou senha incorretos.',401);failures.delete(account);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
   if(url.pathname.startsWith('/api/')){check(user,'Entre para acessar seus dados.',401);if(req.method==='POST')check(req.headers['x-csrf-token']===user.csrf,'Sua sessão precisa ser atualizada. Recarregue a página.',403);
    if(url.pathname==='/api/state'&&req.method==='GET'){
     const state=academy.state(user);

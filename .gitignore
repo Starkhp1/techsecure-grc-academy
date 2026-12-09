@@ -1,2 +1,21 @@
+# Nunca versionar: dados locais, cópias de segurança, documentos privados, registros e segredos.
 backup-*/
 debug.log
+*.log
+_privado/
+.data/
+.updates/
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-journal
+master.key
+*.enc
+.env
+.env.*
+*.local.*
+# Gerados
+dist-public/
+node_modules/
+runtime/
