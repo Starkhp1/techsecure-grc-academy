@@ -8,6 +8,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 export const narrowQuery = '(max-width: 700px)';
 
 // Cabeçalho de página. No celular, só a ação principal fica visível; as demais vão para "Mais ações".
+// A página pode indicar a ação principal com data-head-primary; sem isso, vale o primeiro botão destacado.
 export function pageHeader(eyebrow, title, sub = '', actions = '') {
   return `<div class="page-head"><div class="page-head-titles"><span class="eyebrow">${escape(eyebrow)}</span><h1>${escape(title)}</h1>${sub ? `<p>${escape(sub)}</p>` : ''}</div>
     <div class="head-actions">${actions}</div>
@@ -43,7 +44,8 @@ export function adaptLayout(root, win = globalThis.window) {
     }
     const children = [...actions.children];
     for (const child of children) child.classList.remove('head-primary');
-    const primary = children.find(child => child.matches('.btn.primary') || child.querySelector('.btn.primary'));
+    const marked = child => child.matches('[data-head-primary]') || child.querySelector('[data-head-primary]');
+    const primary = children.find(marked) ?? children.find(child => child.matches('.btn.primary') || child.querySelector('.btn.primary'));
     primary?.classList.add('head-primary');
     const others = children.filter(child => child !== primary).length;
     head.classList.toggle('has-primary', Boolean(primary));
@@ -63,4 +65,48 @@ export function toggleHeadActions(button) {
   const open = head.classList.toggle('head-open');
   button.setAttribute('aria-expanded', String(open));
   if (open) head.querySelector('.head-actions :is(a, button, summary):not([hidden])')?.focus();
+}
+
+// Abas (MODERNIZAÇÃO 1.1). Todos os painéis ficam na página; só o escolhido aparece. O tour e a Aula guiada
+// ativam a aba certa antes de apontar para algo dentro dela (revealPanel).
+export function tabList(group, items, current, label) {
+  return `<div class="tab-list" role="tablist" aria-label="${escape(label)}">${items.map(([id, text]) =>
+    `<button type="button" role="tab" class="tab" id="tab-${escape(group)}-${escape(id)}" data-action="tab" data-tab-group="${escape(group)}" data-id="${escape(id)}"
+      aria-selected="${id === current}" aria-controls="panel-${escape(group)}-${escape(id)}" tabindex="${id === current ? 0 : -1}">${escape(text)}</button>`).join('')}</div>`;
+}
+
+export function tabPanel(group, id, current, html) {
+  return `<section role="tabpanel" class="tab-panel" id="panel-${escape(group)}-${escape(id)}" data-tab-panel="${escape(group)}:${escape(id)}"
+    aria-labelledby="tab-${escape(group)}-${escape(id)}" tabindex="-1"${id === current ? '' : ' hidden'}>${html}</section>`;
+}
+
+export function activateTab(root, group, id) {
+  const tabs = [...(root?.querySelectorAll?.(`[role="tab"][data-tab-group="${group}"]`) ?? [])];
+  if (!tabs.some(tab => tab.dataset.id === id)) return false;
+  for (const tab of tabs) {
+    const selected = tab.dataset.id === id;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  for (const panel of root.querySelectorAll(`[data-tab-panel^="${group}:"]`)) panel.hidden = panel.dataset.tabPanel !== `${group}:${id}`;
+  return true;
+}
+
+export function revealPanel(panel) {
+  const [group, id] = (panel?.dataset?.tabPanel ?? '').split(':');
+  if (group && id) activateTab(panel.ownerDocument, group, id);
+}
+
+// Setas, Home e End movem entre as abas do mesmo grupo (padrão de abas acessíveis); onSelect ativa a escolhida.
+export function tabKeydown(event, onSelect) {
+  const tab = event.target?.closest?.('[role="tab"][data-tab-group]');
+  if (!tab) return;
+  const tabs = [...tab.parentElement.querySelectorAll('[role="tab"]')];
+  const index = tabs.indexOf(tab);
+  const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  const target = tabs[(next + tabs.length) % tabs.length];
+  target.focus();
+  onSelect(target);
 }

@@ -235,7 +235,7 @@ test('No navegador: aprovar e revogar no mapa, série semanal no Dashboard e pr�
     await page.locator('[role="dialog"] [data-action="confirm-revoke-trace-link"]').click();
     await row.locator('[data-action="approve-trace-link"][data-id="GV-01"]').waitFor();
     assert.doesNotMatch(await row.innerText(), /Vínculo aprovado/);
-    await page.goto(url + '/#/dashboard');
+    await page.goto(url + '/#/dashboard?secao=projetos');
     await page.locator('[data-dashboard-chart="Evolucao_semanal"]').waitFor();
     assert.match(await page.locator('[data-dashboard-chart="Evolucao_semanal"]').innerText(), /Semana de/);
     await page.goto(url + '/#/nist');

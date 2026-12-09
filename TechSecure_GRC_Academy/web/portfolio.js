@@ -240,7 +240,7 @@ export function renderPortfolio(state, helpers, { guided = false, noticeInLayout
   const saved = document?.data ?? {};
   const presentation = saved.presentation || profile.presentation;
   return heading('PORTFÓLIO', 'Meu Portfólio GRC', 'Quatro projetos da empresa fictícia TechSecure.',
-    btn(icon('eye')+' Modo apresentação','presentation-open') +
+    btn(icon('eye')+' Modo apresentação','presentation-open','data-head-primary') +
     (presentationMode ? '' : '<a class="btn" href="/demo">Modo Demonstração</a>') +
     btn(icon('eye')+' Prévia','preview-report','data-kind="portfolio"') +
     `<div class="row wrap" data-tour-target="portfolio-exports">${portfolioExcelButton()}${exportButton('portfolio',guided ? 'Exportar PDF' : 'Exportar portfólio')}</div>`) +

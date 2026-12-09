@@ -340,6 +340,9 @@ body .pill.teal { background: var(--status-recorded-bg); color: var(--status-rec
   .page-head:not(.head-open) .head-actions > :not(.head-primary) { display: none; }
   .page-head:not(.head-open):not(.has-primary) .head-actions { display: none; }
   .page-head .head-actions .btn { padding: 8px 12px; font-size: 11px; }
+  /* Ação principal indicada pela página: destacada no celular mesmo sem a classe primary. */
+  .page-head .head-actions .head-primary[data-head-primary], .page-head .head-actions .head-primary [data-head-primary] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .theme-dark .page-head .head-actions .head-primary[data-head-primary] { color: #10283d; }
   .tour-entry:not(:has(*)) { display: none; }
   .demo-banner { padding: 8px 12px; margin-bottom: 10px; font-size: 11px; line-height: 1.45; }
   .demo-banner > span { font-size: .74rem; }

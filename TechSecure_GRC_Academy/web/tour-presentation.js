@@ -1,5 +1,6 @@
 import { mountTourFeature } from './tour-features.js';
 import { mountLessonControls } from './guided-lesson.js';
+import { revealPanel } from './components.js';
 
 const focusSelector = 'a[href],button,input,select,textarea,summary,[tabindex]';
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
@@ -15,6 +16,8 @@ function openTarget(root, id) {
       if (parent.matches('details')) parent.open = true;
       // Celular: ação guardada em "Mais ações" fica visível enquanto o passo aponta para ela.
       if (parent.matches('.page-head:not(.head-open)')) parent.classList.add('head-open');
+      // Aba escondida (Dashboard): ativa a aba antes de apontar.
+      if (parent.matches('[data-tab-panel][hidden]')) revealPanel(parent);
     }
     if (target.getClientRects().length && getComputedStyle(target).visibility==='visible') return target;
   }

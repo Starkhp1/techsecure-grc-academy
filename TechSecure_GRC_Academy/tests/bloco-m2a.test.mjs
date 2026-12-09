@@ -69,6 +69,10 @@ test('No navegador (390 px): Portfólio em até 6 telas, cabeçalho compacto e "
   assert.ok(screens <= 6, `Portfólio com ${screens.toFixed(1)} telas no celular`);
   assert.equal(await page.locator('details[data-collapse-mobile][open]').count(), 0);
   assert.equal(await page.locator('details[data-collapse-mobile]').count(), 4);
+  // Portfólio: "Modo apresentação" em destaque; o Excel fica em "Mais ações".
+  assert.equal(await page.locator('.page-head .head-primary').getAttribute('data-action'), 'presentation-open');
+  assert.equal(await page.locator('[data-action="presentation-open"]').isVisible(), true);
+  assert.equal(await page.locator('.page-head [data-tour-target="portfolio-exports"]').isVisible(), false);
   // Cabeçalho: só a ação principal visível; as demais (inclusive o tour) em "Mais ações".
   for (const route of ['portfolio', 'dashboard', 'matriz', 'audit', 'nist']) {
     await page.goto(url + '#/' + route);
