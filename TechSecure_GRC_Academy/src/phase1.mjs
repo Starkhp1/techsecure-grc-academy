@@ -1,4 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { ensureTraceEvents, readTraceEvents } from './trace-approval.mjs';
+import { ensureIndicatorSnapshots } from './indicator-snapshots.mjs';
+import { activeApprovals, revokedLinkKeys, traceLinkKey } from './trace-links.mjs';
 import { now } from './domain.mjs';
 import { auditMetrics, nistMetrics } from './grc-calculations.mjs';
 import { CONTENT_ORIGINS } from './content-origin.mjs';
@@ -159,6 +162,9 @@ export function migratePhase1(store) {
   migrateNistContext(store);
   if (!migrated) seedMissingPortfolioReflections(store);
   migratePolicyProposals(store);
+  migrateGlossaryPhase4(store);
+  ensureTraceEvents(store);
+  ensureIndicatorSnapshots(store);
   return migrated;
 }
 
@@ -174,14 +180,31 @@ function migratePolicyProposals(store) {
   });
 }
 
+// Fase 4 · 4E: conceitos novos do glossário (critério de aceitação e rastreabilidade) entram pela semente,
+// com INSERT … DO NOTHING; nenhum registro existente é alterado.
+const glossaryPhase4Migration = 'grc-glossario-fase4-v1';
+function migrateGlossaryPhase4(store) {
+  if (store.one('SELECT id FROM app_migrations WHERE id = ?', glossaryPhase4Migration)) return false;
+  return store.transaction(() => {
+    if (store.one('SELECT id FROM app_migrations WHERE id = ?', glossaryPhase4Migration)) return false;
+    for (const { id } of store.all('SELECT id FROM users')) seedPhase1(store, id);
+    store.run('INSERT INTO app_migrations(id, applied_at) VALUES (?, ?)', glossaryPhase4Migration, now());
+    return true;
+  });
+}
+
 export function readPhase1(store, owner) {
   const catalog = Object.fromEntries(catalogGroups.map(([group]) => [group, []]));
   for (const row of store.all('SELECT data FROM grc_catalog WHERE owner_id = ? ORDER BY rowid', owner)) {
     const { group, ...record } = JSON.parse(row.data);
     catalog[group].push(record);
   }
+  // Vínculo aprovado e depois revogado continua gravado, mas deixa de valer (o último evento é a revogação).
+  const traceEvents = readTraceEvents(store, owner);
+  const revoked = revokedLinkKeys(traceEvents);
   const links = store.all(`SELECT from_type AS fromType, from_id AS fromId, to_type AS toType, to_id AS toId, relation
-    FROM grc_links WHERE owner_id = ? ORDER BY from_type, from_id, to_type, to_id, relation`, owner);
+    FROM grc_links WHERE owner_id = ? ORDER BY from_type, from_id, to_type, to_id, relation`, owner)
+    .filter(link => link.fromType !== 'risk' || !revoked.has(traceLinkKey(link)));
   const legacyPolicySections = store.all(`SELECT c.id AS sectionId, d.id AS documentId, d.version,
     json_extract(c.data, '$.legacyIndex') = 0 AS combined
     FROM grc_catalog c JOIN documents d ON d.owner_id = c.owner_id AND d.kind = 'policy'
@@ -190,6 +213,6 @@ export function readPhase1(store, owner) {
     .map(row => ({ ...row, combined: Boolean(row.combined) }));
   return {
     catalog: currentReferenceText(withClauseNotes(catalog)), links, legacyPolicySections, policyDocument,
-    metrics: catalogMetrics(catalog)
+    metrics: catalogMetrics(catalog), traceApprovals: activeApprovals(traceEvents)
   };
 }

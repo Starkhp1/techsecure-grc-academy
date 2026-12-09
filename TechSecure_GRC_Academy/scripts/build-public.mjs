@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertPublicSafe, publicDataset } from '../src/public-dataset.mjs';
+import { localApprovals, readPublicLinks, writePublicLinks } from '../src/public-links.mjs';
 import { findings } from '../src/termos-proibidos.mjs';
 import { exportsByKind, simulationNotice, simulationSeal } from '../web/export-data.js';
 import { buildShareableExportData } from '../web/export-privacy.js';
@@ -380,7 +381,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const overrides = Object.fromEntries([['basePath', base === undefined ? undefined : normalizeBasePath(base)], ['siteUrl', option(args, '--site-url')]]
     .filter(([, value]) => value !== undefined));
   try {
+    // Vínculos aprovados no modo Privado: lidos do banco local (somente leitura) e gravados em public-links.json.
+    // --sem-banco usa o arquivo versionado como está; --dados aponta outra pasta de dados.
+    const dataDir = resolve(appRoot, option(args, '--dados') ?? process.env.APP_DATA_DIR ?? '.data');
+    const approvals = args.includes('--sem-banco') ? null : localApprovals(dataDir);
+    if (approvals) {
+      const changed = writePublicLinks(approvals);
+      console.log(`Vínculos aprovados no banco local: ${approvals.length}${changed ? ' (public-links.json atualizado)' : ''}.`);
+    } else {
+      const reason = args.includes('--sem-banco') ? 'opção --sem-banco' : existsSync(join(dataDir, 'academy.sqlite'))
+        ? 'o banco ainda não tem o registro de aprovações; abra o servidor atualizado uma vez' : 'banco local não encontrado';
+      console.log(`Vínculos aprovados: ${reason}; valem os do public-links.json versionado.`);
+    }
+    const listed = readPublicLinks().length;
     const result = await buildPublic({ outDir: resolve(appRoot, option(args, '--out') ?? 'dist-public'), config: overrides, updateFallback: true });
+    const applied = publicDataset().phase1.traceApprovals?.length ?? 0;
+    console.log(`Vínculos aprovados no site público: ${applied} de ${listed}${applied < listed ? ' (os demais não são mais sugestões válidas na referência)' : ''}.`);
     console.log(`Site público gerado em ${relative(appRoot, result.outDir) || '.'} (${result.files.length} arquivos, versão de assets ${result.hash}).`);
     console.log(`Caminho-base: ${result.config.basePath} · Imagem de prévia: ${result.ogImage}.`);
     console.log(`Downloads: ${Object.values(result.downloads).flatMap(Object.values).length} arquivos em downloads/.`);

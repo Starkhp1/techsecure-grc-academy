@@ -1,5 +1,6 @@
 import { classifyRiskScore } from '../src/grc-calculations.mjs';
 import { riskBandTone, riskLegend } from './risk-palette.js';
+import { acceptanceBands, criticalSystems } from './risk-project.js';
 import {
   addBlock, addChart, cell, col, colors, columnName, colorRules, dateSerial, firstRow, formula, listCol,
   number, panel, range, riskColors, rule, sheet, styled, treatmentStates, actionColors, unique,
@@ -213,7 +214,12 @@ export function riskSheets(data,names) {
       ['Crítico',formula('(Limite_Alto+1)&" a 25"',`${data.criteria.high+1} a 25`)],
       ['Pontuação consolidada','Mantém a avaliação registrada para os indicadores. A matriz exibe apenas riscos com os dois fatores informados.'],
       ['Risco residual','Exige avaliação manual, documentação dos controles considerados e justificativa.'],
+      ...acceptanceBands(data.criteria).map(({ label, from, to, rule }) => [`Aceitação · ${label} (${from} a ${to})`, rule]),
     ]);
-  return { sheets:[method,risks,matrix(data,names.matrix,risks),plans,residual(data,names.residual),riskDashboard(data,names.riskPanel,risks,plans)],
+  // Fase 4 · conteúdo de referência: sistemas críticos com RTO e RPO hipotéticos, ligados ao R-03 e ao R-05.
+  const systems = sheet(names.criticalSystems,'Valores hipotéticos de referência para a simulação; não representam medições.','history',
+    [col('Sistema',44),col('Área',22),col('RTO',14),col('RPO',30),col('Riscos ligados',16)],
+    criticalSystems.map(item => [item.name,item.area,item.rto,item.rpo,item.riskIds.join(', ')]),{table:'Tabela_P1_Sistemas_Criticos'});
+  return { sheets:[method,risks,matrix(data,names.matrix,risks),plans,residual(data,names.residual),systems,riskDashboard(data,names.riskPanel,risks,plans)],
     records:[{sheet:risks,ids:data.risks.map(item=>item.id)},{sheet:plans,ids:data.plans.map((item,index)=>item.id ?? `PT-${index+1}`)}] };
 }

@@ -24,7 +24,7 @@ const common = ['Capa','Índice','Leia-me'];
 const end = ['Rastreabilidade','Parâmetros','Glossário'];
 const expected = {
   project1: [...common, 'Metodologia','Registro de Riscos','Matriz 5x5','Planos de Tratamento',
-    'Risco Residual','Painel','Histórico',...end],
+    'Risco Residual','Sistemas Críticos','Painel','Histórico',...end],
   policy: [...common,'Controle Documental','Cláusulas','Mapa Seção x Risco x Controle','Histórico de Versões',
     'Exceções','Painel',...end],
   audit: [...common,'Plano de Auditoria','Checklist','Evidências','Constatações','Não Conformidades',

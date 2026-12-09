@@ -4,7 +4,7 @@ import {saveEvidence} from './evidence.mjs';
 import {Tutor} from './tutor.mjs';
 import {lessonFor} from './pedagogy.mjs';
 import {editGridCell} from './grid-edits.mjs';
-import {approveTraceLink} from './trace-approval.mjs';
+import {approveTraceLink,revokeTraceLink} from './trace-approval.mjs';
 import {assessRiskResidual,preserveResidualAssessment} from './risk-residual.mjs';
 import {savePolicySection} from './policy-editor.mjs';
 import {createAuditFinding,saveAuditEvidence,saveAuditRecord} from './audit-project.mjs';
@@ -57,6 +57,7 @@ export class Academy{
  case 'guided-lesson-progress':{check(owner===user.id,'Registre somente o progresso da própria conta.',403);return saveGuidedLessonProgress(s,owner,p)}
  case 'edit-grid-cell':{check(owner===user.id,'Edite somente registros da própria conta.',403);return editGridCell(s,owner,p)}
  case 'approve-trace-link':{check(owner===user.id,'Aprove vínculos somente na própria conta.',403);return approveTraceLink(s,owner,p)}
+ case 'revoke-trace-link':{check(owner===user.id,'Revogue vínculos somente na própria conta.',403);return revokeTraceLink(s,owner,p)}
  case 'assess-risk-residual':{check(owner===user.id,'Avalie somente riscos da própria conta.',403);return assessRiskResidual(s,owner,p)}
  case 'save-policy-section':{check(owner===user.id,'Edite apenas seções da própria conta.',403);return savePolicySection(s,owner,p)}
  case 'set-study-progress':{

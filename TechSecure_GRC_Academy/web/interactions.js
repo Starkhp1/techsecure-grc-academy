@@ -36,7 +36,7 @@ export function infoTipButton(label, options = {}, className = '') {
 const groups = {
   risk: 'Riscos', policy: 'Política de Segurança da Informação', control: 'Controles ISO',
   audit: 'Critérios de auditoria', finding: 'Constatações e não conformidades', nist: 'Práticas NIST',
-  action: 'Planos de ação', glossary: 'Glossário', interview: 'Entrevistas',
+  action: 'Planos de ação', glossary: 'Glossário', interview: 'Entrevistas', page: 'Telas dos projetos',
 };
 const graphTypes = { 'audit-criterion': 'audit', 'nist-practice': 'nist' };
 export const originNotes = {
@@ -45,6 +45,16 @@ export const originNotes = {
   [CONTENT_ORIGINS.hypothetical]: 'Exemplo do cenário fictício. A comprovação de implementação ou eficácia exige um registro próprio.',
 };
 const searchIndex = new WeakMap();
+const phase4Pages = [
+  ['SoA', 'Declaração de Aplicabilidade (SoA)', '#/audit?view=soa',
+    ['Aplicabilidade e justificativa dos controles do Anexo A citados nos projetos', 'Situação Simulado, Proposto ou Pendente']],
+  ['Aceitação', 'Critério de aceitação de riscos', '#/matriz',
+    ['Metodologia da matriz: quem pode aceitar cada nível de risco', 'Riscos críticos exigem decisão da Alta Direção']],
+  ['RTO/RPO', 'Sistemas críticos com RTO e RPO', '#/matriz',
+    ['Tempo e ponto de recuperação hipotéticos dos sistemas críticos', 'Atendimento, faturamento, servidor de arquivos e conectividade', 'R-03 e R-05']],
+  ['Rastreabilidade', 'Mapa de rastreabilidade', '#/portfolio',
+    ['Cadeia de cada risco: PSI, controles ISO, auditoria, NIST e planos de ação', 'Vínculos sugeridos e aprovados']],
+];
 
 export function indexSearchRecords(state) {
   if (!state) return [];
@@ -84,6 +94,8 @@ export function indexSearchRecords(state) {
   for (const action of [...(catalog.auditActions ?? []), ...(catalog.nistActions ?? [])]) {
     add('action', action, action.title, [action.status, action.expectedEvidence, action.criterionId, action.responsible]);
   }
+  // Conteúdo da Fase 4 que não é um registro do catálogo: a busca leva direto à tela.
+  for (const [id, title, href, texts] of phase4Pages) add('page', { id }, title, texts, href);
   for (const concept of catalog.glossary ?? []) {
     add('glossary', concept, concept.term, [concept.shortDefinition, concept.definition, concept.category,
       concept.purpose, concept.corporateExample, concept.techSecureExample, ...(state.readOnly ? [] : [concept.interviewAnswer])]);

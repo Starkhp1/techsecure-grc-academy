@@ -327,6 +327,13 @@ const riskConcepts = [
     'R-06 envolve RH e TI na execução do fluxo de desligamento e requer uma função responsável pelo acompanhamento.',
     'Distingo quem assume a decisão sobre o risco de quem executa as atividades do plano.',
     ['governanca', 'plano-tratamento']],
+  ['aceitacao-risco', 'Critério de aceitação de riscos', 'Regra que define quem pode aceitar um risco em cada nível.',
+    'Critério aprovado pela organização que indica, para cada faixa de nível, se o risco pode ser aceito, por quem e com quais condições, ou se exige tratamento.',
+    'Tornar a decisão sobre riscos consistente e rastreável, evitando aceitações informais de riscos altos.',
+    'Riscos baixos podem ser aceitos pelo responsável, com registro; riscos críticos exigem decisão da Alta Direção.',
+    'A metodologia da Matriz de Riscos mostra o critério por faixa; o R-02, Crítico, exige decisão da Alta Direção.',
+    'Explico as faixas, quem decide em cada uma e por que a aceitação precisa ficar registrada.',
+    ['matriz-5x5', 'tratamento', 'responsavel-risco']],
 ];
 
 const governanceConcepts = [
@@ -449,6 +456,13 @@ const governanceConcepts = [
     'R-06, AUD-03 e NC-02 apontam fragilidade no processo de desligamento.',
     'Mostro o gatilho, os responsáveis, o prazo de revogação e a evidência de execução.',
     ['gestao-acessos', 'acao-corretiva']],
+  ['rastreabilidade', 'Rastreabilidade', 'Capacidade de seguir um risco até os controles, a auditoria e as ações.',
+    'Ligação documentada entre risco, política, controle, critério de auditoria, constatação, prática de referência e ação, que permite explicar por que cada item existe.',
+    'Mostrar que controles e ações respondem a riscos identificados e localizar lacunas na cadeia.',
+    'A equipe confere se cada risco relevante tem política, controle avaliado e ação com responsável.',
+    'O Mapa de rastreabilidade do Portfólio liga cada risco à PSI, aos controles ISO, à auditoria, ao NIST e às ações.',
+    'Uso um risco como exemplo e percorro a cadeia até a ação corretiva, citando as lacunas encontradas.',
+    ['soa', 'controles', 'acao-corretiva']],
 ];
 
 const auditConcepts = [

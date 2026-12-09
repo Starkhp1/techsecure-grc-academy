@@ -20,7 +20,7 @@ test('Busca global indexa os registros e prioriza identificadores exatos', () =>
   assert.equal(matchSearchRecords(state, 'r-02')[0].href, '#/risk/R-02');
   assert.equal(matchSearchRecords(state, 'nc-01')[0].href, '#/registros/finding~NC-01');
   const types = new Set(indexSearchRecords(state).map(entry => entry.type));
-  assert.deepEqual(types, new Set(['risk', 'policy', 'control', 'audit', 'finding', 'nist', 'action', 'glossary', 'interview']));
+  assert.deepEqual(types, new Set(['risk', 'policy', 'control', 'audit', 'finding', 'nist', 'action', 'page', 'glossary', 'interview']));
   assert.ok(matchSearchRecords(state, 'politica seguranca').some(entry => entry.type === 'policy'));
   assert.ok(matchSearchRecords(state, 'mfa').some(entry => entry.type === 'action'));
   assert.ok(matchSearchRecords(state, 'vulnerabilidade').some(entry => entry.type === 'interview'));

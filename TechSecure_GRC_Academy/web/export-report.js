@@ -2,6 +2,7 @@ import { exportsByKind, list, missing, policySeal, residualNotes } from './expor
 import { displayDay, plural } from './text-format.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { clauseNotesFor, policyControlFacts } from '../src/policy-proposals.mjs';
+import { acceptanceBands, criticalSystems } from './risk-project.js';
 
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = value => value == null ? 'Não avaliado' : decimal.format(value);
@@ -21,6 +22,9 @@ function riskReport(data, historical = true) {
       chart('bars', { title: 'Distribuição por criticidade', rows: ['Baixo','Moderado','Alto','Crítico'].map(label => [label,evaluated.filter(item => item.current.label === label).length]) }),
     ]),
     section('Matriz de riscos 5×5', [chart('matrix', { risks: data.risks, criteria: data.criteria })]),
+    section('Critério de aceitação de riscos', acceptanceBands(data.criteria).map(({ label, from, to, rule }) => `${label} (${from} a ${to}) — ${rule}`)),
+    section('Sistemas críticos (valores hipotéticos)', criticalSystems.map(item =>
+      `${item.name} · ${item.area} — RTO ${item.rto} · RPO ${item.rpo} · Riscos ${item.riskIds.join(', ')}`)),
     section('Riscos cadastrados', records(data.risks, risk => [heading(`${risk.id} · ${risk.name}`), ...facts([
       ['Ativo',risk.asset],['Ameaça',risk.threat],['Vulnerabilidade',risk.vulnerability],['Descrição',risk.description],['Consequências',risk.consequences],
       ['Probabilidade',risk.probability],['Impacto',risk.impact],['Nível inerente',risk.current.score == null ? 'Não avaliado' : `${risk.current.score}/25 · ${risk.current.label}`],

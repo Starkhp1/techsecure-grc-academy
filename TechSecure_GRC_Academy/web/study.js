@@ -1,10 +1,18 @@
 import { highlightSearch, infoTipAttributes, interactionRecordHref, matchSearchRecords } from './interactions.js';
 import { plural } from './text-format.js';
+import { conceptUses, nextConcept } from '../src/study-links.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const studyTitle = 'Central de Estudos GRC';
+
+// Lista de links para telas dos projetos (conceito → onde aparece; pergunta → exemplo de resposta).
+export function projectLinksList(links, label) {
+  return links?.length ? `<ul class="study-links" aria-label="${escape(label)}">${links.map(([text, href]) =>
+    `<li><a class="link" href="${escape(href)}">${escape(text)}</a></li>`).join('')}</ul>` : '';
+}
+
 const materials = state => state.phase1?.catalog ?? {};
 const countStudied = records => records.filter(item => item.studied === true).length;
 export const studyCategories = records => [...new Set(records.map(item => item.category).filter(Boolean))];
@@ -29,11 +37,13 @@ function conceptPage(state, concept, backlink, heading) {
     `<section class="card card-body study-concept" data-study-concept="${escape(concept.id)}"><div class="row wrap">
     <span class="pill blue">${escape(concept.origin)}</span>${concept.studied ? '<span class="pill teal">Estudado</span>' : ''}</div>
     ${fields.map(([name, definition]) => `<div><h2>${name}</h2><p>${escape(definition)}</p></div>`).join('')}</section>
+    ${conceptUses[concept.id] ? `<section class="card card-body spaced study-uses" data-concept-uses="${escape(concept.id)}"><h2>Onde isso aparece nos seus projetos</h2>
+      ${projectLinksList(conceptUses[concept.id], 'Telas dos projetos que usam o conceito')}</section>` : ''}
     ${related.length ? `<section class="card card-body spaced study-related"><h2>Conceitos relacionados</h2><ul class="study-links">
       ${related.map(item => `<li>${conceptLink(item)}</li>`).join('')}</ul></section>` : ''}`;
 }
 
-export function renderStudyCenter(state, route, { heading, field, select }) {
+export function renderStudyCenter(state, route, { heading, field, select, recentProject = null }) {
   const glossary = materials(state).glossary ?? [];
   const categories = studyCategories(glossary);
   const category = categories.find(value => value === route.query.get('categoria')) ?? '';
@@ -52,6 +62,7 @@ export function renderStudyCenter(state, route, { heading, field, select }) {
   const visible = list.filter(item => !category || item.category === category);
   return heading('ESTUDO', studyTitle, state.readOnly ? `${plural(glossary.length, 'conceito de referência', 'conceitos de referência')}.` : `${countStudied(glossary)} de ${plural(glossary.length, 'conceito estudado', 'conceitos estudados')}.`,
     state.readOnly ? '' : '<a class="btn" href="#/journey/cronograma">Cronograma de 7 dias</a>') +
+    suggestionCard(state, glossary, recentProject, query) +
     `<section class="card card-body study-filter-card"><form class="study-filters" data-form="study-filters" aria-label="Filtros dos conceitos">
     ${field('Buscar conceito', 'q', search, 'search', '', 'maxlength="160" placeholder="Ex.: risco residual"')}
     ${select('Categoria', 'categoria', [['', 'Todas as categorias'], ...categories], category)}
@@ -62,6 +73,17 @@ export function renderStudyCenter(state, route, { heading, field, select }) {
         <div><a class="link" href="${interactionRecordHref('glossary', item.id)}${query}">${highlightSearch(item.term, search)}</a>
         <p>${highlightSearch(item.shortDefinition, search)}</p></div>${item.studied ? '<span class="pill teal">Estudado</span>' : ''}</li>`).join('')}</ul></section>`).join('') :
       '<section class="card card-body"><p class="muted">A busca não encontrou conceitos no recorte atual.</p><a class="link" href="#/estudos">Ver todos os conceitos</a></section>'}</div>`;
+}
+
+// Próximo conceito sugerido pelo projeto aberto por último (MELHORIAS 4.6).
+function suggestionCard(state, glossary, recentProject, query) {
+  const next = nextConcept(glossary, recentProject);
+  const context = next.recent ? `Você abriu por último o ${next.label}.` : `Comece pelo ${next.label}.`;
+  const progress = state.readOnly ? '' : ` ${next.studied} de ${plural(next.total, 'conceito deste projeto estudado', 'conceitos deste projeto estudados')}.`;
+  const body = next.concept
+    ? `<p>${escape(context)} Próximo conceito sugerido: ${conceptLink(next.concept, query)}.${escape(progress)}</p><p class="muted">${escape(next.concept.shortDefinition ?? '')}</p>`
+    : `<p>${escape(context)} Todos os conceitos deste projeto já foram marcados como estudados.</p>`;
+  return `<section class="card card-body study-next" data-study-next="${escape(next.project)}"><h2>Próximo conceito sugerido</h2>${body}</section>`;
 }
 
 function scheduleResources(state, resources) {

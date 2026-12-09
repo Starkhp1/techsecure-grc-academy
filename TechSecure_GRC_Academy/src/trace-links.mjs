@@ -101,6 +101,36 @@ export function traceSuggestions(state, riskId) {
   return suggestions;
 }
 
+// Aprovação e revogação são eventos só de inclusão (append-only): para cada vínculo vale o último evento registrado.
+export const traceLinkKey = item => [item.riskId ?? item.fromId, item.toType, item.toId, item.relation].join('|');
+
+function lastEvents(events) {
+  const last = new Map();
+  for (const event of events ?? []) last.set(traceLinkKey(event), event);
+  return [...last.values()];
+}
+
+export const activeApprovals = events => lastEvents(events).filter(event => event.kind === 'aprovado')
+  .map(({ riskId, toType, toId, relation, reason, createdAt }) => ({ riskId, toType, toId, relation, reason, approvedAt: createdAt }));
+
+export const revokedLinkKeys = events => new Set(lastEvents(events).filter(event => event.kind === 'revogado').map(traceLinkKey));
+
+// Site público: aplica as aprovações na ordem em que foram feitas e só aceita as que continuam sendo sugestões válidas
+// nos dados de referência. Vínculos não aprovados (ou revogados) nunca entram.
+export function applyApprovedLinks(state, approvals = []) {
+  let current = state;
+  const applied = [];
+  const skipped = [];
+  for (const approval of [...approvals].sort((a, b) => String(a.approvedAt ?? '').localeCompare(String(b.approvedAt ?? '')))) {
+    const suggestion = traceSuggestions(current, approval.riskId)
+      .find(item => item.toType === approval.toType && item.toId === approval.toId && item.relation === approval.relation);
+    if (!suggestion) { skipped.push(approval); continue; }
+    current = withLinks(current, [{ fromType: 'risk', fromId: approval.riskId, toType: approval.toType, toId: approval.toId, relation: approval.relation }]);
+    applied.push({ ...approval, reason: suggestion.reason });
+  }
+  return { state: { ...current, phase1: { ...current.phase1, traceApprovals: applied } }, applied, skipped };
+}
+
 // Itens que passam a aparecer na cadeia quando as sugestões forem aprovadas (prévia, sem gravar).
 export function traceSuggestionPreview(state, riskId, suggestions = traceSuggestions(state, riskId)) {
   const current = riskChainIds(state, riskId);

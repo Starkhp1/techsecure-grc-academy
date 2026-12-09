@@ -269,3 +269,45 @@ export function renderNistBars(options = {}) {
   return `<div class="grc-chart grc-nist-chart grc-nist-bars">${hasAssessment(rows) ? seriesLegend() : note('As barras serão preenchidas quando houver práticas avaliadas.')}
     ${bars.join('')}${nistSummary(rows)}${nistTable(rows, options)}</div>`;
 }
+
+// Fase 4 · 4E · MELHORIAS 4.3: último retrato de cada semana (modo Privado). Cada linha mostra os riscos por nível
+// numa barra empilhada e, ao lado, planos concluídos, ações concluídas, conformidade da auditoria e perfil NIST.
+const weeklyLevels = [['critical', 'Crítico'], ['high', 'Alto'], ['moderate', 'Moderado'], ['low', 'Baixo']];
+const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const recordedDay = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' });
+const weekLabel = week => `${week.slice(8, 10)}/${week.slice(5, 7)}/${week.slice(0, 4)}`;
+
+export function renderWeeklyIndicators(options) {
+  const { weeks = [] } = options;
+  if (!weeks.length) return note('O primeiro retrato é registrado quando os indicadores forem calculados nesta conta.');
+  const total = week => weeklyLevels.reduce((sum, [key]) => sum + (week.risks?.[key] ?? 0), 0);
+  const max = Math.max(1, ...weeks.map(total));
+  const legend = `<div class="grc-chart-legend" aria-hidden="true">${weeklyLevels.map(([key, label]) =>
+    `<span class="pill ${key}">${label}</span>`).join('')}</div>`;
+  const rows = weeks.map(week => {
+    let start = 0;
+    const segments = weeklyLevels.map(([key]) => {
+      const count = week.risks?.[key] ?? 0;
+      const x = start;
+      start += count;
+      return count ? `<rect x="${x}" width="${count}" height="1" class="weekly-level-${key}"></rect>` : '';
+    }).join('');
+    const label = `Semana de ${weekLabel(week.week)}`;
+    const detail = weeklyLevels.map(([key, name]) => `${name} ${week.risks?.[key] ?? 0}`).join(' · ');
+    return `<div class="dashboard-weekly-row"><span class="dashboard-weekly-week"><time datetime="${escape(week.week)}">${escape(label)}</time></span>
+      <svg viewBox="0 0 ${max} 1" preserveAspectRatio="none" class="grc-chart-meter" role="img" aria-label="${escape(`${label}: riscos ${detail}`)}">
+      <rect width="${max}" height="1" class="grc-chart-track"></rect>${segments}</svg>
+      <span class="dashboard-weekly-facts">Planos concluídos ${week.plans?.completed ?? 0} · Ações concluídas ${week.actions?.completed ?? 0}
+      · Conformidade ${week.auditRate == null ? '—' : decimal.format(week.auditRate) + '%'} · NIST atual ${week.nist?.current == null ? '—' : decimal.format(week.nist.current)}</span></div>`;
+  });
+  const table = weeks.map(week => [escape(weekLabel(week.week)), ...weeklyLevels.map(([key]) => String(week.risks?.[key] ?? 0)),
+    String(week.plans?.completed ?? 0), String(week.actions?.pending ?? 0), String(week.actions?.inProgress ?? 0), String(week.actions?.completed ?? 0),
+    week.auditRate == null ? '—' : decimal.format(week.auditRate) + '%', week.nist?.current == null ? '—' : decimal.format(week.nist.current)]);
+  const last = weeks.at(-1);
+  return `<div class="grc-chart dashboard-weekly">${legend}${rows.join('')}
+    ${summaryText(weeks.length === 1
+      ? `1 semana registrada. A série ganha uma linha por semana conforme os indicadores mudam; último retrato em ${recordedDay.format(new Date(last.recordedAt))}.`
+      : `${weeks.length} semanas registradas; último retrato em ${recordedDay.format(new Date(last.recordedAt))}.`)}
+    ${tableAlternative('Último retrato de cada semana', ['Semana', ...weeklyLevels.map(([, label]) => `Riscos ${label.toLowerCase()}s`),
+      'Planos concluídos', 'Ações pendentes', 'Ações em andamento', 'Ações concluídas', 'Conformidade da auditoria', 'NIST atual'], table)}</div>`;
+}

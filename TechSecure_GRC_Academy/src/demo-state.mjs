@@ -7,6 +7,8 @@ import { referenceTourCatalog } from './tour-content.mjs';
 import { tourValues } from './tour-state.mjs';
 import { appVersion } from './app-version.mjs';
 import { neutralContent } from './content-origin.mjs';
+import { applyApprovedLinks } from './trace-links.mjs';
+import { readPublicLinks } from './public-links.mjs';
 
 export const stateMeta = { stages: STAGES, fields: FIELDS, policySections, nistFunctions, nistReferences, docRubric };
 
@@ -39,6 +41,8 @@ export function demoState() {
     documents: [], versions: [], reviews: [], changes: [], attempts: [], evaluations: [], drafts: {},
     auditEvidence: [], evidenceFiles: [],
   };
-  const snapshot = { ...state, metrics:metrics(state), dashboard:readDashboard(null,null,state) };
+  // Vínculos aprovados no modo Privado (public-links.json), validados contra as sugestões da referência.
+  const linked = applyApprovedLinks(state, readPublicLinks()).state;
+  const snapshot = { ...linked, metrics:metrics(linked), dashboard:readDashboard(null,null,linked) };
   return neutralContent({ ...snapshot, ...referenceTourCatalog(), tourProgress:null, tourValues:tourValues(snapshot) });
 }

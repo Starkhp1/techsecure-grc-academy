@@ -61,9 +61,11 @@ function traceItem(item, extra = '') {
 }
 
 // Célula do mapa: vínculos gravados; no modo Privado, também os sugeridos (com botão de aprovação) e o que viria junto.
-function traceCell({ recorded, suggested = [], preview = [], gap = null }) {
+function traceCell({ recorded, suggested = [], preview = [], gap = null, approved = new Map(), readOnly = true }) {
+  const approvedItem = (item, approval) => `<li class="portfolio-trace-approved">${traceItem(item, '<span class="portfolio-suggestion-tag">Vínculo aprovado</span>')}
+    ${readOnly ? '' : `<button type="button" class="btn small" data-action="revoke-trace-link" data-risk="${escape(approval.riskId)}" data-type="${escape(approval.toType)}" data-id="${escape(approval.toId)}">Revogar vínculo</button>`}</li>`;
   const items = [
-    ...recorded.map(item => `<li>${traceItem(item)}</li>`),
+    ...recorded.map(item => approved.has(`${item.type}~${item.id}`) ? approvedItem(item, approved.get(`${item.type}~${item.id}`)) : `<li>${traceItem(item)}</li>`),
     ...suggested.map(({ item, suggestion }) => `<li class="portfolio-trace-suggested">${traceItem(item, '<span class="portfolio-suggestion-tag">Sugerido</span>')}
       <p class="portfolio-trace-reason">${escape(suggestion.reason)}</p>
       <button type="button" class="btn small" data-action="approve-trace-link" data-risk="${escape(suggestion.fromId)}" data-type="${escape(suggestion.toType)}" data-id="${escape(suggestion.toId)}">Aprovar vínculo</button></li>`),
@@ -92,14 +94,18 @@ export function renderPortfolioTraceability(state) {
       .map(suggestion => ({ suggestion, item: record(column, suggestion.toId) })).filter(entry => entry.item);
     const primary = new Set(suggestions.map(item => item.toId));
     const previewed = (type, ids) => ids.filter(id => !primary.has(id)).map(id => record(type, id)).filter(Boolean);
+    // Vínculos que vieram de aprovação (eventos vigentes no modo Privado; public-links.json no site público).
+    const approved = new Map((state.phase1?.traceApprovals ?? []).filter(item => item.riskId === risk.id)
+      .map(item => [`${suggestionTypes[item.toType]}~${item.toId}`, item]));
+    const options = { approved, readOnly: Boolean(state.readOnly) };
     const cells = {
-      policy: traceCell({ recorded: groups.policy }),
-      control: traceCell({ recorded: groups.control }),
-      audit: traceCell({ recorded: [...groups.audit, ...groups.finding], suggested: suggested('audit'),
+      policy: traceCell({ ...options, recorded: groups.policy }),
+      control: traceCell({ ...options, recorded: groups.control }),
+      audit: traceCell({ ...options, recorded: [...groups.audit, ...groups.finding], suggested: suggested('audit'),
         preview: [...previewed('audit', preview.audit), ...previewed('finding', preview.findings)], gap: suggestions.some(item => item.toType === 'audit-criterion') || preview.findings.length ? null : gaps.audit ?? gaps.findings }),
-      nist: traceCell({ recorded: groups.nist, suggested: suggested('nist'), preview: previewed('nist', preview.practices),
+      nist: traceCell({ ...options, recorded: groups.nist, suggested: suggested('nist'), preview: previewed('nist', preview.practices),
         gap: suggestions.some(item => item.toType === 'nist-practice') || preview.practices.length ? null : gaps.practices }),
-      action: traceCell({ recorded: groups.action, suggested: suggested('action'), preview: previewed('action', preview.actions),
+      action: traceCell({ ...options, recorded: groups.action, suggested: suggested('action'), preview: previewed('action', preview.actions),
         gap: suggestions.some(item => item.toType === 'action') || preview.actions.length ? null : gaps.actions }),
     };
     const riskId = `portfolio-trace-${risk.id}`;

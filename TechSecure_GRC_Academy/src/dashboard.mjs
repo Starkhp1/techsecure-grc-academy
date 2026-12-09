@@ -1,3 +1,4 @@
+import { indicatorSnapshot, readWeeklyIndicators, recordIndicatorSnapshot } from './indicator-snapshots.mjs';
 import { auditCategories, auditCategoryKeys, auditMetrics, riskAssessment } from './grc-calculations.mjs';
 import { actionStatusKeys, readProjectProgress, statusCounts, treatmentStatusKeys } from './project-progress.mjs';
 
@@ -93,11 +94,14 @@ export function readDashboard(store, owner, state) {
   const policy = policyMetrics(state, catalog.policySections ?? []);
   const audit = auditSummary(state, catalog);
   const { activeFindings, ...auditTotals } = audit;
-  return {
+  const dashboard = {
     projects: readProjectProgress(state, catalog), policy, audit: { ...auditTotals, findings: activeFindings.length },
     treatment: statusCounts(state.plans, treatmentStatusKeys),
     actions: statusCounts([...(catalog.auditActions ?? []), ...(catalog.nistActions ?? [])], actionStatusKeys),
     posture: { risks: exposures(state.risks, state.settings.criteria, activeFindings), urgentFinding: activeFindings[0] ?? null },
     evolution: store && state.phase1 ? actionEvolution(store, owner) : [],
   };
+  // Modo Privado: grava um retrato novo quando os indicadores mudam (MELHORIAS 4.3) e devolve a série semanal.
+  if (store && owner && state.phase1) recordIndicatorSnapshot(store, owner, indicatorSnapshot(state, dashboard));
+  return { ...dashboard, weekly: store && owner && state.phase1 ? readWeeklyIndicators(store, owner) : [] };
 }

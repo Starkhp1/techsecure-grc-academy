@@ -1,5 +1,6 @@
 import { infoTipAttributes, interactionRecordHref } from './interactions.js';
-import { studyCategories, studyToggle } from './study.js';
+import { projectLinksList, studyCategories, studyToggle } from './study.js';
+import { interviewExamples } from '../src/study-links.mjs';
 import { plural } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -52,7 +53,8 @@ function card(state, question, { select }, simulation) {
       <span class="interview-reveal">Revelar resposta</span><span class="interview-hide">Ocultar resposta</span></summary>
       <div class="interview-answer-copy"><span class="pill blue">${escape(question.origin)}</span><p>${escape(question.answer)}</p>
       ${concepts.length ? `<ul class="study-links" aria-label="Conceitos relacionados">${concepts.map(concept =>
-        `<li><a class="link" ${infoTipAttributes({ glossaryId: concept.id })} href="${interactionRecordHref('glossary', concept.id)}">${escape(concept.term)}</a></li>`).join('')}</ul>` : ''}</div></details>
+        `<li><a class="link" ${infoTipAttributes({ glossaryId: concept.id })} href="${interactionRecordHref('glossary', concept.id)}">${escape(concept.term)}</a></li>`).join('')}</ul>` : ''}
+      ${interviewExamples[question.id] ? `<div class="interview-examples" data-interview-examples="${escape(question.id)}"><h3>Exemplo nos seus projetos</h3>${projectLinksList(interviewExamples[question.id], 'Exemplos de resposta nos projetos')}</div>` : ''}</div></details>
     ${reflection}</article>`;
 }
 

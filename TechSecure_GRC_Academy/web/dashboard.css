@@ -97,3 +97,13 @@
 .dashboard-kpis .stat-value-link { display: block; color: inherit; text-decoration: none; border-radius: 6px; }
 .dashboard-kpis .stat-value-link:hover { color: var(--accent); }
 .dashboard-kpis .stat-value-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Fase 4 · 4E · evolução semanal dos indicadores (MELHORIAS 4.3). */
+.dashboard-weekly { display: grid; gap: 8px; }
+.dashboard-weekly-row { display: grid; grid-template-columns: minmax(130px, auto) minmax(120px, 1fr); gap: 4px 12px; align-items: center; }
+.dashboard-weekly-week { font-size: 12px; font-weight: 600; }
+.dashboard-weekly-row .grc-chart-meter { height: 12px; width: 100%; }
+.dashboard-weekly-facts { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+.weekly-level-critical { fill: var(--risk-critical-solid); }
+.weekly-level-high { fill: var(--risk-high-solid); }
+.weekly-level-moderate { fill: var(--risk-moderate-solid); }
+.weekly-level-low { fill: var(--risk-low-solid); }

@@ -21,7 +21,7 @@ const modules = {
 };
 const sheetTitles = {
   riskMethod:'Metodologia', risks:'Registro de Riscos', matrix:'Matriz 5x5',
-  treatments:'Planos de Tratamento', residual:'Risco Residual', riskPanel:'Painel',
+  treatments:'Planos de Tratamento', residual:'Risco Residual', criticalSystems:'Sistemas Críticos', riskPanel:'Painel',
   policyControl:'Controle Documental', clauses:'Cláusulas', policyMap:'Mapa Seção x Risco x Controle',
   versions:'Histórico de Versões', exceptions:'Exceções', policyPanel:'Painel',
   auditPlan:'Plano de Auditoria', checklist:'Checklist', evidence:'Evidências', findings:'Constatações',

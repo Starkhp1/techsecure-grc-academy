@@ -1,5 +1,5 @@
 import { auditCategories } from '../src/grc-calculations.mjs';
-import { renderActionEvolution, renderCountBars } from './charts.js';
+import { renderActionEvolution, renderCountBars, renderWeeklyIndicators } from './charts.js';
 import { gridFilterHref, rowsToCsv } from './data-grid.js';
 import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { nistFunctionLabel } from './nist-labels.js';
@@ -289,6 +289,8 @@ export function renderDashboard(state, { heading, chart, icon, date, guided = fa
     ${chartCard('NCs_por_categoria', 'Não conformidades por categoria', categories, 'Cada critério conta uma vez por categoria de controle do Anexo A.')}
     ${chartCard('Evolucao_das_acoes', showEvolution ? 'Evolução das ações' : 'Situação das ações', actionStatuses(actions) + evolutionChart,
       showEvolution ? 'Ações de auditoria e NIST. O gráfico reúne até 14 datas com mudanças registradas, em horário de Brasília.' : 'Ações de auditoria e NIST na simulação.')}
+    ${state.readOnly ? '' : chartCard('Evolucao_semanal', 'Evolução semanal dos indicadores', renderWeeklyIndicators({ weeks: state.dashboard.weekly ?? [] }),
+      'Um retrato é registrado quando os indicadores mudam, sem apagar os anteriores. Cada linha mostra o último retrato da semana (segunda a domingo).')}
     </div>
     <section class="dashboard-stack" aria-labelledby="dashboard-nist"><h2 id="dashboard-nist">Perfil NIST CSF 2.0</h2>
     ${chart('nist-metrics')}<div class="grid2 dashboard-panels">

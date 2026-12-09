@@ -68,6 +68,8 @@
 .portfolio-trace-intro { padding-block: 0 12px; }
 .portfolio-trace-suggested, .portfolio-trace-preview { padding: 6px 8px; border: 1px dashed var(--line-strong, var(--line)); border-radius: 6px; }
 .portfolio-trace-preview { opacity: .85; }
+.portfolio-trace-approved { padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; }
+.portfolio-trace-approved .btn { margin-top: 6px; }
 .portfolio-suggestion-tag { color: var(--accent); font-size: 10px; font-weight: 700; padding-inline: 4px; border: 1px solid currentColor; border-radius: 4px; }
 .portfolio-trace-reason { margin: 4px 0 6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .portfolio-trace-gap { margin: 6px 0 0; font-size: 11px; line-height: 1.45; }
@@ -97,3 +99,8 @@
   .portfolio-trace-label { display: block; margin-block-end: 5px; color: var(--muted); font-size: 11px; font-weight: 700; }
   .portfolio-risk-title { display: block; }
 }
+/* Fase 4 · 4E · estudo ligado aos projetos (MELHORIAS 4.4 a 4.6). */
+.study-next h2, .study-uses h2 { margin: 0 0 8px; font-size: 15px; }
+.study-next p + p { margin-top: 4px; }
+.interview-examples { margin-top: 12px; }
+.interview-examples h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
