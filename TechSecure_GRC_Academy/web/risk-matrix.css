@@ -256,3 +256,13 @@
   @keyframes rm-risk-pulse { 50% { outline-offset: 5px; } }
 }
 @media (prefers-reduced-motion: reduce) { .grc-risk-matrix .grc-matrix-cell { transition: none; } }
+
+/* Tema claro e escuro (MODERNIZAÇÃO 1.3): cada célula e cada amostra da legenda trazem as duas rampas, e o tema
+   escolhe qual usar. A rampa escura usa tons profundos com texto claro. */
+.grc-risk-matrix .grc-matrix-cell { --rm-fill: var(--rm-fill-l); --rm-ink: var(--rm-ink-l); --rm-solid: var(--rm-solid-l); --rm-muted: var(--rm-muted-l); }
+.theme-dark .grc-risk-matrix .grc-matrix-cell { --rm-fill: var(--rm-fill-d); --rm-ink: var(--rm-ink-d); --rm-solid: var(--rm-solid-d); --rm-muted: var(--rm-muted-d); }
+.theme-dark .grc-risk-matrix .grc-matrix-cell { border-color: color-mix(in srgb, var(--rm-fill) 70%, #F4F8FB); }
+.rm-legend-mark { background-color: var(--rm-swatch-l); background-image: var(--rm-swatch-img-l, none); color: var(--rm-swatch-ink-l); }
+.theme-dark .rm-legend-mark { background-color: var(--rm-swatch-d); background-image: var(--rm-swatch-img-d, none); color: var(--rm-swatch-ink-d); }
+.theme-dark .rm-chip { background: color-mix(in srgb, #0B1620 70%, var(--rm-fill)); color: #F4F8FB; border-color: color-mix(in srgb, #F4F8FB 45%, transparent); }
+.theme-dark .rm-chip:hover, .theme-dark .rm-chip:focus-visible { background: #0B1620; color: #FFFFFF; }

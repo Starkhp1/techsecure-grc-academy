@@ -5,6 +5,7 @@ import {Tutor} from './tutor.mjs';
 import {lessonFor} from './pedagogy.mjs';
 import {editGridCell} from './grid-edits.mjs';
 import {approveTraceLink,revokeTraceLink} from './trace-approval.mjs';
+import {readSiteInfo} from './site-config.mjs';
 import {assessRiskResidual,preserveResidualAssessment} from './risk-residual.mjs';
 import {savePolicySection} from './policy-editor.mjs';
 import {createAuditFinding,saveAuditEvidence,saveAuditRecord} from './audit-project.mjs';
@@ -44,7 +45,7 @@ export class Academy{
   // Histórico: versões anteriores e registro de alterações são exibidos com a nomenclatura atual; o banco não muda.
   presentation.versions=neutralContent(presentation.versions);
   presentation.changes=neutralContent(presentation.changes);
-  return {...presentation,appVersion,...readTourCatalog(this.store),tourProgress:readTourProgress(this.store,user.id),tourValues:neutralContent(values),
+  return {...presentation,appVersion,site:readSiteInfo(),...readTourCatalog(this.store),tourProgress:readTourProgress(this.store,user.id),tourValues:neutralContent(values),
    guidedLesson:readGuidedLesson(this.store),guidedLessonProgress:readGuidedLessonProgress(this.store,user.id),
    guidedLessonValues:neutralContent(guidedLessonValues(snapshot,values)),
    lessons:Object.fromEntries(s.risks.filter(r=>r.training).map(r=>[r.id,lessonFor(r,s.risks)])),publicPortfolio:this.store.one("SELECT token,created_at FROM public_portfolios WHERE owner_id=?",user.id)||null,metrics:metrics(s),user:{id:user.id,name:user.name,username:user.username,role:user.role},pendingDocuments:user.role==='admin'?this.store.all("SELECT d.id,d.owner_id AS ownerId,d.kind,d.version,u.name AS student FROM documents d JOIN users u ON u.id=d.owner_id WHERE d.kind IN ('policy','audit','nist') AND NOT EXISTS(SELECT 1 FROM reviews r WHERE r.document_id=d.id AND r.version=d.version) ORDER BY d.updated_at DESC LIMIT 100"):[],pendingReviews:user.role==='admin'?this.store.all("SELECT a.id,a.risk_id,a.stage,a.created_at,u.name AS student FROM attempts a JOIN users u ON u.id=a.owner_id WHERE NOT EXISTS(SELECT 1 FROM evaluations e WHERE e.attempt_id=a.id) ORDER BY a.created_at DESC LIMIT 100"):[],users:user.role==='admin'?this.store.all('SELECT id,name,username,role FROM users ORDER BY created_at'):[]}

@@ -17,7 +17,7 @@ export const readmeScreens = [
   ['politica', 'policy', 'Projeto 2 · Política de Segurança da Informação'],
   ['auditoria-soa', 'audit?view=soa', 'Projeto 3 · Declaração de Aplicabilidade (SoA)'],
   ['nist', 'nist', 'Projeto 4 · Avaliação NIST CSF 2.0'],
-  ['portfolio-rastreabilidade', 'portfolio', 'Meu Portfólio GRC · mapa de rastreabilidade', '.portfolio-trace'],
+  ['portfolio-rastreabilidade', 'portfolio', 'Meu Portfólio GRC · rastreabilidade em diagrama', '.portfolio-diagram'],
 ];
 
 // Bloco do README entre marcadores, com o endereço público configurado.

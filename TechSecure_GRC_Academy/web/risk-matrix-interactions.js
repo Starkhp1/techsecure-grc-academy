@@ -244,7 +244,7 @@ function paintMatrix(canvas,matrix,clean) {
     const y = 677;
     const swatch = item.querySelector('[data-matrix-swatch]');
     if (!swatch) return;
-    const colors = swatch.dataset.matrixSwatches?.split(',').filter(Boolean) ?? [];
+    const colors = ((dark && swatch.dataset.matrixSwatchesDark) || swatch.dataset.matrixSwatches)?.split(',').filter(Boolean) ?? [];
     const gradient = ctx.createLinearGradient(x,0,x+36,0);
     colors.forEach((color,i)=>gradient.addColorStop(i/Math.max(1,colors.length-1),color));
     paintRounded(ctx,x,y,36,13,4,colors.length?gradient:win.getComputedStyle(swatch).backgroundColor);

@@ -22,7 +22,7 @@ Portfólio de governança, riscos e conformidade (GRC). Numa empresa fictícia d
 Além dos projetos:
 
 - O **Dashboard** reúne a postura de risco, os indicadores e a evolução semanal.
-- **Meu Portfólio** traz o **mapa de rastreabilidade**, que liga cada risco à política, aos controles, à auditoria, ao NIST e às ações.
+- **Meu Portfólio** abre com os números-chave e os quatro projetos, mostra a **rastreabilidade em diagrama** (cada risco ligado à política, aos controles, à auditoria, ao NIST e às ações) e tem um **modo apresentação** em tela cheia, com um slide por projeto.
 - A **Central de Estudos** explica os conceitos usados nas telas e mostra onde cada um aparece nos projetos.
 - O **Tour guiado** e a **Aula guiada** percorrem os projetos passo a passo.
 
@@ -32,8 +32,8 @@ Além dos projetos:
 | Dashboard geral | Projeto 1 · Matriz de riscos 5×5 |
 | ![Política de Segurança da Informação](TechSecure_GRC_Academy/docs/img/politica.png) | ![Declaração de Aplicabilidade](TechSecure_GRC_Academy/docs/img/auditoria-soa.png) |
 | Projeto 2 · Política de Segurança da Informação | Projeto 3 · Declaração de Aplicabilidade (SoA) |
-| ![Avaliação NIST CSF 2.0](TechSecure_GRC_Academy/docs/img/nist.png) | ![Mapa de rastreabilidade](TechSecure_GRC_Academy/docs/img/portfolio-rastreabilidade.png) |
-| Projeto 4 · Avaliação NIST CSF 2.0 | Meu Portfólio · mapa de rastreabilidade |
+| ![Avaliação NIST CSF 2.0](TechSecure_GRC_Academy/docs/img/nist.png) | ![Rastreabilidade em diagrama](TechSecure_GRC_Academy/docs/img/portfolio-rastreabilidade.png) |
+| Projeto 4 · Avaliação NIST CSF 2.0 | Meu Portfólio · rastreabilidade em diagrama |
 
 ## Como visualizar
 

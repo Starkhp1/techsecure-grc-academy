@@ -3,6 +3,9 @@ import { exportButton, portfolioExcelButton } from './export-ui.js';
 import { indexSearchRecords, infoTipAttributes } from './interactions.js';
 import { traceGaps, traceSuggestionPreview, traceSuggestions } from '../src/trace-links.mjs';
 import { simulationNotice } from './export-data.js';
+import { renderTraceSection, traceHref } from './trace-diagram.js';
+import { riskAssessment } from '../src/grc-calculations.mjs';
+import { soaRows } from './soa.js';
 import { codeNotes } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -47,16 +50,10 @@ const traceColumns = [
   ['nist', 'NIST'], ['action', 'Planos de ação'],
 ];
 
-function projectLink(item) {
-  const page = { policy: 'policy', audit: 'audit', finding: 'audit', nist: 'nist' }[item.type];
-  if (item.type === 'action') return `#/${item.record.criterionId ? 'audit' : 'nist'}/${encodeURIComponent(item.id)}`;
-  return page ? `#/${page}/${encodeURIComponent(item.id)}` : item.href;
-}
-
 function traceItem(item, extra = '') {
   const name = item.type === 'nist' ? [item.record.category, item.title].filter(Boolean).join(' · ') : item.title;
   const source = item.type === 'action' ? (item.record.criterionId ? 'Auditoria' : 'NIST') : '';
-  return `<a class="link" href="${escape(projectLink(item))}"><span class="portfolio-trace-id"><code>${escape(item.id)}</code>
+  return `<a class="link" href="${escape(traceHref(item))}"><span class="portfolio-trace-id"><code>${escape(item.id)}</code>
     ${source ? `<span class="portfolio-action-origin">${source}</span>` : ''}${extra}</span><span>${escape(name)}</span></a>`;
 }
 
@@ -128,14 +125,68 @@ export function renderPortfolioTraceability(state) {
     <tbody role="rowgroup">${body}</tbody></table></div>` : '<div class="card-body"><p>As cadeias aparecem quando há riscos cadastrados.</p><a class="link" href="#/matriz">Consultar riscos corporativos</a></div>'}</section>`;
 }
 
-function projectCards(state) {
-  const report = state.documents.some(item => item.kind === 'project1-final');
-  return `<section class="study-stack" aria-labelledby="portfolio-projects"><h2 id="portfolio-projects">Os quatro projetos</h2>
-    <div class="study-card-grid">${portfolioProjects.map((project, index) => `<article class="card card-body portfolio-project">
-    <h3><a href="${project.href}" class="link"><span class="business-id">Projeto ${index + 1}</span> · ${project.title}</a></h3>
-    <p>${project.objective}</p><p class="muted">${project.method}</p><ul class="study-links">
-    ${[...project.links, ...(index === 0 && report ? [['Relatório final', '#/project1']] : [])].map(([label, target]) =>
-      `<li><a class="link" href="${target}">${label}</a></li>`).join('')}</ul></article>`).join('')}</div></section>`;
+const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatNumber = value => Number.isFinite(value) ? decimal.format(value) : '—';
+
+export function portfolioFacts(state) {
+  const criteria = state.settings?.criteria;
+  const assessed = (state.risks ?? []).map(risk => ({ risk, level: riskAssessment(risk, criteria) })).filter(item => item.level.score != null);
+  const top = [...assessed].sort((a, b) => b.level.score - a.level.score || String(a.risk.id).localeCompare(String(b.risk.id), 'pt-BR', { numeric: true }))[0] ?? null;
+  const catalog = state.phase1?.catalog ?? {};
+  const sections = catalog.policySections ?? [];
+  return {
+    assessed: assessed.length, critical: assessed.filter(item => item.level.key === 'critical').length, top,
+    audit: state.phase1?.metrics?.audit ?? {}, nist: state.phase1?.metrics?.nist ?? {},
+    controls: soaRows(state).length, sections: sections.length, proposals: sections.filter(section => section.proposal).length,
+    findings: (catalog.auditFindings ?? []).length,
+  };
+}
+
+// Os quatro números da primeira tela: [valor, rótulo, detalhe]. A SoA mostra controles mapeados, nunca implementados.
+export function portfolioHighlights(state, facts = portfolioFacts(state)) {
+  const { assessed, critical, top, audit, nist, controls } = facts;
+  return [
+    [String(assessed), assessed === 1 ? 'risco avaliado' : 'riscos avaliados',
+      [critical ? `${critical} ${critical === 1 ? 'crítico' : 'críticos'}` : '', top ? `maior: ${top.risk.id} (${top.level.score}/25)` : ''].filter(Boolean).join(' · ')],
+    [audit.rate == null ? '—' : `${formatNumber(audit.rate)}%`, 'de conformidade na amostra auditada',
+      audit.evaluated ? `${audit.conforming} de ${audit.evaluated} critérios avaliados` : 'sem critérios avaliados'],
+    [formatNumber(nist.gap), 'pontos de lacuna no NIST CSF 2.0', `perfil atual ${formatNumber(nist.current)} · alvo ${formatNumber(nist.target)}`],
+    [String(controls), 'controles do Anexo A mapeados', 'na Declaração de Aplicabilidade (SoA)'],
+  ];
+}
+
+// Resultado principal de cada projeto, na ordem de portfolioProjects.
+export function projectResults(state, facts = portfolioFacts(state)) {
+  const { assessed, top, sections, proposals, audit, findings, nist } = facts;
+  return [
+    `${assessed} riscos avaliados${top ? `; maior exposição: ${top.risk.id} (${top.level.score}/25 · ${top.level.label})` : ''}`,
+    `${sections} seções: ${sections - proposals} originais e ${proposals} propostas complementares`,
+    `${audit.rate == null ? 'Sem critérios avaliados' : `${formatNumber(audit.rate)}% de conformidade na amostra`}; ${findings} constatações`,
+    `Perfil atual ${formatNumber(nist.current)} → alvo ${formatNumber(nist.target)} (lacuna ${formatNumber(nist.gap)})`,
+  ];
+}
+
+// Primeira tela do Portfólio: nome e frase do site.config.json, aviso de simulação, números e os quatro projetos.
+function portfolioHero(state, { noticeInLayout, site = {} }) {
+  const facts = portfolioFacts(state);
+  const results = projectResults(state, facts);
+  const report = state.documents?.some(item => item.kind === 'project1-final');
+  const kpis = portfolioHighlights(state, facts).map(([value, label, detail]) => `<li class="portfolio-kpi"><strong>${escape(value)}</strong>
+    <span>${escape(label)}</span>${detail ? `<small>${escape(detail)}</small>` : ''}</li>`).join('');
+  const cards = portfolioProjects.map((project, index) => {
+    const links = [...project.links, ...(index === 0 ? [['Ver matriz', '#/matriz']] : []), ...(index === 0 && report ? [['Relatório final', '#/project1']] : [])];
+    return `<article class="card portfolio-project-card"><p class="portfolio-project-number">Projeto ${index + 1}</p>
+      <h3><a class="link" href="${project.href}">${project.title}</a></h3><p>${project.objective}</p>
+      <p class="portfolio-project-result"><strong>${escape(results[index])}</strong></p>
+      <ul class="study-links">${links.map(([label, target]) => `<li><a class="link" href="${target}">${label}</a></li>`).join('')}</ul></article>`;
+  }).join('');
+  return `<section class="card portfolio-hero" aria-labelledby="portfolio-hero-title"><div class="portfolio-hero-intro">
+    <p class="eyebrow">Portfólio educacional de GRC</p>
+    <h2 id="portfolio-hero-title">${escape(site.publicName || 'Meu Portfólio GRC')}</h2>
+    ${site.tagline ? `<p class="portfolio-tagline">${escape(site.tagline)}</p>` : ''}
+    ${noticeInLayout ? '' : `<p class="notice portfolio-origin" data-tour-target="portfolio-seal">${escape(simulationNotice)}</p>`}</div>
+    <ul class="portfolio-kpis" aria-label="Números da simulação">${kpis}</ul>
+    <div class="portfolio-project-grid" aria-label="Os quatro projetos">${cards}</div></section>`;
 }
 
 function editPortfolio(document, profile, { field, icon }) {
@@ -181,28 +232,26 @@ function reflections(state, saved, profile, { status, btn }, presentationMode) {
   return content ? `<section class="card card-body portfolio-overview">${content}</section>` : '';
 }
 
-export function renderPortfolio(state, helpers, { guided = false, noticeInLayout = false } = {}) {
-  const { heading, btn, icon, matrix } = helpers;
+export function renderPortfolio(state, helpers, { guided = false, noticeInLayout = false, traceRisk = null, site = state.site ?? {} } = {}) {
+  const { heading, btn, icon } = helpers;
   const presentationMode = state.readOnly || guided;
   const document = presentationMode ? null : state.documents.find(item => item.kind === 'portfolio');
   const profile = presentationMode ? {} : state.settings.profile;
   const saved = document?.data ?? {};
   const presentation = saved.presentation || profile.presentation;
-  return heading('PORTFÓLIO', 'Meu Portfólio GRC', presentationMode ? 'Quatro projetos da empresa fictícia TechSecure.' : `${profile.name || state.user.name} · Portfólio educacional de GRC`,
+  return heading('PORTFÓLIO', 'Meu Portfólio GRC', 'Quatro projetos da empresa fictícia TechSecure.',
+    btn(icon('eye')+' Modo apresentação','presentation-open') +
     (presentationMode ? '' : '<a class="btn" href="/demo">Modo Demonstração</a>') +
     btn(icon('eye')+' Prévia','preview-report','data-kind="portfolio"') +
     `<div class="row wrap" data-tour-target="portfolio-exports">${portfolioExcelButton()}${exportButton('portfolio',guided ? 'Exportar PDF' : 'Exportar portfólio')}</div>`) +
-    `<div class="study-stack portfolio-page">${noticeInLayout?'':`<p class="notice portfolio-origin" data-tour-target="portfolio-seal">${escape(simulationNotice)}</p>`}
-    <section class="card card-body portfolio-overview"><div><h2>Apresentação do portfólio</h2>
-    ${presentation ? `<p class="portfolio-copy">${escape(presentation)}</p>` : '<p>Portfólio de aprendizagem em governança, riscos e compliance, com entregas dos quatro projetos da TechSecure.</p>'}
-    </div><div><h2>Contexto da TechSecure</h2><p>Empresa fictícia de tecnologia, com cerca de 250 colaboradores e sistemas que tratam informações internas e de clientes. A simulação cobre acessos, dados pessoais, continuidade, fornecedores e resposta a incidentes.</p></div>
+    `<div class="study-stack portfolio-page">${portfolioHero(state, { noticeInLayout, site })}
+    ${renderTraceSection(state, traceRisk)}
+    ${renderPortfolioTraceability(state)}
+    <section class="card card-body portfolio-overview"><div><h2>Contexto da TechSecure</h2><p>Empresa fictícia de tecnologia, com cerca de 250 colaboradores e sistemas que tratam informações internas e de clientes. A simulação cobre acessos, dados pessoais, continuidade, fornecedores e resposta a incidentes.</p></div>
     <div><h2>Metodologias e conhecimentos</h2><p>Matriz 5×5, PSI vinculada a riscos e controles ISO, auditoria baseada em evidências e análise de lacunas NIST CSF 2.0.</p>
     ${saved.methodologies ? `<p class="portfolio-copy">${escape(saved.methodologies)}</p>${codeNotes(saved.methodologies).map(note => `<p class="muted text-sm">${escape(note)}</p>`).join('')}` : ''}${saved.knowledge ? `<p class="portfolio-copy">${escape(saved.knowledge)}</p>` : ''}
-    <a class="link" href="#/dashboard">Ver indicadores no Dashboard Geral</a></div></section>
-    ${projectCards(state)}
-    ${matrix ? `<section class="card portfolio-risk-matrix"><div class="card-head"><h2>Matriz de riscos 5×5</h2></div>
-      <div class="card-body">${matrix()}</div></section>` : ''}
-    ${renderPortfolioTraceability(state)}
+    <a class="link" href="#/dashboard">Ver indicadores no Dashboard Geral</a></div>
+    ${presentation ? `<div><h2>Apresentação do portfólio</h2><p class="portfolio-copy">${escape(presentation)}</p></div>` : ''}</section>
     ${guided ? '' : projectNarrative(presentationMode)}${reflections(state, saved, profile, helpers, presentationMode)}
     ${presentationMode ? '' : editPortfolio(document, profile, helpers)+sharePanel(state.publicPortfolio, helpers)}</div>`;
 }

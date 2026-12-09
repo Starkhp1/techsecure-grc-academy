@@ -7,6 +7,7 @@ import {Store} from './src/store.mjs';
 import {Academy} from './src/service.mjs';
 import {installationId} from './src/installation.mjs';
 import {getSession,createSession,createUser,passwordHash,passwordMatches} from './src/auth.mjs';
+import {readSiteInfo} from './src/site-config.mjs';
 import {check,AppError} from './src/domain.mjs';
 import {demoState,stateMeta} from './src/demo-state.mjs';
 import {listAuditEvidence,readAuditHistory} from './src/audit-project.mjs';
@@ -23,6 +24,9 @@ const demoPage=readFileSync(path.join(root,'web','index.html'),'utf8')
   <meta property="og:type" content="website">
   <meta property="og:title" content="Meu Portfólio GRC · TechSecure">
   <meta property="og:description" content="Projetos educacionais simulados de riscos, política, auditoria e NIST CSF 2.0.">`);
+// Nome e frase do site.config.json na demonstração, nas mesmas meta tags do site público (o estado não traz nome).
+const attribute=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+function demoPageWithSite(){const site=readSiteInfo();const tags=[site.publicName&&`<meta name="author" content="${attribute(site.publicName)}">`,site.tagline&&`<meta name="techsecure-tagline" content="${attribute(site.tagline)}">`].filter(Boolean).join('');return tags?demoPage.replace('<head>','<head>'+tags):demoPage}
 function historyCursor(params){
  const cursor=params.get('cursor');
  check(cursor===null||(/^[1-9]\d{0,15}$/.test(cursor)&&Number.isSafeInteger(Number(cursor))),'Cursor de histórico inválido.');
@@ -49,7 +53,7 @@ export const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.
  '/study.js':'study.js','/study.css':'study.css','/interviews.js':'interviews.js','/portfolio.js':'portfolio.js','/navigation.js':'navigation.js',
  '/export-data.js':'export-data.js','/export-office.js':'export-office.js','/export-xlsx.js':'export-xlsx.js',
  '/export-docx.js':'export-docx.js','/export-report.js':'export-report.js','/export-pdf.js':'export-pdf.js','/export-ui.js':'export-ui.js',
- '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/change-groups.js':'change-groups.js','/term-hints.js':'term-hints.js','/display-ids.js':'display-ids.js','/policy-document.js':'policy-document.js','/soa.js':'soa.js','/audit-rules.js':'audit-rules.js','/boot-guard.js':'boot-guard.js','/src/policy-proposals.mjs':'../src/policy-proposals.mjs','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/src/trace-links.mjs':'../src/trace-links.mjs','/src/study-links.mjs':'../src/study-links.mjs','/related-actions.js':'related-actions.js','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
+ '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/change-groups.js':'change-groups.js','/term-hints.js':'term-hints.js','/display-ids.js':'display-ids.js','/policy-document.js':'policy-document.js','/soa.js':'soa.js','/audit-rules.js':'audit-rules.js','/boot-guard.js':'boot-guard.js','/theme-init.js':'theme-init.js','/trace-diagram.js':'trace-diagram.js','/presentation.js':'presentation.js','/presentation.css':'presentation.css','/src/policy-proposals.mjs':'../src/policy-proposals.mjs','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/src/trace-links.mjs':'../src/trace-links.mjs','/src/study-links.mjs':'../src/study-links.mjs','/related-actions.js':'related-actions.js','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
  '/tour.css':'tour.css','/tour-presentation.js':'tour-presentation.js','/tour-features.js':'tour-features.js','/tour-features.css':'tour-features.css',
  '/guided-lesson.js':'guided-lesson.js','/guided-lesson.css':'guided-lesson.css',
  '/export-xlsx-data.js':'export-xlsx-data.js','/export-xlsx-layout.js':'export-xlsx-layout.js','/export-xlsx-package.js':'export-xlsx-package.js',
@@ -108,7 +112,7 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
    if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'A demonstração é somente leitura.'},{Allow:'GET, HEAD'});
    if(url.pathname==='/demo/api/state')return send(res,200,{...publicSimulation,...readTourCatalog(store),
     guidedLesson:readGuidedLesson(store),guidedLessonValues:guidedLessonValues(publicSimulation,publicSimulation.tourValues)});
-   if(url.pathname==='/demo'||url.pathname==='/demo/')return send(res,200,demoPage,{'Content-Type':'text/html; charset=utf-8'});
+   if(url.pathname==='/demo'||url.pathname==='/demo/')return send(res,200,demoPageWithSite(),{'Content-Type':'text/html; charset=utf-8'});
    throw new AppError('Página da demonstração não encontrada.',404);
   }
   if(url.pathname.startsWith('/share/')&&['GET','HEAD'].includes(req.method)){

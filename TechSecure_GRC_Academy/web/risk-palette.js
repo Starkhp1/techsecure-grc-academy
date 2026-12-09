@@ -8,6 +8,18 @@ const bands = {
   unknown: { light:'#E4EBF1', strong:'#D3DEE7', mark:'○' },
 };
 
+// Rampa do tema escuro (MODERNIZAÇÃO 1.3): tons profundos com texto claro, contraste de pelo menos 5,2:1 em todas
+// as faixas. Só a tela usa esta rampa; Excel, PDF e DOCX continuam com a rampa clara, que é a de impressão.
+const darkBands = {
+  low: { light:'#257449', strong:'#17512F' },
+  moderate: { light:'#86620F', strong:'#634707' },
+  high: { light:'#A04A16', strong:'#7A330B' },
+  critical: { light:'#B0262E', strong:'#7A0F17' },
+  unknown: { light:'#3C4D5C', strong:'#2F3E4C' },
+};
+export const darkInk = '#F4F8FB';
+const darkEmptyBase = '#1B2D3C';
+
 const ink = '#141C29';
 const emptyBase = '#F3F6F9';
 const levels = [1, 2, 3, 4, 5];
@@ -34,8 +46,9 @@ function mix(first, second, weight) {
   return ('#'+channel(1)+channel(3)+channel(5)).toUpperCase();
 }
 
-export function riskBandTone(key, score, {empty=false} = {}) {
-  const {light,strong,mark,ink:foreground=ink,mutedBase=emptyBase,mutedMix=.55} = bands[key];
+export function riskBandTone(key, score, {empty=false,dark=false} = {}) {
+  const {light,strong,mark,ink:foreground=ink,mutedBase=emptyBase,mutedMix=.55} = dark
+    ? { ...bands[key], ...darkBands[key], ink:darkInk, mutedBase:darkEmptyBase, mutedMix:.55 } : bands[key];
   // Os critérios definem a faixa. A posição na rampa depende da pontuação e se mantém
   // entre as superfícies, inclusive quando os limites são editados na planilha.
   const [minimum,maximum] = toneLimits[key] ?? [1,25];
@@ -64,5 +77,9 @@ export function riskPaletteCss() {
     '--risk-'+key+'-soft:'+riskBandTone(key,score,{empty:true}).fill,
     '--risk-'+key+'-ink:'+ink,
   ]);
-  return ':root{'+['--risk-palette-ink:'+ink,...declarations].join(';')+'}';
+  const dark = riskLegend().map(({key,score})=>{
+    const soft = riskBandTone(key,score,{empty:true,dark:true}).fill;
+    return 'body.theme-dark .pill.'+key+',body.theme-dark .risk-cell.risk-'+key+'{background:'+soft+';color:'+darkInk+'}';
+  });
+  return ':root{'+['--risk-palette-ink:'+ink,...declarations].join(';')+'}'+dark.join('');
 }

@@ -1,6 +1,6 @@
 import { DEFAULT_CRITERIA, riskLevel } from '../src/grc-calculations.mjs';
 import { infoTipAttributes } from './interactions.js';
-import { riskColorNote, riskLegend, riskTone } from './risk-palette.js';
+import { darkInk, riskBandTone, riskColorNote, riskLegend, riskTone } from './risk-palette.js';
 
 const probabilities = ['Rara', 'Improvável', 'Possível', 'Provável', 'Quase certa'];
 const impacts = ['Insignificante', 'Menor', 'Moderado', 'Maior', 'Severo'];
@@ -117,6 +117,8 @@ function renderCell(cell, settings) {
   const active = cell === selected;
   const tone = riskTone(score, criteria, { empty: !count });
   const subdued = riskTone(score, criteria, { empty: true });
+  const toneDark = riskTone(score, criteria, { empty: !count, dark: true });
+  const subduedDark = riskTone(score, criteria, { empty: true, dark: true });
   const link = href(active ? { mode } : { probability, impact, mode });
   const tip = {
     title: `${formula(cell)} · ${label}`,
@@ -130,7 +132,7 @@ function renderCell(cell, settings) {
   if (count > 2) chips.push(`<a class="rm-chip rm-chip-more" data-matrix-overflow href="${escape(href(context))}" aria-label="Ver todos os ${count} riscos nesta célula">+${count - 2}</a>`);
   return `<div class="grc-matrix-cell grc-risk-${key}${!count ? ' rm-empty' : ''}${active ? ' rm-selected' : ''}${risks.some(risk => risk.id === selectedRisk) ? ' rm-risk-highlight' : ''}"
     data-matrix-cell data-p="${probability}" data-i="${impact}" data-level="${score}" data-band="${key}" data-zone="${zoneEdges(cell, byPosition)}"${risks.some(risk => risk.id === 'R-02') ? ' data-tour-target="risk-sample"' : ''}
-    data-matrix-summary="${escape(`${formula(cell)} · ${label} · ${countText(count)}`)}" style="--rm-fill:${tone.fill};--rm-ink:${tone.ink};--rm-solid:${tone.solid};--rm-muted:${subdued.fill}">
+    data-matrix-summary="${escape(`${formula(cell)} · ${label} · ${countText(count)}`)}" style="--rm-fill-l:${tone.fill};--rm-ink-l:${tone.ink};--rm-solid-l:${tone.solid};--rm-muted-l:${subdued.fill};--rm-fill-d:${toneDark.fill};--rm-ink-d:${toneDark.ink};--rm-solid-d:${toneDark.solid};--rm-muted-d:${subduedDark.fill}">
     <a href="${escape(link)}" class="grc-matrix-link" data-matrix-trigger data-p="${probability}" data-i="${impact}"
       tabindex="${cell === firstFocus ? '0' : '-1'}" aria-label="Probabilidade ${probability}, impacto ${impact}, nível ${score}, ${label}, ${countText(count)}"
       aria-expanded="${active}"${active ? ' aria-current="location"' : ''} ${tipAttrs(tip)}>
@@ -182,12 +184,15 @@ function comparisonVectors(comparisons) {
 function legend(bands, cells) {
   return `<div class="rm-legend-wrap" data-tour-target="risk-legend"><ul class="rm-legend" aria-label="Faixas de criticidade">${bands.map(({ key, label, min, max, fill, ink, mark, samples }) => {
     const validScores = new Set(cells.filter(cell => cell.key === key).map(cell => cell.score));
-    const tones = samples.filter(sample => validScores.has(sample.score)).map(sample => sample.fill);
+    const valid = samples.filter(sample => validScores.has(sample.score));
+    const tones = valid.map(sample => sample.fill);
     const stops = tones.length ? tones : [fill];
-    const gradient = stops.length > 1 ? `background-image:linear-gradient(90deg, ${stops.join(',')});` : '';
+    const darkStops = (valid.length ? valid : samples.slice(0, 1)).map(sample => riskBandTone(key, sample.score, { dark: true }).fill);
+    const ramp = list => list.length > 1 ? `linear-gradient(90deg, ${list.join(',')})` : 'none';
+    const gradient = `--rm-swatch-l:${stops[0]};--rm-swatch-img-l:${ramp(stops)};--rm-swatch-ink-l:${ink};--rm-swatch-d:${darkStops[0]};--rm-swatch-img-d:${ramp(darkStops)};--rm-swatch-ink-d:${darkInk};`;
     const range = `${min}–${max}`;
     return `<li data-matrix-legend-entry data-matrix-band="${key}" data-band="${key}" data-label="${label}" data-range="${range}" data-matrix-label="${label}" data-matrix-range="${range}">
-      <span data-matrix-swatch data-matrix-swatches="${stops.join(',')}" class="rm-legend-mark" style="background-color:${stops[0]};color:${ink};${gradient}" aria-hidden="true">${mark}</span>
+      <span data-matrix-swatch data-matrix-swatches="${stops.join(',')}" data-matrix-swatches-dark="${darkStops.join(',')}" class="rm-legend-mark" style="${gradient}" aria-hidden="true">${mark}</span>
       <span>${label} <strong>${range}</strong></span></li>`;
   }).join('')}</ul><p class="rm-color-note" data-matrix-color-note>${riskColorNote}</p></div>`;
 }

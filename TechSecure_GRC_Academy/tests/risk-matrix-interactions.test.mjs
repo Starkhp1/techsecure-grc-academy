@@ -62,7 +62,11 @@ test('A matriz se adapta a quatro larguras e preserva seleção, teclado, toque 
         page.on('request',request=>{if(request.method()!=='GET')writes.push(request.method());});
         await page.goto(url+'/#/portfolio');
         const matrix = page.locator('[data-risk-matrix]');
-        for (const [route,heading] of [['portfolio','Meu Portfólio GRC'],['dashboard','Dashboard geral']]) {
+        // Bloco M1: o Portfólio não repete a matriz; o cartão do Projeto 1 leva a ela.
+        await page.getByRole('heading',{name:'Meu Portfólio GRC',exact:true}).waitFor();
+        assert.equal(await matrix.count(),0);
+        assert.equal(await page.locator('.portfolio-project-card a[href="#/matriz"]',{hasText:'Ver matriz'}).count(),1);
+        for (const [route,heading] of [['dashboard','Dashboard geral']]) {
           await page.evaluate(route=>location.hash='#/'+route,route);
           await page.getByRole('heading',{name:heading,exact:true}).waitFor();
           assert.equal(await matrix.count(),1);
