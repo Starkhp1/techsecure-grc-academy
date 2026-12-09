@@ -45,7 +45,8 @@ export function localApprovals(dataDir) {
 
 export function writePublicLinks(approvals, file = publicLinksFile) {
   const content = `${JSON.stringify({ descricao: description, vinculos: sorted(approvals.map(clean).filter(Boolean)) }, null, 2)}\n`;
-  const previous = existsSync(file) ? readFileSync(file, 'utf8') : null;
+  // O git pode trocar LF por CRLF no Windows: a comparação ignora o tipo de quebra de linha.
+  const previous = existsSync(file) ? readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : null;
   if (previous === content) return false;
   writeFileSync(file, content);
   return true;
