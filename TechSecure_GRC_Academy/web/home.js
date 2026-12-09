@@ -2,7 +2,7 @@
 // links profissionais do site.config.json, postura de risco e os quatro projetos. Tudo vem do dataset carregado.
 import { projectResults } from './project-about.js';
 import { riskRelationGroups } from './risk-relations.js';
-import { plural } from './text-format.js';
+import { conformityText, plural } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -42,7 +42,7 @@ function posture(state) {
   const cards = [
     ['Riscos avaliados', String(risks.assessed), risks.levels.join(' · '), '#/matriz'],
     risks.top ? ['Maior risco', `${risks.top.level.score}/25`, `${risks.top.risk.id} · ${risks.top.level.label}`, '#/risk/' + encodeURIComponent(risks.top.risk.id)] : null,
-    audit ? ['Conformidade na auditoria', audit.rate, `${audit.conforming} de ${audit.evaluated} critérios avaliados`, '#/audit'] : null,
+    audit ? ['Conformidade na auditoria', audit.rate, conformityText(audit.conforming, audit.evaluated), '#/audit'] : null,
     nist ? ['Maturidade NIST CSF 2.0', nist.current, `perfil-alvo ${nist.target} · lacuna ${nist.gap}`, '#/nist'] : null,
   ].filter(Boolean);
   return `<section aria-labelledby="home-posture-title"><h2 id="home-posture-title" class="home-section-title">Postura de risco da TechSecure</h2>

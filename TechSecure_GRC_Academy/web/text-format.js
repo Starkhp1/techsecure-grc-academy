@@ -11,6 +11,10 @@ export function plural(count, singular, pluralForm = singular + 's') {
 export const pluralWord = (count, singular, pluralForm = singular + 's') =>
   Math.abs(Number(count) || 0) === 1 ? singular : pluralForm;
 
+// Conformidade da auditoria: "2 conformes de 11 critérios avaliados" (o primeiro número é o de conformes).
+export const conformityText = (conforming, evaluated) =>
+  `${Number(conforming) || 0} ${pluralWord(conforming, 'conforme', 'conformes')} de ${plural(evaluated, 'critério avaliado', 'critérios avaliados')}`;
+
 // "2026-12-11" → "11/12/2026". Outros valores (já formatados, vazios ou livres) voltam como vieram.
 export function displayDay(value) {
   const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());

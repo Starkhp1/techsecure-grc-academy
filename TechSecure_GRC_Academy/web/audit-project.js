@@ -1,6 +1,6 @@
 import { infoTipButton, interactionRecordHref } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
-import { plural, pluralWord } from './text-format.js';
+import { conformityText, plural, pluralWord } from './text-format.js';
 import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
 import { actionDeadline, actionDeadlineState, allRisksText, auditBaseDate, auditReferenceDate, priorityLabel, priorityNote, transversalControl, transversalControls } from './audit-rules.js';
 import { displayDay } from './text-format.js';
@@ -80,7 +80,7 @@ export function renderAuditMetrics(metrics) {
     description: 'Somente os resultados Conforme e Não conforme entram no denominador. Itens não avaliados ou não aplicáveis ficam fora do cálculo.',
   }, 'term-tip stat-label');
   return `<div class="stats audit-metrics" data-tour-target="audit-metrics">
-    <div class="card stat" data-tour-target="audit-rate">${tip}<div class="stat-value">${percentage}</div><div class="stat-detail">${metrics.conforming} de ${metrics.evaluated} ${pluralWord(metrics.evaluated, 'item avaliado', 'itens avaliados')}</div></div>
+    <div class="card stat" data-tour-target="audit-rate">${tip}<div class="stat-value">${percentage}</div><div class="stat-detail">${conformityText(metrics.conforming, metrics.evaluated)}</div></div>
     <div class="card stat"><div class="stat-label">Critérios da amostra</div><div class="stat-value">${metrics.total}</div><div class="stat-detail">${metrics.evaluated} com resultado conclusivo</div></div>
     <div class="card stat"><div class="stat-label">Não conformes</div><div class="stat-value">${metrics.nonconforming}</div><div class="stat-detail"><span data-tour-count>${metrics.conforming}</span> conformes</div></div>
     <div class="card stat"><div class="stat-label">Fora do cálculo</div><div class="stat-value">${metrics.notEvaluated + metrics.notApplicable}</div><div class="stat-detail"><span data-tour-count>${metrics.notEvaluated}</span> não avaliados · ${metrics.notApplicable} não aplicáveis</div></div>

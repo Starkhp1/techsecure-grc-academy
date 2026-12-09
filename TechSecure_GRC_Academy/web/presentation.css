@@ -81,3 +81,16 @@ body.presentation-open { overflow: hidden; }
   .presentation-facts div { grid-template-columns: 1fr; gap: 4px; }
   .presentation-nav { flex-wrap: wrap; }
 }
+
+/* Slide de rastreabilidade: o diagrama ocupa a largura e a altura da tela, com letra maior. */
+.presentation-slide-wide { width: min(1680px, 100%); }
+.presentation-slide-wide .trace-flow { gap: clamp(16px, 2vw, 34px); }
+.presentation-slide-wide .trace-stage { padding: clamp(14px, 1.4vw, 24px); gap: 12px; min-height: clamp(220px, 46vh, 520px); border-radius: 14px; }
+.presentation-slide-wide .trace-stage + .trace-stage::before { inset-inline-start: calc(-1 * clamp(14px, 1.6vw, 28px)); top: 22px; font-size: clamp(16px, 1.6vw, 24px); }
+.presentation-slide-wide .trace-stage h3 { font-size: clamp(12px, 1vw, 15px); }
+.presentation-slide-wide .trace-stage ul { gap: 12px; }
+.presentation-slide-wide .trace-node { font-size: clamp(13px, 1.25vw, 19px); line-height: 1.4; }
+.presentation-slide-wide .trace-empty, .presentation-slide-wide .trace-note { font-size: clamp(12px, 1vw, 16px); }
+@media (max-width: 1180px) { .presentation-slide-wide .trace-stage { min-height: 0; } }
+.trace-node .portfolio-action-origin { justify-self: start; }
+.presentation-slide-wide .portfolio-action-origin { font-size: clamp(11px, .9vw, 14px); padding: 1px 6px; }

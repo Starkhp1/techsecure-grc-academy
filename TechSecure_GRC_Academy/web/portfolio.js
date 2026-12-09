@@ -6,7 +6,7 @@ import { simulationNotice } from './export-data.js';
 import { renderTraceSection, traceHref } from './trace-diagram.js';
 import { riskAssessment } from '../src/grc-calculations.mjs';
 import { soaRows } from './soa.js';
-import { codeNotes } from './text-format.js';
+import { codeNotes, conformityText } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -149,7 +149,7 @@ export function portfolioHighlights(state, facts = portfolioFacts(state)) {
     [String(assessed), assessed === 1 ? 'risco avaliado' : 'riscos avaliados',
       [critical ? `${critical} ${critical === 1 ? 'crítico' : 'críticos'}` : '', top ? `maior: ${top.risk.id} (${top.level.score}/25)` : ''].filter(Boolean).join(' · ')],
     [audit.rate == null ? '—' : `${formatNumber(audit.rate)}%`, 'de conformidade na amostra auditada',
-      audit.evaluated ? `${audit.conforming} de ${audit.evaluated} critérios avaliados` : 'sem critérios avaliados'],
+      audit.evaluated ? conformityText(audit.conforming, audit.evaluated) : 'sem critérios avaliados'],
     [formatNumber(nist.gap), 'pontos de lacuna no NIST CSF 2.0', `perfil atual ${formatNumber(nist.current)} · alvo ${formatNumber(nist.target)}`],
     [String(controls), 'controles do Anexo A mapeados', 'na Declaração de Aplicabilidade (SoA)'],
   ];

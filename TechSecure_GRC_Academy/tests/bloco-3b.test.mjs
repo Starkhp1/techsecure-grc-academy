@@ -63,7 +63,7 @@ test('Sobre este projeto: mesmo modelo nos quatro projetos, números dos dados, 
     const expected = {
       matriz: ['R-02 = 20/25', '10 riscos avaliados', '9 Altos · 1 Crítico', '10 planos de tratamento'],
       policy: ['20 seções', '13 originais e 7 propostas complementares', '10 de 10', '31 controles', '14 nas seções originais'],
-      audit: ['18,18%', '2 de 11 critérios avaliados', '9 constatações', '3 não conformidades formais', '9 ações corretivas'],
+      audit: ['18,18%', '2 conformes de 11 critérios avaliados', '9 constatações', '3 não conformidades formais', '9 ações corretivas'],
       nist: ['0,67 → 3,08', '2,42', 'RS · Respond', '12 ações'],
     };
     const chapters = { matriz: 'matriz-de-riscos', policy: 'politica-de-seguranca', audit: 'auditoria-iso', nist: 'nist' };
@@ -116,7 +116,7 @@ test('Início: apresentação, atalhos, links do site.config.json, postura de ri
   assert.doesNotMatch(html, /currículo/i, 'Sem resumeFile, o botão do currículo fica oculto.');
   assert.match(html, /href="https:\/\/github\.com\/Starkhp1" target="_blank" rel="noopener noreferrer">GitHub ↗/);
   assert.doesNotMatch(html, /LinkedIn/, 'LinkedIn vazio fica oculto.');
-  for (const value of ['10', '20/25', 'R-02 · Crítico', '18,18%', '2 de 11 critérios avaliados', '0,67', 'perfil-alvo 3,08 · lacuna 2,42']) {
+  for (const value of ['10', '20/25', 'R-02 · Crítico', '18,18%', '2 conformes de 11 critérios avaliados', '0,67', 'perfil-alvo 3,08 · lacuna 2,42']) {
     assert.ok(text.includes(value), value);
   }
   assert.equal((html.match(/class="card home-project"/g) || []).length, 4);

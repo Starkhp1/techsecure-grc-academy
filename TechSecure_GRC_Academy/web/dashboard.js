@@ -3,7 +3,7 @@ import { renderActionEvolution, renderCountBars, renderWeeklyIndicators } from '
 import { gridFilterHref, rowsToCsv } from './data-grid.js';
 import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { nistFunctionLabel } from './nist-labels.js';
-import { plural, pluralWord } from './text-format.js';
+import { conformityText, plural, pluralWord } from './text-format.js';
 import { overduePlans } from './plan-deadlines.js';
 import { overdueActions } from './audit-rules.js';
 import { divergentActionWarnings, traceSuggestions } from '../src/trace-links.mjs';
@@ -211,7 +211,7 @@ function indicators(state) {
       `${audit.controls.evaluated} de ${plural(audit.controls.count, 'controle do Anexo A', 'controles do Anexo A')}`, '#/audit',
       'Critério é cada item do checklist da auditoria; conclusivo é o critério com resultado Conforme ou Não conforme. Um critério pode verificar mais de um controle do Anexo A da ISO/IEC 27001, por isso a contagem de controles é diferente.'],
     ['Conformidade da amostra', results.rate == null ? '—' : `${number.format(results.rate)}%`, '#/audit',
-      `${results.conforming} de ${results.evaluated} avaliados`, auditFilter('Conforme'),
+      conformityText(results.conforming, results.evaluated), auditFilter('Conforme'),
       'Conformes ÷ itens com resultado conclusivo × 100. Não representa certificação ISO 27001.'],
     ['Não conformidades', results.nonconforming, auditFilter('Não conforme'),
       plural(audit.findings, 'constatação vinculada', 'constatações vinculadas'), '#/audit?view=constatacoes',

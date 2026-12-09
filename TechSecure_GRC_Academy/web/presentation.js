@@ -25,7 +25,7 @@ export function presentationSlides(state, site = state.site ?? {}) {
     <div><dt>Método</dt><dd>${escape(project.method)}</dd></div>
     <div><dt>Resultado</dt><dd><strong>${escape(results[index])}</strong></dd></div></dl>
     <p class="presentation-lead">${escape(project.summary)}</p>` }));
-  const trace = { title: 'Rastreabilidade', html: `<p class="presentation-eyebrow">Rastreabilidade</p>
+  const trace = { title: 'Rastreabilidade', wide: true, html: `<p class="presentation-eyebrow">Rastreabilidade</p>
     <h2>Um risco, quatro projetos${riskId ? `: ${escape(riskId)}` : ''}</h2>${riskId ? traceDiagram(state, riskId, { interactive: false }) : ''}` };
   const closing = { title: 'Encerramento', html: `<p class="presentation-eyebrow">Para explorar</p><h2>Obrigado</h2>
     <ul class="presentation-list"><li>Dashboard, os quatro projetos e o mapa de rastreabilidade estão no menu lateral.</li>
@@ -61,7 +61,7 @@ export function openPresentation(state, trigger, site = state.site ?? {}) {
   let index = 0;
   const paint = keep => {
     const slide = slides[index];
-    overlay.innerHTML = `<div class="presentation-stage"><section class="presentation-slide" data-presentation-slide="${index + 1}"
+    overlay.innerHTML = `<div class="presentation-stage"><section class="presentation-slide${slide.wide ? ' presentation-slide-wide' : ''}" data-presentation-slide="${index + 1}"
       aria-roledescription="slide" aria-label="${escape(`${index + 1} de ${slides.length}: ${slide.title}`)}">${slide.html}</section></div>
       <nav class="presentation-nav" aria-label="Navegação dos slides">
       <button type="button" class="btn" data-presentation="prev"${index === 0 ? ' disabled' : ''}>← Anterior</button>

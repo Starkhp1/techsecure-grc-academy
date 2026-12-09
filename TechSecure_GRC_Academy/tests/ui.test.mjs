@@ -55,7 +55,7 @@ test('A auditoria abre plano, checklist completo, evidências, constatações, a
  try{
   const overview=context.testUI.render('#/audit');
   assert.match(overview,/18,18%/);
-  assert.match(overview,/2 de 11 itens avaliados/);
+  assert.match(overview,/2 conformes de 11 critérios avaliados/);
   assert.match(overview,/não representa certificação ISO 27001/);
   const plan=context.testUI.render('#/audit?view=plano');
   assert.match(plan,/Planejamento da auditoria/);

@@ -31,7 +31,14 @@ function node(item, interactive) {
   return `<li>${interactive ? `<a class="trace-node" href="${escape(traceHref(item))}">${body}</a>` : `<span class="trace-node">${body}</span>`}</li>`;
 }
 
+// Plano de tratamento do Projeto 1 (origem "Tratamento"), aberto na ficha do risco, onde os planos são exibidos.
+function planNode(plan, riskId, interactive) {
+  const body = `<span class="portfolio-action-origin">Tratamento</span><span>${escape(plan.title || 'Plano de tratamento')}</span>${plan.status ? `<small class="muted">${escape(plan.status)}</small>` : ''}`;
+  return `<li>${interactive ? `<a class="trace-node" href="#/risk/${encodeURIComponent(riskId)}">${body}</a>` : `<span class="trace-node">${body}</span>`}</li>`;
+}
+
 // Cadeia de um risco. interactive=false: sem links (modo apresentação, para não navegar por baixo da camada).
+// A etapa "Planos de ação" reúne o plano de tratamento do risco (Projeto 1) e as ações de auditoria e NIST.
 export function traceDiagram(state, riskId, { interactive = true } = {}) {
   const risk = (state.risks ?? []).find(item => item.id === riskId);
   if (!risk) return '<p class="muted">Nenhum risco cadastrado para mostrar a cadeia.</p>';
@@ -42,12 +49,15 @@ export function traceDiagram(state, riskId, { interactive = true } = {}) {
   const level = riskAssessment(risk, state.settings?.criteria);
   const levelText = level.score == null ? 'Sem nível calculado' : `${level.score}/25 · ${level.label}`;
   const riskBody = `<code>${escape(risk.id)}</code><span>${escape(risk.name)}</span><span class="pill ${escape(level.key)}">${escape(levelText)}</span>`;
+  const plans = (state.plans ?? []).filter(plan => plan.riskId === riskId);
   const stages = traceStages.map(([key, label]) => {
     const items = groups[key] ?? [];
+    const extra = key === 'action' ? plans.map(plan => planNode(plan, riskId, interactive)) : [];
     const note = key === 'audit' && items.length && gaps.findings ? `<p class="trace-note muted">${escape(gaps.findings)}</p>` : '';
-    const body = items.length ? `<ul>${items.map(item => node(item, interactive)).join('')}</ul>${note}`
+    const filled = items.length + extra.length;
+    const body = filled ? `<ul>${extra.join('')}${items.map(item => node(item, interactive)).join('')}</ul>${note}`
       : `<p class="trace-empty"><span class="pill unknown">Sem vínculo</span>${reasons[key] ? `<span class="muted">${escape(reasons[key])}</span>` : ''}</p>`;
-    return `<li class="trace-stage${items.length ? '' : ' trace-stage-empty'}" data-trace-stage="${key}"><h3>${label}</h3>${body}</li>`;
+    return `<li class="trace-stage${filled ? '' : ' trace-stage-empty'}" data-trace-stage="${key}"><h3>${label}</h3>${body}</li>`;
   });
   return `<ol class="trace-flow" aria-label="${escape(`Cadeia de rastreabilidade do ${risk.id}`)}">
     <li class="trace-stage trace-stage-risk" data-trace-stage="risk"><h3>Risco</h3>${interactive

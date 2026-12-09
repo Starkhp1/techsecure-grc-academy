@@ -64,6 +64,7 @@ test('Primeira tela: quatro números calculados, SoA como "mapeados", quatro pro
   assert.deepEqual(highlights.map(([value]) => value), ['10', '18,18%', '2,42', '31']);
   assert.deepEqual(highlights[3].slice(0, 2), ['31', 'controles do Anexo A mapeados']);
   assert.match(highlights[0][2], /1 crítico · maior: R-02 \(20\/25\)/);
+  assert.equal(highlights[1][2], '2 conformes de 11 critérios avaliados');
   assert.deepEqual(projectResults(state), [
     '10 riscos avaliados; maior exposição: R-02 (20/25 · Crítico)', '20 seções: 13 originais e 7 propostas complementares',
     '18,18% de conformidade na amostra; 9 constatações', 'Perfil atual 0,67 → alvo 3,08 (lacuna 2,42)',
@@ -92,10 +93,19 @@ test('Diagrama: mesma cadeia do mapa, as seis etapas sempre presentes e "Sem ví
   const r09 = traceDiagram(state, 'R-09');
   assert.equal((r09.match(/data-trace-stage=/g) ?? []).length, 6);
   assert.match(r09, /data-trace-stage="nist"><h3>NIST CSF 2\.0<\/h3><p class="trace-empty"><span class="pill unknown">Sem vínculo<\/span><span class="muted">Nenhuma das práticas/);
-  assert.match(r09, /data-trace-stage="action"><h3>Planos de ação<\/h3><p class="trace-empty"><span class="pill unknown">Sem vínculo<\/span><span class="muted">Sem ação corretiva: AUD-08 ficou Conforme\./);
+  // Ajuste do M1: a etapa de ações inclui o plano de tratamento do Projeto 1, com a origem de cada item.
+  const r09Plan = state.plans.find(plan => plan.riskId === 'R-09');
+  const r09Actions = r09.split('data-trace-stage="action"')[1];
+  assert.ok(r09Actions.includes('<span class="portfolio-action-origin">Tratamento</span>') && r09Actions.includes(r09Plan.title));
+  assert.doesNotMatch(r09Actions.split('</li></ol>')[0], /Sem vínculo/);
   assert.match(r09, /Sem constatação: AUD-08 ficou Conforme\./);
   assert.match(traceDiagram(state, 'R-01'), /data-trace-stage="audit"><h3>Auditoria e constatações<\/h3><p class="trace-empty"><span class="pill unknown">Sem vínculo<\/span><span class="muted">Nenhum critério da amostra/);
   assert.doesNotMatch(traceDiagram(state, 'R-02', { interactive: false }), /href=/);
+  const custom = clone(state);
+  custom.plans.find(plan => plan.riskId === 'R-02').title = 'Exigir MFA e governar exceções de acesso';
+  const r02Actions = traceDiagram(custom, 'R-02').split('data-trace-stage="action"')[1];
+  assert.deepEqual([...r02Actions.matchAll(/portfolio-action-origin">(\w+)</g)].map(match => match[1]), ['Tratamento', 'Auditoria', 'NIST']);
+  assert.match(r02Actions, /href="#\/risk\/R-02"><span class="portfolio-action-origin">Tratamento<\/span><span>Exigir MFA e governar exceções de acesso<\/span>/);
   const page = renderPortfolio(state, helpers, { traceRisk: 'R-05' });
   assert.match(page, /data-trace-diagram="R-05"/);
   assert.match(page, /data-action="trace-risk" data-id="R-05" aria-pressed="true"/);
@@ -112,6 +122,7 @@ test('Modo apresentação: sete slides com os mesmos números, aviso de simulaç
   assert.match(slides[0].html, /controles do Anexo A mapeados/);
   for (const index of [0, 6]) assert.match(slides[index].html, /Projeto educacional simulado/);
   assert.doesNotMatch(slides[5].html, /href=/);
+  assert.equal(slides[5].wide, true);
   assert.match(slides[6].html, /https:\/\/github\.com\/Starkhp1/);
 });
 

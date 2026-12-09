@@ -3,7 +3,7 @@
 // simulação; os números vêm do estado carregado (banco no modo Privado, seed oficial no modo Público).
 import { riskAssessment } from '../src/grc-calculations.mjs';
 import { nistFunctionLabel } from './nist-labels.js';
-import { plural } from './text-format.js';
+import { conformityText, plural } from './text-format.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -72,7 +72,7 @@ export function keyResults(state, project) {
         : 'do Anexo A da ISO/IEC 27001:2022 citados'],
     ],
     audit: audit ? [
-      [audit.rate, `de conformidade na amostra (${audit.conforming} de ${audit.evaluated} critérios avaliados)`],
+      [audit.rate, `de conformidade na amostra (${conformityText(audit.conforming, audit.evaluated)})`],
       [plural(audit.findings, 'constatação', 'constatações'), plural(audit.nonconformities, 'não conformidade formal', 'não conformidades formais')],
       [plural(audit.actions, 'ação corretiva', 'ações corretivas'), 'com responsável e prazo'],
     ] : [],
