@@ -213,6 +213,7 @@
 
 /* Textos longos quebram a linha; a dica do navegador mostra o texto completo. */
 .data-grid__table td.data-grid__long { white-space: normal; min-inline-size: 14rem; max-inline-size: 26rem; }
+.data-grid__table .business-id { white-space: nowrap; }
 
 /* Linha inteira clicável, com seta no fim. */
 .data-grid__row--link { cursor: pointer; }

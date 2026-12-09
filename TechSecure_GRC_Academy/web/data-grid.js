@@ -6,6 +6,8 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 const fold = value => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
 const valueAt = (column, row) => column.value ? column.value(row) : row[column.key];
+// Valor gravado de uma coluna editável: é o que o servidor confere como "anterior" (a exibição pode padronizar o texto).
+const storedValue = (column, row) => column.edit ? row[column.key] ?? null : valueAt(column, row);
 const labelFor = (column, value) => column.valueLabel?.(value) ?? value;
 const rowId = (config, row) => String(config.rowId ? config.rowId(row) : row.id);
 const gridId = id => `grade-${id}`;
@@ -107,12 +109,16 @@ function displayValue(column, row) {
   return column.render ? column.render(value, row) : textValue(value);
 }
 
+// Opções do editor: lista fixa ou função da linha (por exemplo, para manter um valor gravado fora da lista).
+const editorOptions = (editor, row) => typeof editor.options === 'function' ? editor.options(row) : editor.options;
+
 function editorMarkup(entry, column, id, value) {
   const editor = column.edit;
+  const row = entry.config.rows.find(item => rowId(entry.config, item) === id);
   const fieldAttrs = `data-grid-input="editor" data-grid-focus="editor" aria-label="${escapeHtml(`${column.label} · ${id}`)}" ${entry.busy ? 'disabled' : ''}`;
   let control;
   if (editor.type === 'select') {
-    control = `<select ${fieldAttrs}>${editor.options.map(option => {
+    control = `<select ${fieldAttrs}>${editorOptions(editor, row).map(option => {
       const [key, label] = Array.isArray(option) ? option : [option, option];
       return `<option value="${escapeHtml(key)}" ${String(key ?? '') === value ? 'selected' : ''}>${escapeHtml(label)}</option>`;
     }).join('')}</select>`;
@@ -300,7 +306,7 @@ function editValue(editor, raw, row, badInput) {
   } else if (editor.type === 'date') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return { error: 'Informe uma data válida.' };
   } else if (editor.type === 'select') {
-    const keys = editor.options.map(option => Array.isArray(option) ? option[0] : option);
+    const keys = editorOptions(editor, row).map(option => Array.isArray(option) ? option[0] : option);
     value = keys.find(key => String(key ?? '') === raw);
     if (value === undefined) return { error: 'Selecione uma das opções.' };
   } else if ((editor.required && !normalized) || (editor.minLength && normalized.length < editor.minLength)) {
@@ -348,7 +354,7 @@ async function persistChange(wrapper, entry, operation, change) {
   const row = entry.config.rows.find(item => rowId(entry.config, item) === id);
   const [previous, value] = operation === 'undo' ? [after, before] : [before, after];
   const focus = { key: operation === 'edit' ? cellFocus(id, key) : operation };
-  if (!column?.edit || !row || (column.edit.canEdit && !column.edit.canEdit(row)) || !Object.is(valueAt(column, row), previous)) {
+  if (!column?.edit || !row || (column.edit.canEdit && !column.edit.canEdit(row)) || !Object.is(storedValue(column, row), previous)) {
     Object.assign(entry, { message: 'O registro mudou. Recarregue os dados antes de editar.', error: true });
     repaint(wrapper, entry, focus);
     return;
@@ -396,7 +402,9 @@ export function dataGridCsv(id, clean = value => value) {
   const entry = entries.get(id);
   if (!entry) return '';
   const columns = visibleColumns(entry);
-  return rowsToCsv([columns.map(column => column.label), ...dataGridRows(id).map(row => columns.map(column => clean(valueAt(column, row), column.key)))]);
+  // column.csv monta o texto a partir de valores já filtrados (por exemplo, frases do sistema com IDs).
+  return rowsToCsv([columns.map(column => column.label), ...dataGridRows(id).map(row => columns.map(column =>
+    column.csv ? column.csv(row, clean) : clean(valueAt(column, row), column.key)))]);
 }
 
 async function downloadCsv(wrapper, entry) {
@@ -461,8 +469,10 @@ function onClick(event) {
       const id = control.closest('[data-grid-row]').dataset.gridRow;
       const row = entry.config.rows.find(item => rowId(entry.config, item) === id);
       const column = entry.config.columns.find(item => item.key === key);
-      const before = valueAt(column, row);
-      entry.editor = { id, key, before, raw: String(before ?? '') };
+      // "before" é o valor gravado (o servidor compara com ele); o editor abre com o valor exibido ou sugerido.
+      const before = storedValue(column, row);
+      const initial = column.edit?.initial ? column.edit.initial(row) : valueAt(column, row);
+      entry.editor = { id, key, before, raw: String(initial ?? '') };
       Object.assign(entry, { error: false, message: '' });
       focus = { key: 'editor' };
       break;

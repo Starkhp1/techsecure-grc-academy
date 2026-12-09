@@ -10,7 +10,7 @@ import { createApp } from '../server.mjs';
 import { createSession, createUser } from '../src/auth.mjs';
 import { DEFAULT_CRITERIA } from '../src/grc-calculations.mjs';
 import { publicDataset } from '../src/public-dataset.mjs';
-import { compareControlIds, renderSoaSummary, soaCounts, soaRows } from '../web/soa.js';
+import { compareControlIds, renderSoaSummary, soaCounts, soaJustification, soaRows } from '../web/soa.js';
 import { renderWorkspaceGrid } from '../web/grid-views.js';
 import { dataGridCsv } from '../web/data-grid.js';
 import { reservedText, shareableCell } from '../web/export-privacy.js';
@@ -42,8 +42,23 @@ test('SoA: um controle por linha, com o mesmo ID e o mesmo título do catálogo,
   assert.ok(byId['A.8.5'].riskIds.includes('R-02'));
   assert.deepEqual([byId['A.5.30'].situation, byId['A.5.30'].result, byId['A.5.30'].criterionIds], ['Pendente', 'Não avaliado', ['AUD-12']]);
   assert.deepEqual([byId['A.8.24'].situation, byId['A.8.24'].policyIds, byId['A.8.24'].riskIds], ['Proposto', ['PSI-17'], ['R-04']]);
-  assert.match(byId['A.8.24'].justification, /^Aplicável porque trata riscos do Projeto 1 e é previsto em proposta complementar da PSI\.$/);
+  // Justificativa gerada pelos vínculos de cada controle (riscos, critério e resultado, ação).
+  assert.equal(byId['A.8.8'].justification, 'Selecionado para tratar R-07; avaliado em AUD-05 (não conforme); ação AC-AUD-05');
+  assert.equal(byId['A.8.5'].justification, 'Selecionado para tratar R-02; avaliado em AUD-04 (não conforme); ação AC-AUD-04');
+  assert.equal(byId['A.6.3'].justification, 'Selecionado para tratar R-09; avaliado em AUD-08 (conforme)');
+  assert.equal(byId['A.5.30'].justification, 'Selecionado para tratar R-05; aguarda avaliação em AUD-12');
+  assert.equal(byId['A.8.24'].justification, 'Selecionado para tratar R-04; previsto na proposta complementar PSI-17');
+  assert.ok(new Set(rows.filter(row => row.situation === 'Simulado').map(row => row.justification)).size > 8, 'justificativas distintas');
   assert.deepEqual(state, before, 'a SoA não altera os dados');
+});
+
+test('SoA sem risco ligado cita a política; IDs passam pela verificação de privacidade', () => {
+  const state = clone(publicDataset());
+  state.phase1.links = state.phase1.links.filter(link => !(link.fromType === 'risk' && link.toType === 'policy' && link.toId === 'PSI-17'));
+  const row = soaRows(state).find(item => item.id === 'A.8.24');
+  assert.equal(row.justification, 'Selecionado por requisito da política (PSI-17)');
+  assert.equal(soaJustification(soaRows(publicDataset()).find(item => item.id === 'A.8.8'), id => id === 'R-07' ? 'X' : id),
+    'Selecionado para tratar X; avaliado em AUD-05 (não conforme); ação AC-AUD-05');
 });
 
 test('SoA acompanha o resultado gravado do critério: avaliar o AUD-12 torna o A.5.30 simulado', () => {
@@ -73,7 +88,8 @@ test('Aba SoA no Projeto 3, também no modo público, com grade, links e CSV sem
   renderWorkspaceGrid({ id: 'soa', label: 'SoA', state, query: new URLSearchParams() });
   const csv = dataGridCsv('soa', shareableCell(state, state));
   assert.ok(!csv.includes(reservedText), csv.split('\n').find(line => line.includes(reservedText)));
-  for (const text of ['A.8.24', 'Uso de criptografia', 'Proposto', 'Simulado', 'NC-01', 'CONST-01', 'R-02, R-06', 'Aplicável porque']) assert.ok(csv.includes(text), text);
+  for (const text of ['A.8.24', 'Uso de criptografia', 'Proposto', 'Simulado', 'NC-01', 'CONST-01', 'R-03, R-05',
+    'Selecionado para tratar R-07; avaliado em AUD-05 (não conforme); ação AC-AUD-05']) assert.ok(csv.includes(text), text);
   assert.match(renderSoaSummary(state), /data-infotip-glossary-id="soa"|glossary/);
 });
 
@@ -94,7 +110,7 @@ test('Excel da auditoria traz a aba "Aplicabilidade (SoA)" com os 31 controles e
   const parts = new Map(officeParts(Buffer.from(await workbookBlob(book, 'audit').arrayBuffer())));
   assert.match(parts.get('xl/workbook.xml'), /name="Aplicabilidade \(SoA\)"/);
   const xml = [...parts].filter(([name]) => name.startsWith('xl/')).map(([, value]) => value).join('');
-  for (const text of ['Tabela_P3_SoA', 'Uso de criptografia', 'Aplicável porque trata riscos do Projeto 1', 'Sem critério na amostra', 'CONST-01'])
+  for (const text of ['Tabela_P3_SoA', 'Uso de criptografia', 'Selecionado para tratar R-02; avaliado em AUD-04 (não conforme); ação AC-AUD-04', 'Sem critério na amostra', 'CONST-01'])
     assert.ok(xml.includes(text), text);
   const soaSheet = book.soa.map(row => JSON.stringify(row)).join('');
   assert.ok(!soaSheet.includes(reservedText));

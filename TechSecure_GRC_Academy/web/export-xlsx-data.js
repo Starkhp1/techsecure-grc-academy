@@ -2,7 +2,8 @@ import { buildShareableExportData, reservedText, shareableCell } from './export-
 import { policyComparisonState, policySectionState } from './policy-view.js';
 import { riskRelationGroups } from './risk-relations.js';
 import { unique } from './export-xlsx-layout.js';
-import { soaRows } from './soa.js';
+import { soaJustification, soaRows } from './soa.js';
+import { auditBaseDate } from './audit-rules.js';
 import { displayFindingId } from './display-ids.js';
 
 const historyFields = {
@@ -120,7 +121,8 @@ export function buildWorkbookData(state, reference, options) {
   data.audit.findings = data.audit.findings.map(item => ({ ...item, ...pickClean(clean,
     catalog.auditFindings?.find(finding => finding.id === item.id),'controlIds riskIds expectedEvidence result status actionId criterion') }));
   data.audit.actions = data.audit.actions.map(item => ({ ...item,
-    date:clean(catalog.auditActions?.find(action=>action.id===item.id)?.date,'date') }));
+    // Início = data da auditoria (modo Privado). No modo público fica vazio, e a planilha não calcula atraso.
+    date:clean(catalog.auditActions?.find(action=>action.id===item.id)?.date,'date') ?? (state.readOnly ? undefined : auditBaseDate(state)) }));
   const criterionIds = new Set(data.audit.criteria.map(item=>item.id));
   const evidenceDates = (state.auditEvidence ?? []).filter(item=>criterionIds.has(item.criterionId)).map(item=>clean(item.createdAt,'date'));
   data.audit.evidence = data.audit.evidence.map((item,index) => ({ ...item,
@@ -169,6 +171,7 @@ export function buildWorkbookData(state, reference, options) {
     policyReference:Object.fromEntries((canonical.policySections ?? []).map(section => [section.id,section.content])),
     controls:(catalog.isoControls ?? []).map(item => pickClean(clean,item,'id title origin')),
     soa:soaRows(state).map(row => ({ ...row, title:clean(row.title,'title'), riskIds:clean(row.riskIds,'riskIds'),
+      justification:soaJustification(row, id => clean(id,'id')),
       findingIds:row.findingIds.map(displayFindingId) })),
     glossary:(catalog.glossary ?? []).map(item => pickClean(clean,item,'id term shortDefinition techSecureExample origin')),
     portfolioModel:{ ...pickClean(clean,ref,'conclusions lessons origin') }, portfolioOrigins,

@@ -1,6 +1,7 @@
 import { auditMetrics, DEFAULT_CRITERIA, nistMetrics, riskAssessment } from '../src/grc-calculations.mjs';
 import { policySectionState } from './policy-view.js';
 import { nistLabels } from './nist-labels.js';
+import { actionDeadline, priorityLabel } from './audit-rules.js';
 
 export const simulationSeal = 'Projeto educacional simulado — TechSecure GRC Academy';
 export const simulationContext = 'Dados hipotéticos; não representa auditoria real, certificação nem experiência profissional.';
@@ -70,8 +71,9 @@ function auditRecords(state, catalog, selection) {
   const criteria = pick(catalog.auditCriteria ?? [], selection.auditCriteria ?? linked?.map(item => item.criterionId));
   const includes = new Set(criteria.map(item => item.id));
   return { plan: catalog.auditPlan?.[0], report: catalog.auditReport?.[0], criteria, metrics: auditMetrics(criteria),
-    findings: findings.filter(item => includes.has(item.criterionId)),
-    actions: actions.filter(item => includes.has(item.criterionId)),
+    // Prioridade sugerida pelo risco (quando não há prioridade gravada) e data-limite das ações (MELHORIAS 3.1 e 3.2).
+    findings: findings.filter(item => includes.has(item.criterionId)).map(item => ({ ...item, priority: priorityLabel(state, item) })),
+    actions: actions.filter(item => includes.has(item.criterionId)).map(item => ({ ...item, deadline: actionDeadline(state, item) })),
     evidence: (state.auditEvidence ?? []).filter(item => includes.has(item.criterionId)) };
 }
 

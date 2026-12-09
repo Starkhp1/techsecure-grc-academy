@@ -1,6 +1,7 @@
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
 import { buildExportData } from './export-data.js';
 import { soaFixedTexts } from './soa.js';
+import { suggestedPriorityPattern } from './audit-rules.js';
 
 export const reservedText = 'Conteúdo autoral reservado nesta exportação';
 export const exportPrivacyNote = 'As exportações mantêm os resultados, vínculos e versões. Textos livres, nomes de anexos e dados da conta ficam reservados.';
@@ -17,7 +18,7 @@ const fixedValues = [
   'low', 'moderate', 'high', 'critical', 'unknown',
   'Relatório final informado pelo participante — 18/11/2026',
   'Não avaliado. H-02 é uma hipótese didática e não constitui avaliação residual oficial.',
-  ...soaFixedTexts,
+  ...soaFixedTexts, 'Atrasado', 'No prazo', 'Sem prazo', 'Prioridade a definir', 'Não conformidade formal', 'Constatação',
 ];
 // Listas de IDs separadas por vírgula; cada ID passa pela mesma verificação.
 const idLists = new Set(['risks', 'riskIds', 'policyIds', 'criterionIds', 'findingIds']);
@@ -54,6 +55,12 @@ export function shareableCell(state, reference) {
     if (['id','riskId','riskIds','risks'].includes(key) && aliases.has(value)) return aliases.get(value);
     // IDs das constatações no formato gravado (CONST-AUD-01) e no exibido (CONST-01).
     if (['id','findingId','findingIds'].includes(key) && /^CONST-(?:AUD-)?(0[1-9]|1[0-2])$/.test(value)) return value;
+    // Prioridade sugerida pelo risco vinculado: texto do sistema com um ID de risco verificado.
+    const suggestion = key === 'priority' && suggestedPriorityPattern.exec(value);
+    if (suggestion) {
+      const riskId = clean(suggestion[2], 'riskId');
+      return riskId === reservedText ? reservedText : `${suggestion[1]} (sugerida pelo ${riskId})`;
+    }
     const delimiter = idLists.has(key) && value.includes(', ') ? ', ' : ' · ';
     if (['controls','category','functionCode',...idLists].includes(key) && value.includes(delimiter)) {
       const parts = value.split(delimiter).map(part => clean(part, key));
@@ -89,7 +96,7 @@ export function buildShareableExportData(state, reference, options) {
       report: audit.report && { sections: audit.report.sections.map(item => pick(item, 'id title content')) },
       criteria: audit.criteria.map(item => pick(item, 'id title controlIds status criterion question expectedEvidence presentedEvidence observations owner origin')),
       findings: audit.findings.map(item => pick(item, 'id criterionId title priority conclusion presentedEvidence correction correctiveAction owner dueDays origin')),
-      actions: audit.actions.map(item => pick(item, 'id title criterionId findingId responsible deadlineDays status expectedEvidence closingEvidence origin')),
+      actions: audit.actions.map(item => pick(item, 'id title criterionId findingId responsible deadlineDays deadline status expectedEvidence closingEvidence origin')),
       evidence: audit.evidence.map(item => pick(item, 'criterionId kind title description filename origin')),
     },
     nist: {

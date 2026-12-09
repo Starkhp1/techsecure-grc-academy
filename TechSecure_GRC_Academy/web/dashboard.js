@@ -5,6 +5,7 @@ import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { nistFunctionLabel } from './nist-labels.js';
 import { plural, pluralWord } from './text-format.js';
 import { overduePlans } from './plan-deadlines.js';
+import { overdueActions } from './audit-rules.js';
 import { changeEntities, groupChanges } from './change-groups.js';
 import { riskMatrixPosition } from './risk-matrix.js';
 
@@ -82,17 +83,42 @@ function chartCard(id, title, html, description = '') {
 
 // Modo Privado: as pendências que pedem ação agora, cada uma com o link para a lista já filtrada.
 // Só leitura dos dados exibidos; nada é gravado nem recalculado.
+// Riscos com plano concluído e sem avaliação residual registrada depois da conclusão (MELHORIAS 3.6).
+// A pendência é calculada: nada é gravado, e ela some quando a avaliação manual é registrada.
+export function residualReviews(state) {
+  const risks = new Map((state.risks ?? []).map(risk => [risk.id, risk]));
+  const pending = new Map();
+  for (const plan of state.plans ?? []) {
+    const risk = risks.get(plan.riskId);
+    if (plan.status !== 'Concluído' || !risk) continue;
+    const assessed = Date.parse(risk.residualAssessment?.assessedAt ?? '');
+    const concluded = Date.parse(plan.updatedAt ?? '');
+    if (Number.isNaN(assessed) || (!Number.isNaN(concluded) && assessed < concluded)) pending.set(risk.id, risk);
+  }
+  return [...pending.values()].sort((a, b) => String(a.id).localeCompare(String(b.id), 'pt-BR', { numeric: true }));
+}
+
 export function todoItems(state) {
   const overdue = overduePlans(state.plans ?? []);
+  const lateActions = overdueActions(state);
+  const reviews = residualReviews(state);
+  const reviewIds = new Set(reviews.map(risk => risk.id));
   const evaluated = new Set((state.evaluations ?? []).map(item => item.attemptId));
   const waiting = (state.attempts ?? []).filter(attempt => !evaluated.has(attempt.id));
-  const withoutResidual = (state.risks ?? []).filter(risk => riskMatrixPosition(risk) && !riskMatrixPosition(risk, 'residual'));
+  const withoutResidual = (state.risks ?? []).filter(risk => !reviewIds.has(risk.id) && riskMatrixPosition(risk) && !riskMatrixPosition(risk, 'residual'));
   const withoutPriority = (state.phase1?.catalog?.auditFindings ?? []).filter(finding => !String(finding.priority ?? '').trim());
   const ids = list => list.slice(0, 3).map(item => item.id).filter(Boolean);
   return [
     { key: 'overdue', count: overdue.length, label: plural(overdue.length, 'plano de tratamento com prazo vencido', 'planos de tratamento com prazo vencido'),
       detail: 'Prazo anterior a hoje e situação diferente de Concluído.', ids: [...new Set(overdue.map(plan => plan.riskId || plan.id))].slice(0, 3),
       href: gridFilterHref('#/plans', 'tratamento', { deadlineState: 'Atrasado' }), cta: 'Ver planos atrasados' },
+    { key: 'actions', count: lateActions.length, label: plural(lateActions.length, 'ação corretiva com prazo vencido', 'ações corretivas com prazo vencido'),
+      detail: 'Data-limite (data da auditoria + prazo em dias) anterior a hoje e ação não concluída.', ids: ids(lateActions),
+      href: gridFilterHref('#/audit?view=acoes', 'acoes', { deadlineState: 'Atrasado' }), cta: 'Ver ações atrasadas' },
+    { key: 'reassess', count: reviews.length,
+      label: reviews.length === 1 ? `Reavaliar residual do ${reviews[0].id}` : plural(reviews.length, 'risco com plano concluído para reavaliar o residual', 'riscos com plano concluído para reavaliar o residual'),
+      detail: 'O plano de tratamento foi concluído e o risco residual ainda não foi avaliado depois disso.', ids: ids(reviews),
+      href: reviews.length === 1 ? `#/risk/${encodeURIComponent(reviews[0].id)}` : '#/matriz?mode=residual', cta: 'Avaliar o residual' },
     { key: 'waiting', count: waiting.length, label: plural(waiting.length, 'tentativa aguardando correção', 'tentativas aguardando correção'),
       detail: 'Respostas enviadas que ainda não têm parecer registrado.', ids: [...new Set(waiting.map(item => item.riskId))].slice(0, 3),
       href: '#/history', cta: 'Ver tentativas' },
@@ -100,7 +126,7 @@ export function todoItems(state) {
       detail: 'Riscos com posição inerente na matriz e sem posição depois do tratamento.', ids: ids(withoutResidual),
       href: '#/matriz?mode=residual', cta: 'Abrir a matriz residual' },
     { key: 'priority', count: withoutPriority.length, label: plural(withoutPriority.length, 'constatação sem prioridade', 'constatações sem prioridade'),
-      detail: 'Constatações da auditoria ainda sem prioridade definida.', ids: ids(withoutPriority),
+      detail: 'Constatações sem prioridade gravada. A tabela sugere uma pelo risco vinculado; registre-a para que conte na postura.', ids: ids(withoutPriority),
       href: '#/audit?view=constatacoes', cta: 'Ver constatações' },
   ];
 }
@@ -112,7 +138,7 @@ function todoNow(state) {
     ? `<ul class="dashboard-todo-list">${open.map(item => `<li data-todo="${item.key}"><div><strong>${escape(item.label)}</strong>
       <p class="muted">${escape(item.detail)}${item.ids.length ? ` Primeiros: ${item.ids.map(id => `<span class="business-id">${escape(id)}</span>`).join(', ')}.` : ''}</p></div>
       <a class="btn small" href="${escape(item.href)}">${escape(item.cta)}</a></li>`).join('')}</ul>`
-    : '<p class="muted">Sem pendências nos quatro pontos acompanhados: planos atrasados, tentativas sem correção, riscos sem avaliação residual e constatações sem prioridade.</p>';
+    : '<p class="muted">Sem pendências nos pontos acompanhados: planos e ações corretivas atrasados, residual a reavaliar após plano concluído, tentativas sem correção, riscos sem avaliação residual e constatações sem prioridade.</p>';
   return `<section class="card dashboard-todo" data-dashboard-todo aria-labelledby="dashboard-todo"><div class="card-head"><h2 id="dashboard-todo">O que fazer agora</h2>
     ${open.length ? `<span class="muted tiny">${plural(open.reduce((sum, item) => sum + item.count, 0), 'pendência', 'pendências')}</span>` : ''}</div>
     <div class="card-body">${body}</div></section>`;

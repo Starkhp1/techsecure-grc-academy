@@ -74,7 +74,7 @@ function auditReport({ audit }) {
       return [`${item.id} · ${item.title} · ${finding?.id ?? 'Constatação não incluída no recorte'}`];
     }, 'O checklist no recorte exportado não contém critérios não conformes.')],
     ['10', records(actions, item => [heading(`${item.id} · ${item.title}`), ...facts([
-      ['Critério',item.criterionId],['Constatação',item.findingId],['Responsável',canonicalResponsible(item.responsible)],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],
+      ['Critério',item.criterionId],['Constatação',item.findingId],['Responsável',canonicalResponsible(item.responsible)],['Prazo',item.deadlineDays == null ? null : plural(item.deadlineDays, 'dia')],['Data-limite',item.deadline ? displayDay(item.deadline) : null],
       ['Situação',item.status],['Evidência esperada',item.expectedEvidence],['Evidência de encerramento',item.closingEvidence],['Origem',item.origin],
     ])], 'Nenhuma ação corretiva corresponde ao recorte exportado.')],
     ['11', [`${metrics.total === 1 ? 'Do' : 'Dos'} ${plural(metrics.total, 'critério')} no recorte, ${metrics.evaluated} têm resultado conclusivo e ${metrics.nonconforming} estão não conformes. A eficácia das ações requer verificação com evidência simulada.`]],

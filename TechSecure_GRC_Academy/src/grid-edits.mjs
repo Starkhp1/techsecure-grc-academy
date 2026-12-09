@@ -36,7 +36,7 @@ const fieldsByType = new Map([
     status: choices(['Conforme', 'Não conforme', 'Não avaliado', 'Não aplicável']),
     presentedEvidence: textOrNull, observations: textOrNull, owner
   }],
-  ['finding', { owner }],
+  ['finding', { owner, priority: choices(['Crítica', 'Alta', 'Média', 'Baixa']) }],
   ['action', {
     responsible: owner, deadlineDays: actionDeadline, closingEvidence: textOrNull,
     status: choices(['Pendente', 'Em andamento', 'Concluído mediante registro'])

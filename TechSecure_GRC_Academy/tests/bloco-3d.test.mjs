@@ -56,7 +56,7 @@ test('Modo Público: sem "Como explicar em entrevista", sem cartões de entrevis
     projects: { ...state.dashboard.projects, study: { percent: 0 } } } }), /Seu portfólio/);
 });
 
-test('O que fazer agora: quatro pendências contadas sem alterar dados e com link para a lista filtrada', () => {
+test('O que fazer agora: pendências contadas sem alterar dados e com link para a lista filtrada', () => {
   const state = {
     plans: [
       { id: 'p1', riskId: 'R-02', deadline: '2020-01-01', status: 'Pendente' },
@@ -71,11 +71,11 @@ test('O que fazer agora: quatro pendências contadas sem alterar dados e com lin
   const before = JSON.stringify(state);
   const items = todoItems(state);
   assert.deepEqual(items.map(item => [item.key, item.count, item.ids]), [
-    ['overdue', 1, ['R-02']], ['waiting', 1, ['R-07']], ['residual', 1, ['R-01']], ['priority', 1, ['NC-02']],
+    ['overdue', 1, ['R-02']], ['actions', 0, []], ['reassess', 0, []], ['waiting', 1, ['R-07']], ['residual', 1, ['R-01']], ['priority', 1, ['NC-02']],
   ]);
   assert.match(items[0].href, /^#\/plans\?/);
   assert.match(decodeURIComponent(items[0].href), /Atrasado/);
-  assert.equal(items[2].href, '#/matriz?mode=residual');
+  assert.equal(items.find(item => item.key === 'residual').href, '#/matriz?mode=residual');
   assert.equal(JSON.stringify(state), before);
 
   const reference = publicDataset();
@@ -87,8 +87,8 @@ test('O que fazer agora: quatro pendências contadas sem alterar dados e com lin
   assert.doesNotMatch(renderDashboard({ ...reference, readOnly: false }, { ...dashboardHelpers, guided: true }), /O que fazer agora/);
   // Sem pendência, o bloco explica o que foi verificado em vez de ficar vazio.
   const clean = renderDashboard({ ...reference, readOnly: false, risks: [], plans: [], attempts: [],
-    phase1: { ...reference.phase1, catalog: { ...reference.phase1.catalog, auditFindings: [] } } }, dashboardHelpers);
-  assert.match(visibleText(clean), /Sem pendências nos quatro pontos acompanhados/);
+    phase1: { ...reference.phase1, catalog: { ...reference.phase1.catalog, auditFindings: [], auditActions: [] } } }, dashboardHelpers);
+  assert.match(visibleText(clean), /Sem pendências nos pontos acompanhados/);
 });
 
 test('Aula guiada e tour: nenhum passo aponta para #/risks, no código e no banco novo', t => {

@@ -1,7 +1,7 @@
 import { infoTipAttributes, infoTipButton } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
 import { nistFunctionLabel } from './nist-labels.js';
-import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
 import { renderCoherenceNotes } from './coherence-notes.js';
 
 const eyebrow = 'PROJETO 04 · NIST CSF 2.0';
@@ -200,7 +200,7 @@ export function renderNistForm(kind, record, { field, select }) {
     ${field('Evidência simulada da reavaliação', 'assessmentEvidence', record.assessmentEvidence ?? '', 'textarea',
       'Descreva o que foi verificado no cenário para sustentar um nível atual de 0 a 4.', 'maxlength="12000"')}` :
     `${select('Status', 'status', actionStates, record.status)}<div class="grid2">
-    ${field('Responsável proposto', 'responsible', record.responsible ?? '', 'text', '', 'required minlength="2" maxlength="200"')}
+    ${select('Responsável proposto', 'responsible', responsibleOptions(canonicalResponsible(record.responsible ?? ''), { empty: 'Selecione' }), canonicalResponsible(record.responsible ?? ''), 'required')}
     ${field('Prazo em dias', 'deadlineDays', record.deadlineDays ?? '', 'number', '', 'required min="1" max="90" step="1"')}</div>
     ${field('Evidência simulada de encerramento', 'closingEvidence', record.closingEvidence ?? '', 'textarea',
       'Preencha para registrar a ação como concluída.', 'maxlength="12000"')}`}

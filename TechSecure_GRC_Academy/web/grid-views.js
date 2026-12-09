@@ -6,19 +6,21 @@ import { nistFunctionLabel } from './nist-labels.js';
 import { matrixMode, matrixRiskRows } from './risk-matrix-view.js';
 import { displayDay, plural } from './text-format.js';
 import { deadlineState, isOpenPlan } from './plan-deadlines.js';
-import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
 import { displayFindingId } from './display-ids.js';
-import { soaRows, soaSituations } from './soa.js';
+import { soaJustification, soaRows, soaSituations } from './soa.js';
+import { actionDeadline, actionDeadlineState, findingPriorities, priorityLabel, priorityNote } from './audit-rules.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
 ));
 const display = (value) => value === null || value === undefined || value === '' ? '—' : escape(value);
 const evidenceEdit = { type: 'text', nullable: true, maxLength: 12000 };
-const responsibleEdit = { type: 'text', nullable: true, maxLength: 200 };
+// Responsável: lista fixa (MELHORIAS 3.7). O valor gravado fora da lista continua disponível na própria linha.
+const responsibleEditFor = key => ({ type: 'select', options: row => responsibleOptions(canonicalResponsible(row?.[key])) });
 // Responsável exibido e filtrado pelo nome unificado da área; o valor gravado não muda.
-const responsibleColumn = (key, extra = {}) => ({ key, label: 'Responsável', groupable: true, edit: responsibleEdit,
+const responsibleColumn = (key, extra = {}) => ({ key, label: 'Responsável', groupable: true, edit: responsibleEditFor(key),
   value: row => canonicalResponsible(row[key]), ...extra });
 const auditResults = ['Conforme', 'Não conforme', 'Não avaliado', 'Não aplicável'];
 const explanation = {
@@ -29,7 +31,7 @@ const explanation = {
   'Pendente': 'A atividade proposta ainda aguarda implementação ou registro.',
   'Em andamento': 'O trabalho correspondente está em execução.',
   'Concluído mediante registro': 'O encerramento possui registro. A verificação de eficácia é uma etapa distinta.',
-  'Atrasado': 'O prazo registrado já passou e o plano não está concluído. Calculado com a data de hoje; o status gravado não muda.',
+  'Atrasado': 'O prazo registrado já passou e o registro ainda não foi concluído. Calculado com a data de hoje; o status gravado não muda.',
   'No prazo': 'O prazo registrado ainda não venceu.',
   'Sem prazo': 'O plano não tem prazo registrado.',
   'Prioridade a definir': 'A constatação ainda não tem prioridade registrada.',
@@ -157,22 +159,25 @@ function auditColumns() {
   ];
 }
 
-function findingColumns() {
+function findingColumns(state) {
   return [
     // A busca, a ordenação e o CSV usam o ID exibido; o link continua com o ID gravado.
     { key: 'id', label: 'Constatação', value: row => displayFindingId(row.id), render: (_value, row) => auditLink(row.id) },
     { key: 'kind', label: 'Tipo', groupable: true, value: row => /^NC-/.test(row.id ?? '') ? 'Não conformidade formal' : 'Constatação' },
     { key: 'title', label: 'Tema' },
     { key: 'criterionId', label: 'Critério vinculado', render: auditLink },
-    { key: 'priority', label: 'Prioridade', groupable: true, value: row => row.priority || 'Prioridade a definir',
-      render: value => value === 'Prioridade a definir' ? infoBadge(value) : escape(value) },
+    // Sem prioridade gravada: sugestão pelo nível do risco vinculado (MELHORIAS 3.1). Só a prioridade gravada conta na postura.
+    { key: 'priority', label: 'Prioridade', groupable: true, value: row => priorityLabel(state, row),
+      render: (value, row) => value === 'Prioridade a definir' ? infoBadge(value)
+        : row.priority ? escape(value) : infoBadge(value, 'unknown', 'Prioridade sugerida', priorityNote(state, row)),
+      edit: { ...selectEdit(findingPriorities, 'Confirme a prioridade da constatação.'), initial: row => row.priority || priorityLabel(state, row).split(' (')[0] } },
     responsibleColumn('owner'),
     { key: 'evidence', label: 'Evidência simulada', hidden: true, long: true },
     { key: 'origin', label: 'Origem', hidden: true, render: value => infoBadge(value) },
   ];
 }
 
-function actionColumns() {
+function actionColumns(state) {
   return [
     { key: 'id', label: 'ID', render: auditLink },
     { key: 'title', label: 'Ação' },
@@ -180,6 +185,9 @@ function actionColumns() {
     { key: 'findingId', label: 'Constatação', value: row => displayFindingId(row.findingId) || null, render: (_value, row) => auditLink(row.findingId), hidden: true },
     responsibleColumn('responsible'),
     { key: 'deadlineDays', label: 'Prazo (dias)', edit: numberEdit(1, 3650) },
+    // Data-limite = data da auditoria + prazo (MELHORIAS 3.2). A situação do prazo só aparece no modo Privado.
+    { key: 'deadline', label: 'Data-limite', value: row => actionDeadline(state, row), render: value => value ? escape(displayDay(value)) : '—' },
+    ...(state.readOnly ? [] : [{ key: 'deadlineState', label: 'Situação do prazo', groupable: true, value: row => actionDeadlineState(state, row), render: value => infoBadge(value) }]),
     { key: 'status', label: 'Status', groupable: true, render: value => infoBadge(value), edit: selectEdit(['Pendente', 'Em andamento', 'Concluído mediante registro'], 'Confirme a mudança de situação da ação.') },
     { key: 'expectedEvidence', label: 'Evidência esperada', hidden: true, long: true },
     { key: 'closingEvidence', label: 'Registro de encerramento', long: true, edit: evidenceEdit },
@@ -196,7 +204,7 @@ function soaColumns() {
     { key: 'title', label: 'Título' },
     { key: 'category', label: 'Tema', groupable: true, hidden: true },
     { key: 'applicable', label: 'Aplicável', groupable: true },
-    { key: 'justification', label: 'Justificativa', long: true },
+    { key: 'justification', label: 'Justificativa', long: true, csv: (row, clean) => soaJustification(row, id => clean(id, 'id')) },
     { key: 'situation', label: 'Situação', groupable: true, render: value => infoBadge(value, soaClass[value], value, soaSituations[value]) },
     { key: 'result', label: 'Resultado na auditoria', groupable: true, value: row => row.result,
       render: value => value ? infoBadge(value) : '<span class="muted">Sem critério na amostra</span>' },
@@ -236,7 +244,7 @@ export function workspaceGridColumns(id,state,query = new URLSearchParams()) {
         return position ? 'P'+position.probability+' × I'+position.impact : 'Sem avaliação residual';
       }}];
     }, tratamento: () => treatmentColumns(state),
-    auditoria: auditColumns, constatacoes: findingColumns, acoes: actionColumns, soa: soaColumns,
+    auditoria: auditColumns, constatacoes: () => findingColumns(state), acoes: () => actionColumns(state), soa: soaColumns,
     nist: () => nistColumns(Object.fromEntries(state.meta.nistFunctions)),
   }[id]();
 }

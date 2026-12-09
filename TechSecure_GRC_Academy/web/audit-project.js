@@ -1,7 +1,9 @@
 import { infoTipButton, interactionRecordHref } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
 import { plural, pluralWord } from './text-format.js';
-import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
+import { actionDeadline, actionDeadlineState, auditBaseDate, auditReferenceDate, priorityLabel, priorityNote } from './audit-rules.js';
+import { displayDay } from './text-format.js';
 import { renderCoherenceNotes } from './coherence-notes.js';
 import { gridFilterHref } from './data-grid.js';
 import { renderSoaSummary } from './soa.js';
@@ -38,7 +40,7 @@ function dateLabel(value) {
 
 function status(value) {
   const color = { Conforme: 'teal', 'Não conforme': 'critical', 'Não avaliado': 'unknown', 'Não aplicável': 'unknown',
-    Pendente: 'unknown', 'Em andamento': 'blue', 'Concluído mediante registro': 'teal' }[value] ?? 'unknown';
+    Pendente: 'unknown', 'Em andamento': 'blue', 'Concluído mediante registro': 'teal', Atrasado: 'critical' }[value] ?? 'unknown';
   return `<span class="pill ${color}">${escape(value || 'Sem ação vinculada')}</span>`;
 }
 
@@ -103,14 +105,15 @@ function auditComposition(metrics) {
   </section>`;
 }
 
-function planPage(plan) {
+function planPage(state, plan) {
   if (!plan) return '<div class="notice"><p>O checklist reúne os critérios de auditoria disponíveis.</p><a class="link" href="#/audit">Abrir checklist</a></div>';
   const planned = plan.date?.split('-').reverse().join('/');
   return card('Planejamento da auditoria', `<p class="audit-origin">${origin(plan.origin)}</p>${facts([
     ['Organização', formatted(plan.organization)], ['Tipo', formatted(plan.type)], ['Objetivo', formatted(plan.objective)], ['Escopo', formatted(plan.scope)],
     ['Critérios acordados para a simulação', formatted(plan.criteria)], ['Metodologia', formatted(plan.methodology)],
     ['Duração sugerida', plan.durationBusinessDays == null ? 'Não informada' : plural(Number(plan.durationBusinessDays), 'dia útil', 'dias úteis')],
-    ['Data planejada', formatted(planned)], ['Responsável', formatted(plan.owner)],
+    ['Data planejada', planned ? formatted(planned) : `${escape(displayDay(auditReferenceDate))} <span class="muted">(data de referência da simulação, usada para calcular os prazos das ações)</span>`],
+    ['Responsável', formatted(plan.owner)],
   ])}`, button('Editar plano', 'edit-audit-plan', plan.id), 'audit-plan');
 }
 
@@ -157,7 +160,7 @@ function criterionPage(state, catalog, item) {
       ['Observações', formatted(item.observations)], ['Riscos associados', links('risk', item.riskIds)],
       ['Responsável no checklist', formatted(canonicalResponsible(item.owner))], ['Constatação', finding ? auditLink(finding.id, `${finding.id} · ${finding.title}`) : 'Sem constatação registrada'],
       ['Ação corretiva', action ? auditLink(action.id, `${action.id} · ${action.title}`) : 'Sem ação vinculada'],
-      ['Prazo da ação', days(action?.deadlineDays ?? item.dueDays)], ['Status da ação', status(action?.status ?? item.actionStatus)],
+      ['Prazo da ação', action ? deadlineText(state, action) : days(item.dueDays)], ['Status da ação', status(action?.status ?? item.actionStatus)],
       ['Evidência de encerramento', formatted(action?.closingEvidence ?? item.closingEvidence)],
     ])}`, button('Editar critério', 'edit-audit-criterion', item.id, 'primary'))}
     ${card('Evidência do critério', `<div${item.id === 'AUD-12' ? '' : ' data-tour-target="audit-criterion"'}>
@@ -174,11 +177,12 @@ function findingPage(state, catalog, item) {
   return `<div class="audit-stack">${card(escape(item.id + ' · ' + item.title), `<p class="audit-origin">${origin(item.origin)} ${status(item.result)}</p>
     ${facts([
       ['Critério do checklist', auditLink(item.criterionId)], ['Controles ISO', links('control', item.controlIds)], ['Riscos associados', links('risk', item.riskIds)],
-      ['Critério aplicável', formatted(item.criterion)], ['Conclusão da constatação', formatted(item.conclusion)], ['Prioridade', formatted(item.priority)],
+      ['Critério aplicável', formatted(item.criterion)], ['Conclusão da constatação', formatted(item.conclusion)],
+      ['Prioridade', item.priority ? formatted(item.priority) : `${escape(priorityLabel(state, item))}${priorityNote(state, item) ? `<span class="sub muted">${escape(priorityNote(state, item))}</span>` : ''}`],
     ])}${facts([
       ['Correção imediata', formatted(item.correction)], ['Ação corretiva proposta', formatted(item.correctiveAction ?? action?.title)],
     ], 'audit-finding')}${facts([
-      ['Responsável pela constatação', formatted(canonicalResponsible(item.owner))], ['Prazo da ação', days(action?.deadlineDays ?? item.dueDays)],
+      ['Responsável pela constatação', formatted(canonicalResponsible(item.owner))], ['Prazo da ação', action ? deadlineText(state, action) : days(item.dueDays)],
       ['Status da ação', status(action?.status ?? item.status)], ['Plano corretivo', action ? auditLink(action.id, `${action.id} · ${action.title}`) : 'Sem ação vinculada'],
       ...(criterion && criterion.status !== item.result ? [['Resultado atual do critério', status(criterion.status)]] : []),
     ])}`)}
@@ -186,12 +190,20 @@ function findingPage(state, catalog, item) {
     button('Cadastrar evidência', 'register-audit-evidence', item.criterionId))}</div>`;
 }
 
+// Prazo em dias + data-limite (data da auditoria + prazo). "Atrasado" só no modo Privado.
+function deadlineText(state, action) {
+  const deadline = actionDeadline(state, action);
+  if (!deadline) return days(action.deadlineDays);
+  const situation = actionDeadlineState(state, action);
+  return `${escape(days(action.deadlineDays))} · data-limite ${escape(displayDay(deadline))}${situation === 'Atrasado' ? ' ' + status('Atrasado') : ''}<span class="sub muted">Contado a partir de ${escape(displayDay(auditBaseDate(state)))}, data da auditoria simulada.</span>`;
+}
+
 function actionPage(state, item) {
   const closing = (state.auditEvidence ?? []).filter(record => record.criterionId === item.criterionId && record.kind === 'encerramento');
   return `<div class="audit-stack">${card(escape(item.id + ' · ' + item.title), `<p class="audit-origin">${origin(item.origin)} ${status(item.status)}</p>
     ${facts([
       ['Critério do checklist', auditLink(item.criterionId)], ['Constatação', auditLink(item.findingId)], ['Responsável', formatted(canonicalResponsible(item.responsible))],
-      ['Prazo simulado', days(item.deadlineDays)], ['Evidência esperada de encerramento', formatted(item.expectedEvidence)],
+      ['Prazo simulado', deadlineText(state, item)], ['Evidência esperada de encerramento', formatted(item.expectedEvidence)],
       ['Registro de encerramento', formatted(item.closingEvidence)],
     ])}`, button('Editar ação', 'edit-audit-action', item.id, 'primary'))}
     ${!state.readOnly || closing.length ? card('Evidências de encerramento', evidenceEntries(closing), button('Cadastrar evidência de encerramento', 'register-audit-closure', item.criterionId)) : ''}</div>`;
@@ -273,7 +285,7 @@ export function renderAuditProject(state, route, { metrics, table, legacy, histo
     return header + nav('') + '<div class="notice"><p>O registro não foi localizado. O checklist lista os critérios disponíveis.</p><a class="link" href="#/audit">Abrir checklist</a></div>';
   }
   const body = {
-    plano: () => planPage(catalog.auditPlan[0]),
+    plano: () => planPage(state, catalog.auditPlan[0]),
     checklist: () => metrics() + `<section class="card">${table('auditoria', 'Checklist de auditoria')}</section>`,
     evidencias: () => evidencePage(state, catalog, route),
     constatacoes: () => `<section class="card"><div class="card-head"><h2>Constatações registradas</h2>
@@ -296,6 +308,11 @@ export function renderAuditForm(state, kind, id, { field, select }) {
   const short = (label, name, value = '', required = false, minimum = 3) => field(label, name, value, 'text', '', `${required ? `required minlength="${minimum}" ` : ''}maxlength="200"`);
   const number = (label, name, value, max) => field(label, name, value, 'number', '', `required min="1" max="${max}" step="1"`);
   const criterionOptions = list => list.map(item => [item.id, `${item.id} · ${item.title}`]);
+  // Responsável: lista fixa; um valor gravado fora da lista continua selecionado até ser trocado.
+  const responsible = (name, value, required = false) => {
+    const current = canonicalResponsible(value ?? '') ?? '';
+    return select('Responsável', name, responsibleOptions(current, { empty: required ? 'Selecione' : 'Não informado' }), current, required ? 'required' : '');
+  };
   const footer = label => `<div class="row wrap spaced"><button type="submit" class="btn primary">${label}</button>${button('Cancelar', 'close')}</div>`;
   const simulation = `<p class="audit-origin">${origin()}</p>`;
   if (kind === 'evidence' || kind === 'closure') {
@@ -314,7 +331,7 @@ export function renderAuditForm(state, kind, id, { field, select }) {
       ${short('Título', 'title', '', true)}${select('Prioridade', 'priority', priority, 'Média', 'required')}
       ${textarea('Conclusão da constatação', 'conclusion', '', true)}${textarea('Correção imediata', 'correction')}
       ${short('Ação corretiva', 'correctiveAction', '', true)}
-      <div class="grid2">${short('Responsável', 'responsible', '', true, 2)}${number('Prazo em dias', 'deadlineDays', '', 3650)}</div>
+      <div class="grid2">${responsible('responsible', '', true)}${number('Prazo em dias', 'deadlineDays', '', 3650)}</div>
       ${textarea('Evidência esperada de encerramento', 'expectedEvidence', '', true)}${footer('Cadastrar constatação')}</form>` };
   }
   const item = findRecord(catalog, kind, id);
@@ -322,11 +339,11 @@ export function renderAuditForm(state, kind, id, { field, select }) {
   const fields = {
     'audit-plan': () => `${textarea('Objetivo', 'objective', item.objective, true)}${textarea('Escopo', 'scope', item.scope, true)}
       ${textarea('Critérios acordados', 'criteria', item.criteria, true)}${textarea('Metodologia', 'methodology', item.methodology, true)}
-      <div class="grid2">${number('Duração em dias úteis', 'durationBusinessDays', item.durationBusinessDays, 365)}${field('Data planejada', 'date', item.date, 'date')}</div>${short('Responsável', 'owner', item.owner)}`,
+      <div class="grid2">${number('Duração em dias úteis', 'durationBusinessDays', item.durationBusinessDays, 365)}${field('Data planejada', 'date', item.date, 'date')}</div>${responsible('owner', item.owner)}`,
     'audit-criterion': () => `${textarea('Critério aplicável', 'criterion', item.criterion, true)}${textarea('Pergunta de auditoria', 'question', item.question, true)}
       ${textarea('Evidência esperada', 'expectedEvidence', item.expectedEvidence, true)}${textarea('Evidência apresentada', 'presentedEvidence', item.presentedEvidence)}
-      ${select('Resultado', 'status', results, item.status, 'required')}${textarea('Observações', 'observations', item.observations)}${short('Responsável', 'owner', item.owner)}`,
-    action: () => `${short('Ação corretiva', 'title', item.title, true)}<div class="grid2">${short('Responsável', 'responsible', item.responsible, true, 2)}
+      ${select('Resultado', 'status', results, item.status, 'required')}${textarea('Observações', 'observations', item.observations)}${responsible('owner', item.owner)}`,
+    action: () => `${short('Ação corretiva', 'title', item.title, true)}<div class="grid2">${responsible('responsible', item.responsible, true)}
       ${number('Prazo em dias', 'deadlineDays', item.deadlineDays, 3650)}</div>${select('Status da ação', 'status', statuses, item.status, 'required')}
       ${textarea('Evidência esperada de encerramento', 'expectedEvidence', item.expectedEvidence, true)}${textarea('Registro de encerramento', 'closingEvidence', item.closingEvidence)}`,
   };

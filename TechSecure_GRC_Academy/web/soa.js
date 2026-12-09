@@ -18,31 +18,29 @@ export const soaSituations = {
 export const soaApplicable = 'Sim';
 export const soaScopeNote = 'A declaração lista os controles do Anexo A citados nos quatro projetos e nas propostas complementares da PSI. Os demais controles do Anexo A não foram analisados nesta simulação; por isso, não aparecem como excluídos.';
 
-// Justificativas com frases fixas: os IDs ficam nas colunas ao lado. Assim o texto pode sair nas exportações
-// compartilháveis sem expor texto livre.
-const reasons = {
-  risk: 'trata riscos do Projeto 1',
-  original: 'é exigido por seção original da PSI',
-  proposal: 'é previsto em proposta complementar da PSI',
-  audit: 'é testado na auditoria simulada',
-};
-const fallbackReason = 'Aplicável por constar do catálogo de controles dos projetos.';
+// Justificativa montada pelo sistema a partir dos vínculos de cada controle: frases fixas e IDs, sem texto livre.
+// Nas exportações compartilháveis, cada ID passa pela mesma verificação de privacidade (função label).
+const joinList = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} e ${items.at(-1)}`;
+const resultWords = { Conforme: 'conforme', 'Não conforme': 'não conforme' };
 
-function sentence(parts) {
-  if (!parts.length) return fallbackReason;
-  const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`;
-  return `Aplicável porque ${text}.`;
+export function soaJustification(row, label = id => id) {
+  const ids = list => joinList(list.map(label));
+  const evaluated = row.criteria.filter(item => resultWords[item.status]);
+  const waiting = row.criteria.filter(item => !resultWords[item.status]);
+  const parts = [
+    row.riskIds.length ? `Selecionado para tratar ${ids(row.riskIds)}`
+      : row.policyIds.length ? `Selecionado por requisito da política (${ids(row.policyIds)})`
+      : 'Selecionado por constar do catálogo de controles dos projetos',
+    row.riskIds.length && row.situation === 'Proposto' ? `previsto na proposta complementar ${ids(row.policyIds)}` : null,
+    evaluated.length ? `avaliado em ${joinList(evaluated.map(item => `${label(item.id)} (${resultWords[item.status]})`))}` : null,
+    waiting.length ? `aguarda avaliação em ${ids(waiting.map(item => item.id))}` : null,
+    row.actionIds.length ? `${row.actionIds.length === 1 ? 'ação' : 'ações'} ${ids(row.actionIds)}` : null,
+  ];
+  return parts.filter(Boolean).join('; ');
 }
 
-function justification({ risk, policy, audit }) {
-  return sentence([risk && reasons.risk, policy && reasons[policy], audit && reasons.audit].filter(Boolean));
-}
-
-// Todas as combinações possíveis, para a camada de privacidade das exportações reconhecer o texto.
-export const soaFixedTexts = [
-  ...Object.keys(soaSituations), soaApplicable,
-  ...[false, true].flatMap(risk => [null, 'original', 'proposal'].flatMap(policy => [false, true].map(audit => justification({ risk, policy, audit })))),
-];
+// Valores fixos das colunas, para a camada de privacidade das exportações reconhecer o texto.
+export const soaFixedTexts = [...Object.keys(soaSituations), soaApplicable];
 
 const unique = values => [...new Set(values.filter(Boolean))];
 const controlOrder = id => String(id).replace(/^A\./, '').split('.').map(Number);
@@ -75,23 +73,29 @@ export function soaRows(state) {
       ...links.filter(link => link.fromType === 'audit-criterion' && criterionIds.includes(link.fromId) && link.toType === 'finding').map(link => link.toId),
       ...(catalog.auditFindings ?? []).filter(finding => criterionIds.includes(finding.criterionId)).map(finding => finding.id),
     ]).sort(byNumber);
-    const riskIds = unique([
-      ...links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && policyIds.includes(link.toId)).map(link => link.fromId),
+    // Riscos tratados: os do critério de auditoria quando houver; senão, os das seções da PSI que citam o controle.
+    const auditedRisks = unique([
       ...links.filter(link => link.fromType === 'risk' && link.toType === 'audit-criterion' && criterionIds.includes(link.toId)).map(link => link.fromId),
       ...criterionIds.flatMap(id => criteria.get(id).riskIds ?? []),
+    ]);
+    const riskIds = (auditedRisks.length ? auditedRisks
+      : unique(links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && policyIds.includes(link.toId)).map(link => link.fromId))).sort(byNumber);
+    const actionIds = unique([
+      ...criterionIds.map(id => criteria.get(id).actionId),
+      ...(catalog.auditActions ?? []).filter(action => criterionIds.includes(action.criterionId)).map(action => action.id),
     ]).sort(byNumber);
     const statuses = criterionIds.map(id => criteria.get(id).status);
     const evaluated = statuses.some(value => value === 'Conforme' || value === 'Não conforme');
     const original = policyIds.some(id => !sections.get(id).proposal);
     const proposalOnly = policyIds.length > 0 && !original && !criterionIds.length;
     const [categoryKey] = auditCategoryKeys([control.id]);
-    return {
+    const row = {
       id: control.id, title: control.title, category: auditCategories[categoryKey] ?? auditCategories.none,
-      applicable: soaApplicable,
-      justification: justification({ risk: riskIds.length > 0, policy: original ? 'original' : policyIds.length ? 'proposal' : null, audit: criterionIds.length > 0 }),
-      situation: evaluated ? 'Simulado' : proposalOnly ? 'Proposto' : 'Pendente',
-      result: auditResult(statuses), riskIds, policyIds, criterionIds, findingIds,
+      applicable: soaApplicable, situation: evaluated ? 'Simulado' : proposalOnly ? 'Proposto' : 'Pendente',
+      result: auditResult(statuses), riskIds, policyIds, criterionIds, findingIds, actionIds,
+      criteria: criterionIds.map(id => ({ id, status: criteria.get(id).status })),
     };
+    return { ...row, justification: soaJustification(row) };
   });
 }
 
