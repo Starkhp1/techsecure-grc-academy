@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const appRoot = fileURLToPath(new URL('../', import.meta.url));
 
 export function documentFiles(root = appRoot) {
-  const top = ['README.md', 'LEIA-ME.md', 'CHANGELOG.md'].map(name => join(root, name)).filter(existsSync);
+  const top = ['README.md', 'LEIA-ME.md', 'CHANGELOG.md', '../README.md'].map(name => join(root, name)).filter(existsSync);
   const docs = join(root, 'docs');
   const nested = existsSync(docs) ? readdirSync(docs, { recursive: true }).map(name => join(docs, String(name)))
     .filter(file => file.endsWith('.md') && statSync(file).isFile()) : [];

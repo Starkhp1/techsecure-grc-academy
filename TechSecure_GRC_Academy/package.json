@@ -1,6 +1,6 @@
 {
   "name": "techsecure-grc-academy",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,6 +14,7 @@
     "test:privado": "node --test tests/*.test.mjs _privado/tests/*.test.mjs",
     "check": "node scripts/check.mjs",
     "check:syntax": "node scripts/check-syntax.mjs",
-    "check:links": "node scripts/check-links.mjs"
+    "check:links": "node scripts/check-links.mjs",
+    "readme:midia": "node scripts/readme-media.mjs"
   }
 }

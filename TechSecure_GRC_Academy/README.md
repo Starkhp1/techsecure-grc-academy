@@ -4,6 +4,8 @@ Portfólio de governança, riscos e conformidade. Em uma empresa fictícia de te
 
 **Projeto educacional simulado — TechSecure GRC Academy. Dados hipotéticos; não representa auditoria real, certificação nem experiência profissional.**
 
+Visão geral com imagens, publicação e verificação: [README do repositório](../README.md). Histórico de versões: [CHANGELOG](CHANGELOG.md).
+
 ## Os quatro projetos
 
 | Projeto | O que explorar |
