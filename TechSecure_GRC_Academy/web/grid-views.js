@@ -8,6 +8,7 @@ import { displayDay, plural } from './text-format.js';
 import { deadlineState, isOpenPlan } from './plan-deadlines.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
+import { displayFindingId } from './display-ids.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
@@ -58,7 +59,7 @@ function riskLink(id) {
 }
 
 function auditLink(id) {
-  return id ? `<a class="link business-id" href="#/audit/${encodeURIComponent(id)}">${escape(id)}</a>` : '—';
+  return id ? `<a class="link business-id" href="#/audit/${encodeURIComponent(id)}">${escape(displayFindingId(id))}</a>` : '—';
 }
 
 function auditRows(state, catalog) {
@@ -156,7 +157,8 @@ function auditColumns() {
 
 function findingColumns() {
   return [
-    { key: 'id', label: 'Constatação', render: auditLink },
+    // A busca, a ordenação e o CSV usam o ID exibido; o link continua com o ID gravado.
+    { key: 'id', label: 'Constatação', value: row => displayFindingId(row.id), render: (_value, row) => auditLink(row.id) },
     { key: 'kind', label: 'Tipo', groupable: true, value: row => /^NC-/.test(row.id ?? '') ? 'Não conformidade formal' : 'Constatação' },
     { key: 'title', label: 'Tema' },
     { key: 'criterionId', label: 'Critério vinculado', render: auditLink },
@@ -173,7 +175,7 @@ function actionColumns() {
     { key: 'id', label: 'ID', render: auditLink },
     { key: 'title', label: 'Ação' },
     { key: 'criterionId', label: 'Critério', render: auditLink },
-    { key: 'findingId', label: 'Constatação', render: auditLink, hidden: true },
+    { key: 'findingId', label: 'Constatação', value: row => displayFindingId(row.findingId) || null, render: (_value, row) => auditLink(row.findingId), hidden: true },
     responsibleColumn('responsible'),
     { key: 'deadlineDays', label: 'Prazo (dias)', edit: numberEdit(1, 3650) },
     { key: 'status', label: 'Status', groupable: true, render: value => infoBadge(value), edit: selectEdit(['Pendente', 'Em andamento', 'Concluído mediante registro'], 'Confirme a mudança de situação da ação.') },

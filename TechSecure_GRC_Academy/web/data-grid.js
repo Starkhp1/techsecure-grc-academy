@@ -126,6 +126,9 @@ function editorMarkup(entry, column, id, value) {
     <button class="btn small" type="button" data-grid-command="cancel" ${entry.busy ? 'disabled' : ''}>Cancelar</button></div></form>`;
 }
 
+// Nome da linha para o link de abrir: o valor exibido na coluna do ID (ex.: CONST-01), ou o ID gravado.
+const rowName = (config, row, id) => { const column = config.columns.find(item => item.key === 'id'); const value = column ? valueAt(column, row) : null; return value == null || value === '' ? id : value; };
+
 function rowMarkup(entry, columns, row) {
   const id = rowId(entry.config, row);
   const editing = entry.editor?.id === id;
@@ -133,7 +136,7 @@ function rowMarkup(entry, columns, row) {
   const draft = editedColumn?.edit ? rowWithDraft(row, editedColumn, entry.editor) : row;
   // Linha inteira clicável: a seta no fim é o link acessível; o clique no restante da linha usa o mesmo endereço.
   const href = entry.config.rowHref?.(row);
-  const opener = entry.config.rowHref ? `<td class="data-grid__row-open">${href ? `<a class="data-grid__row-link" href="${escapeHtml(href)}" aria-label="${escapeHtml(`Abrir ${id}`)}"><span aria-hidden="true">→</span></a>` : ''}</td>` : '';
+  const opener = entry.config.rowHref ? `<td class="data-grid__row-open">${href ? `<a class="data-grid__row-link" href="${escapeHtml(href)}" aria-label="${escapeHtml(`Abrir ${rowName(entry.config, row, id)}`)}"><span aria-hidden="true">→</span></a>` : ''}</td>` : '';
   return `<tr data-grid-row="${escapeHtml(id)}"${href ? ` data-grid-href="${escapeHtml(href)}" class="data-grid__row--link"` : ''}>${columns.map(column => {
     const editable = entry.config.persist && column.edit && (!column.edit.canEdit || column.edit.canEdit(row));
     const displayRow = !editable && column.value ? draft : row;

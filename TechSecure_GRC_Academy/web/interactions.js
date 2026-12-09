@@ -3,6 +3,7 @@ import { nistFunctionLabel } from './nist-labels.js';
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
 import { plural, withCodeNotes } from './text-format.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { displayFindingId } from './display-ids.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -52,7 +53,8 @@ export function indexSearchRecords(state) {
   const catalog = state.phase1?.catalog ?? {};
   const documents = state.documents ?? [];
   const add = (type, record, title, texts, href = interactionRecordHref(type, record.id)) => {
-    const identifiers = record.id && record.id !== title ? String(record.id) : '';
+    // A busca encontra o ID gravado e o ID exibido (CONST-AUD-01 e CONST-01).
+    const identifiers = record.id && record.id !== title ? [...new Set([String(record.id), displayFindingId(record.id)])].join(' ') : '';
     const details = [identifiers, title, ...texts].filter(text => typeof text === 'string' && text.trim());
     entries.push({ type, id: record.id, label: record.referenceId ?? record.id, title, details, record, href, normalized: normalize(details.join(' ')) });
   };

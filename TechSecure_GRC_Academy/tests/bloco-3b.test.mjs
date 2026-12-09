@@ -176,7 +176,8 @@ test('Versão do código: muda quando um arquivo servido muda e volta quando o c
   const url = await app.start();
   const version = await (await fetch(url + '/api/version')).json();
   const boot = await (await fetch(url + '/api/boot')).json();
-  assert.deepEqual(Object.keys(version), ['codeVersion']);
+  assert.deepEqual(Object.keys(version), ['codeVersion', 'serverRestart']);
+  assert.equal(version.serverRestart, false);
   assert.equal(version.codeVersion, codeVersion());
   assert.equal(boot.codeVersion, version.codeVersion);
 });

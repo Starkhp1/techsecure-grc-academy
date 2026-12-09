@@ -17,6 +17,7 @@ import {infoTipAttributes,installInteractions,renderInteractionRecord} from './i
 import {dataGridRows,fitDataGrids,initDataGrids} from './data-grid.js';
 import {changeEntities,groupChanges} from './change-groups.js';
 import {explainTerms} from './term-hints.js';
+import {installIdDisplay} from './display-ids.js';
 import {gridRows,gridTypes,renderWorkspaceGrid,workspaceGridColumns} from './grid-views.js';
 import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology} from './risk-project.js';
 import {renderRiskRelations} from './risk-relations.js';
@@ -46,6 +47,8 @@ let auditHistoryView=null;
 let interviewSession=null,stopInterviewClock=null;
 initDataGrids(root);
 installInteractions({getState:()=>S});
+// IDs das constatações no formato exibido (CONST-01); o cadastro continua com CONST-AUD-01.
+installIdDisplay();
 const syncPolicyView=installPolicyView(root);
 const mountRiskMatrices=installRiskMatrixInteractions(root,{
   csvPrivacy:async()=>shareableCell(S,await exportReference()),
@@ -121,20 +124,27 @@ function watchCodeVersion(version){
   codeTimer=setInterval(check,60000);
 }
 async function checkCodeVersion(){
-  if(!loadedCode||$('#update-notice'))return;
-  let current;
-  try{current=(await fetch('/api/version',{cache:'no-store'}).then(response=>response.ok?response.json():null))?.codeVersion}catch{return}
-  if(current&&current!==loadedCode)showUpdateNotice();
+  if(!loadedCode||$('#update-notice[data-kind="restart"]'))return;
+  let version;
+  try{version=await fetch('/api/version',{cache:'no-store'}).then(response=>response.ok?response.json():null)}catch{return}
+  // Código do servidor alterado: recarregar não basta, o servidor precisa ser reiniciado.
+  if(version?.serverRestart)showUpdateNotice(true);
+  else if(version?.codeVersion&&version.codeVersion!==loadedCode)showUpdateNotice();
 }
-function showUpdateNotice(){
-  clearInterval(codeTimer);
-  if($('#update-notice'))return;
+function showUpdateNotice(restart=false){
+  if(restart)clearInterval(codeTimer);
+  const previous=$('#update-notice');
+  if(previous&&(previous.dataset.kind==='restart'||!restart))return;
+  previous?.remove();
   const notice=document.createElement('div');
   notice.id='update-notice';
   notice.className='update-notice';
+  notice.dataset.kind=restart?'restart':'reload';
   notice.setAttribute('role','alert');
-  notice.innerHTML='<span>Há uma versão nova, recarregue a página.</span><button type="button" class="btn small primary">Recarregar</button>';
-  notice.querySelector('button').addEventListener('click',()=>location.reload());
+  notice.innerHTML=restart
+    ?'<span>O TechSecure foi atualizado. Para ver a versão nova, feche a janela do servidor e abra o Iniciar_TechSecure.bat de novo; recarregar a página não basta.</span>'
+    :'<span>Há uma versão nova, recarregue a página.</span><button type="button" class="btn small primary">Recarregar</button>';
+  notice.querySelector('button')?.addEventListener('click',()=>location.reload());
   document.body.append(notice);
 }
 let referenceRequest;

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {readFileSync,existsSync,statSync} from 'node:fs';
+import {readFileSync,existsSync,statSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -49,7 +49,7 @@ export const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.
  '/study.js':'study.js','/study.css':'study.css','/interviews.js':'interviews.js','/portfolio.js':'portfolio.js','/navigation.js':'navigation.js',
  '/export-data.js':'export-data.js','/export-office.js':'export-office.js','/export-xlsx.js':'export-xlsx.js',
  '/export-docx.js':'export-docx.js','/export-report.js':'export-report.js','/export-pdf.js':'export-pdf.js','/export-ui.js':'export-ui.js',
- '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/change-groups.js':'change-groups.js','/term-hints.js':'term-hints.js','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
+ '/export-privacy.js':'export-privacy.js','/demo.js':'demo.js','/project-about.js':'project-about.js','/home.js':'home.js','/change-groups.js':'change-groups.js','/term-hints.js':'term-hints.js','/display-ids.js':'display-ids.js','/text-format.js':'text-format.js','/plan-deadlines.js':'plan-deadlines.js','/coherence-notes.js':'coherence-notes.js','/src/responsible-names.mjs':'../src/responsible-names.mjs','/tour.js':'tour.js','/nist-labels.js':'nist-labels.js',
  '/tour.css':'tour.css','/tour-presentation.js':'tour-presentation.js','/tour-features.js':'tour-features.js','/tour-features.css':'tour-features.css',
  '/guided-lesson.js':'guided-lesson.js','/guided-lesson.css':'guided-lesson.css',
  '/export-xlsx-data.js':'export-xlsx-data.js','/export-xlsx-layout.js':'export-xlsx-layout.js','/export-xlsx-package.js':'export-xlsx-package.js',
@@ -70,8 +70,29 @@ export function codeVersion(baseDir=root){
  return codeCache.version;
 }
 
+// Código do próprio servidor (server.mjs, src/ e a paleta usada no CSS). Recarregar a aba não basta quando ele
+// muda: o processo em execução continua com a lista de arquivos e as regras antigas. A aba então pede para reiniciar.
+function serverFiles(baseDir){
+ const source=path.join(baseDir,'src');
+ const files=existsSync(source)?readdirSync(source).filter(name=>/\.(?:mjs|sql|md)$/.test(name)).map(name=>path.join(source,name)):[];
+ return [path.join(baseDir,'server.mjs'),path.join(baseDir,'web','risk-palette.js'),...files].sort();
+}
+export function serverCodeFingerprint(baseDir=root,cache=null){
+ const files=serverFiles(baseDir);
+ const signature=files.map(file=>{try{const info=statSync(file);return `${file}:${info.mtimeMs}:${info.size}`}catch{return file+':ausente'}}).join('|');
+ if(cache?.signature===signature)return cache;
+ const hash=createHash('sha256');
+ for(const file of files){hash.update(path.relative(baseDir,file)+'|');try{hash.update(readFileSync(file))}catch{hash.update('ausente')}hash.update('|')}
+ return {signature,hash:hash.digest('hex').slice(0,12)};
+}
+export function serverRestartWatcher(baseDir=root){
+ const started=serverCodeFingerprint(baseDir);
+ let current=started;
+ return ()=>{current=serverCodeFingerprint(baseDir,current);return current.hash!==started.hash};
+}
+
 export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.data'),port=Number(process.env.PORT||4387)}={}){
- const store=new Store(dataDir),academy=new Academy(store),logins=new Map();
+ const store=new Store(dataDir),academy=new Academy(store),logins=new Map(),restartNeeded=serverRestartWatcher();
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"};
  async function body(req){let data='';for await(const chunk of req){data+=chunk;check(Buffer.byteLength(data)<4_000_000,'Envio excede o limite de 4 MB.',413)}try{return JSON.parse(data)}catch{throw new AppError('JSON inválido.')}}
  const server=http.createServer(async(req,res)=>{
@@ -95,7 +116,7 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
   }
   const user=url.pathname.startsWith('/api/')?getSession(store,req.headers.cookie):null;
   if(!['GET','HEAD'].includes(req.method)){check(req.headers.origin===url.origin,'Origem da requisição inválida.',403);check(req.headers['content-type']?.startsWith('application/json'),'Envie JSON.',415)}
-  if(url.pathname==='/api/version'&&req.method==='GET')return send(res,200,{codeVersion:codeVersion()});
+  if(url.pathname==='/api/version'&&req.method==='GET')return send(res,200,{codeVersion:codeVersion(),serverRestart:restartNeeded()});
   if(url.pathname==='/api/boot'&&req.method==='GET')return send(res,200,{installationId:installationId(dataDir),appVersion,codeVersion:codeVersion(),setupRequired:!store.one('SELECT id FROM users LIMIT 1'),authenticated:!!user,user:user?{name:user.name,role:user.role}:null});
   if(url.pathname==='/api/setup'&&req.method==='POST'){check(!store.one('SELECT id FROM users LIMIT 1'),'A configuração inicial já foi concluída.',403);const p=await body(req);const u=createUser(store,p,true);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}
   if(url.pathname==='/api/login'&&req.method==='POST'){const key=req.socket.remoteAddress;const recent=(logins.get(key)||[]).filter(t=>Date.now()-t<60000);check(recent.length<12,'Muitas tentativas. Aguarde um minuto.',429);recent.push(Date.now());logins.set(key,recent);const p=await body(req);const u=typeof p.username==='string'?store.one('SELECT * FROM users WHERE username=?',p.username.toLowerCase()):null;check(typeof p.password==='string'&&p.password.length<=256&&u&&passwordMatches(p.password,u.password_hash),'Login ou senha incorretos.',401);const session=createSession(store,u.id);return send(res,200,{ok:true},{'Set-Cookie':`academy_session=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`})}

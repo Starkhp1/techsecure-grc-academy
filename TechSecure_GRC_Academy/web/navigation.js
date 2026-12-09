@@ -31,6 +31,10 @@ function activeItem(route) {
 export function renderSidebarMenu(state, route, icon, guided = false) {
   const active = activeItem(route);
   const nonconforming = state.phase1?.metrics.audit.nonconforming ?? 0;
+  // O selo conta os critérios não conformes; o nome acessível separa NCs formais e constatações.
+  const findings = state.phase1?.catalog?.auditFindings ?? [];
+  const formal = findings.filter(item => /^NC-/.test(item.id ?? '')).length;
+  const countLabel = findings.length ? `: ${formal} ${formal === 1 ? 'não conformidade formal' : 'não conformidades formais'} e ${findings.length - formal} ${findings.length - formal === 1 ? 'constatação' : 'constatações'}` : '';
   return `<nav class="sidebar-menu" aria-label="Menu principal">${groups.map(([group, items]) => {
     // Início só existe no site público e na demonstração; no modo Privado a entrada é o Dashboard.
     const entries = items.filter(([, path]) => (!state.readOnly || isDemoRoute(path.split('?')[0])) &&
@@ -39,7 +43,7 @@ export function renderSidebarMenu(state, route, icon, guided = false) {
     const title = guided && group === 'ESTUDO E PORTFÓLIO' ? 'PORTFÓLIO' : group;
     return `<div class="nav-label">${title}</div>
     ${entries.map(([label, path, image]) => `<a class="nav-item${path === active ? ' active' : ''}" href="#/${path}"
-    aria-label="${label}" title="${label}"${path === active ? ' aria-current="page"' : ''}>${icon(image)}<span>${label}${
+    aria-label="${label}${path === 'audit?view=constatacoes' ? countLabel : ''}" title="${label}${path === 'audit?view=constatacoes' ? countLabel : ''}"${path === active ? ' aria-current="page"' : ''}>${icon(image)}<span>${label}${
       path === 'audit?view=constatacoes' && nonconforming ? `<small class="sidebar-menu-count" aria-hidden="true">${nonconforming}</small>` : ''}</span></a>`).join('')}`;
   }).join('')}</nav>`;
 }
