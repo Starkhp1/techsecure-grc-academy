@@ -64,7 +64,7 @@ npm run check
 O comando executa, nesta ordem:
 
 1. a verificação de sintaxe;
-2. a varredura de termos e de segredos;
+2. a varredura de segredos;
 3. todos os testes;
 4. a verificação de links dos documentos;
 5. o build do site público.

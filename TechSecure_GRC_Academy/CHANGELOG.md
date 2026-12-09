@@ -8,9 +8,9 @@ Primeira versão preparada para publicação como portfólio.
 
 ### Site público e publicação
 - **Modo Público:** site estático, somente leitura, gerado dos dados de referência, com downloads prontos (Excel, PDF e DOCX), imagem de prévia, página 404 e caminho-base configurável.
-- **Validação do build:** o build falha se encontrar dados pessoais, caminhos locais, tokens ou termos não permitidos.
+- **Validação do build:** o build falha se encontrar dados pessoais, caminhos locais ou tokens.
 - **Vínculos aprovados:** os vínculos de rastreabilidade aprovados no modo Privado vão para o site por meio do `public-links.json`.
-- **Verificação:** `npm run check` roda sintaxe, termos e segredos, testes, links e build, também no GitHub Actions a cada push.
+- **Verificação:** `npm run check` roda sintaxe, segredos, testes, links e build, também no GitHub Actions a cada push.
 
 ### Projetos
 - **Projeto 1:** critério de aceitação de riscos por nível, sistemas críticos com RTO e RPO hipotéticos e reavaliação do residual sugerida depois de um plano concluído.

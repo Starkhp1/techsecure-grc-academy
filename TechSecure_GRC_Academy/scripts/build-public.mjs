@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertPublicSafe, publicDataset } from '../src/public-dataset.mjs';
 import { localApprovals, readPublicLinks, writePublicLinks } from '../src/public-links.mjs';
-import { findings } from '../src/termos-proibidos.mjs';
+import { findings } from '../src/term-scan.mjs';
 import { exportsByKind, simulationNotice, simulationSeal } from '../web/export-data.js';
 import { buildShareableExportData } from '../web/export-privacy.js';
 import { buildWorkbookData } from '../web/export-xlsx-data.js';

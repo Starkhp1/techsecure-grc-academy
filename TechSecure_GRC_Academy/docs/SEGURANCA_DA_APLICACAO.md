@@ -86,4 +86,4 @@ O repositório não contém senhas, chaves nem tokens. Um teste automático perc
 npm run check
 ```
 
-O comando roda a verificação de sintaxe, os testes (inclusive os de segurança), a varredura de termos e de segredos, a verificação de links e o build público.
+O comando roda a verificação de sintaxe, os testes (inclusive os de segurança), a varredura de segredos, a verificação de links e o build público.

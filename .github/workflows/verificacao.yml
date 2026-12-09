@@ -1,4 +1,4 @@
-# Verificação a cada push e pull request: sintaxe, termos e segredos, testes, links e build público.
+# Verificação a cada push e pull request: sintaxe, segredos, testes, links e build público.
 # Este fluxo não publica nada: o site só é publicado quando um fluxo de publicação for criado e aprovado.
 name: Verificação
 

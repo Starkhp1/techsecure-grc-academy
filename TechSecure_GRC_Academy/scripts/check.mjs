@@ -1,8 +1,9 @@
 // npm run check: verificação completa, na ordem em que um erro aparece mais cedo.
-// 1. sintaxe · 2. termos proibidos e segredos · 3. testes · 4. links dos documentos · 5. build público.
+// 1. sintaxe · 2. segredos (e termos, quando a lista local existe) · 3. testes · 4. links dos documentos · 5. build público.
+// A lista de termos fica só na cópia local do autor (_privado/); no GitHub Actions essa parte da varredura não roda.
 // O build vai para uma pasta temporária e não lê o banco local (--sem-banco): a verificação não altera arquivos do projeto.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,8 @@ const node = process.execPath;
 const output = mkdtempSync(join(tmpdir(), 'techsecure-check-'));
 const steps = [
   ['Sintaxe', [node, 'scripts/check-syntax.mjs']],
-  ['Termos proibidos e segredos', [node, '--test', 'tests/sem-termos-proibidos.test.mjs', 'tests/seguranca-aplicacao.test.mjs']],
+  ['Segredos e termos', [node, '--test', 'tests/seguranca-aplicacao.test.mjs',
+    ...(existsSync(join(appRoot, '_privado', 'tests', 'sem-termos-proibidos.test.mjs')) ? ['_privado/tests/sem-termos-proibidos.test.mjs'] : [])]],
   ['Testes', [node, '--test', 'tests/*.test.mjs']],
   ['Links dos documentos', [node, 'scripts/check-links.mjs']],
   ['Build público', [node, 'scripts/build-public.mjs', '--sem-banco', '--out', output]],

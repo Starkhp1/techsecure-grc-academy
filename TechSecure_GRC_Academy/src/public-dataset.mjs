@@ -2,7 +2,7 @@ import { demoState } from './demo-state.mjs';
 import { guidedLessonValues, referenceGuidedLesson } from './guided-lesson-state.mjs';
 import { neutralContent } from './content-origin.mjs';
 import { quickTourSteps } from './tour-state.mjs';
-import { findings } from './termos-proibidos.mjs';
+import { findings } from './term-scan.mjs';
 
 // Dados do modo Público. Saem só do seed oficial no código (conteúdo de referência da simulação),
 // sem abrir o banco: nenhuma conta, histórico, progresso ou texto pessoal entra no site.
