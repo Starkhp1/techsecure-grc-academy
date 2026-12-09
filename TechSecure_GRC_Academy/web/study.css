@@ -67,7 +67,6 @@
 /* Fase 4 · vínculos sugeridos (modo Privado): borda tracejada até a aprovação; a prévia mostra o que viria junto. */
 .portfolio-trace-intro { padding-block: 0 12px; }
 .portfolio-trace-suggested, .portfolio-trace-preview { padding: 6px 8px; border: 1px dashed var(--line-strong, var(--line)); border-radius: 6px; }
-.portfolio-trace-preview { opacity: .85; }
 .portfolio-trace-approved { padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; }
 .portfolio-trace-approved .btn { margin-top: 6px; }
 .portfolio-suggestion-tag { color: var(--accent); font-size: 10px; font-weight: 700; padding-inline: 4px; border: 1px solid currentColor; border-radius: 4px; }

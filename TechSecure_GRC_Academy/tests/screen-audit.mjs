@@ -127,3 +127,65 @@ export function auditScreen() {
   }
   return problems;
 }
+
+// Fase 5 · 5.5: contraste WCAG AA dos textos visíveis (4,5:1; 3:1 para texto grande, 24 px ou 18,66 px em negrito).
+// A cor do texto e a do fundo são combinadas com a transparência dos elementos e de seus ancestrais. Fundos com
+// imagem ou gradiente não são medidos. Roda dentro da página (page.evaluate).
+export function auditContrast(limit = 40) {
+  const app = document.querySelector('#app') ?? document.body;
+  const parse = value => {
+    // color-mix() chega como color(srgb r g b / a), com canais de 0 a 1.
+    const srgb = /color\(srgb ([^)]+)\)/.exec(value ?? '');
+    if (srgb) {
+      const [r, g, b, a = 1] = srgb[1].split(/[ /]+/).filter(Boolean).map(Number);
+      return [r * 255, g * 255, b * 255, a];
+    }
+    const match = /rgba?\(([^)]+)\)/.exec(value ?? '');
+    if (!match) return null;
+    const [r, g, b, a = 1] = match[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    return [r, g, b, a];
+  };
+  const blend = (top, bottom) => [0, 1, 2].map(i => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1);
+  const luminance = ([r, g, b]) => {
+    const channel = value => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const ratio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const background = element => {
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.backgroundImage && style.backgroundImage !== 'none') return null;
+      const color = parse(style.backgroundColor);
+      if (color && color[3] > 0) { layers.push(color); if (color[3] >= 1) break; }
+    }
+    return layers.reduceRight((under, layer) => blend(layer, under), [255, 255, 255, 1]);
+  };
+  const opacity = element => { let value = 1; for (let node = element; node; node = node.parentElement) value *= Number(getComputedStyle(node).opacity); return value; };
+  const problems = [];
+  const seen = new Set();
+  const walker = document.createTreeWalker(app, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node && problems.length < limit; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    const element = node.parentElement;
+    if (!text || !element || seen.has(element)) continue;
+    seen.add(element);
+    if (element.closest('[hidden], [aria-hidden="true"], details:not([open]) > :not(summary), button:disabled, [disabled], option, .sr-only')) continue;
+    const style = getComputedStyle(element);
+    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 2 || rect.height <= 2 || rect.bottom < 0 || rect.top > innerHeight * 3) continue;
+    const back = background(element);
+    const fore = parse(style.color);
+    if (!back || !fore) continue;
+    const alpha = fore[3] * opacity(element);
+    const color = blend([fore[0], fore[1], fore[2], alpha], back);
+    const size = parseFloat(style.fontSize);
+    const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+    const value = ratio(color, back);
+    if (value < (large ? 3 : 4.5)) {
+      problems.push(`contraste ${value.toFixed(2)}:1 (mínimo ${large ? 3 : 4.5}) em ${element.tagName.toLowerCase()}${element.className && typeof element.className === 'string' ? '.' + element.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}: "${text.slice(0, 50)}"`);
+    }
+  }
+  return problems;
+}
