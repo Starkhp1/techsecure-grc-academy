@@ -25,7 +25,7 @@ const sheetTitles = {
   policyControl:'Controle Documental', clauses:'Cláusulas', policyMap:'Mapa Seção x Risco x Controle',
   versions:'Histórico de Versões', exceptions:'Exceções', policyPanel:'Painel',
   auditPlan:'Plano de Auditoria', checklist:'Checklist', evidence:'Evidências', findings:'Constatações',
-  nonconformities:'Não Conformidades', auditActions:'Plano de Ações Corretivas', auditReport:'Relatório', auditPanel:'Painel',
+  nonconformities:'Não Conformidades', auditActions:'Plano de Ações Corretivas', soa:'Aplicabilidade (SoA)', auditReport:'Relatório', auditPanel:'Painel',
   nistMethod:'Metodologia', profile:'Perfil Atual x Alvo', summary:'Resumo por Função',
   nistActions:'Plano de Melhorias 90 dias', coverage:'Cobertura', nistPanel:'Painel',
 };
@@ -33,7 +33,7 @@ const glossaries = {
   project1:['ativo','ameaca','vulnerabilidade','probabilidade','impacto','risco-inerente','risco-residual','matriz-5x5','tratamento','plano-tratamento'],
   policy:['psi','sgsi','controles','anexo-a','lgpd','risco','mfa'],
   audit:['planejamento-auditoria','auditoria-escopo','auditoria-criterios','auditoria-evidencias','checklist','constatacao',
-    'nao-conformidade','correcao','acao-corretiva','verificacao-eficacia','iso-27001'],
+    'nao-conformidade','correcao','acao-corretiva','verificacao-eficacia','iso-27001','soa','anexo-a'],
   nist:['nist-csf','perfil-atual','perfil-alvo','gap-analysis','nist-tier','nist-govern','nist-identify','nist-protect',
     'nist-detect','nist-respond','nist-recover','roadmap'],
 };

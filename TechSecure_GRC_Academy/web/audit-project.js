@@ -4,6 +4,7 @@ import { plural, pluralWord } from './text-format.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { renderCoherenceNotes } from './coherence-notes.js';
 import { gridFilterHref } from './data-grid.js';
+import { renderSoaSummary } from './soa.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -25,6 +26,7 @@ const views = [
   ['plano', 'Plano de auditoria', '#/audit?view=plano'], ['checklist', 'Checklist', '#/audit'],
   ['evidencias', 'Evidências', '#/audit?view=evidencias'],
   ['constatacoes', 'Constatações e NCs', '#/audit?view=constatacoes'], ['acoes', 'Ações corretivas', '#/audit?view=acoes'],
+  ['soa', 'Aplicabilidade (SoA)', '#/audit?view=soa'],
   ['relatorio', 'Relatório', '#/audit?view=relatorio'], ['historico', 'Histórico', '#/audit?view=historico'],
 ];
 
@@ -277,6 +279,7 @@ export function renderAuditProject(state, route, { metrics, table, legacy, histo
     constatacoes: () => `<section class="card"><div class="card-head"><h2>Constatações registradas</h2>
       ${eligibleCriteria(catalog).length ? button('Nova constatação', 'create-audit-finding', null, 'primary') : ''}</div>${table('constatacoes', 'Constatações de auditoria')}</section>`,
     acoes: () => `<section class="card" data-tour-target="audit-actions">${table('acoes', 'Plano de ações corretivas')}</section>`,
+    soa: () => renderSoaSummary(state) + `<section class="card spaced" data-tour-target="audit-soa">${table('soa', 'Declaração de Aplicabilidade')}</section>`,
     relatorio: () => reportPage(catalog, state.phase1.metrics.audit, state.auditEvidence ?? []),
     historico: () => state.readOnly && !history?.changes?.length
       ? '<div class="notice"><p>O checklist da demonstração apresenta a avaliação de referência.</p><a class="link" href="#/audit">Consultar checklist</a></div>'

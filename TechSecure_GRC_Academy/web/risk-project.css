@@ -29,3 +29,11 @@
 @media (max-width: 1050px) {
   .risk-profile-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Fase 4 · critério de aceitação e sistemas críticos */
+.risk-methodology > h3 { margin: 16px 0 6px; font-size: 1rem; }
+.risk-methodology .table-wrap { margin-top: 8px; }
+.risk-acceptance th[scope="row"] { white-space: nowrap; }
+.risk-acceptance td:nth-child(2) { white-space: nowrap; }
+.risk-critical-systems .card-head p { max-width: 72ch; }
+:is(.risk-critical-systems, .risk-acceptance) tbody th { font: inherit; font-weight: 600; color: inherit; background: none; text-transform: none; letter-spacing: normal; text-align: left; }

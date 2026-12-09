@@ -30,3 +30,7 @@
 @media (max-width: 670px) {
   .audit-facts, .audit-evidence-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Fase 4 · Declaração de Aplicabilidade */
+.soa-summary .soa-counts { gap: 8px; margin-bottom: 10px; }
+.soa-summary .card-body > p { max-width: 90ch; }

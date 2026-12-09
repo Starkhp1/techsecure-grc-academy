@@ -9,6 +9,7 @@ import { deadlineState, isOpenPlan } from './plan-deadlines.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
 import { displayFindingId } from './display-ids.js';
+import { soaRows, soaSituations } from './soa.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
@@ -79,6 +80,7 @@ export function gridRows(state, id, query = new URLSearchParams()) {
   if (id === 'auditoria') return auditRows(state, catalog);
   if (id === 'constatacoes') return catalog?.auditFindings || [];
   if (id === 'acoes') return catalog?.auditActions || [];
+  if (id === 'soa') return soaRows(state);
   if (id === 'nist') return (catalog?.nistPractices || []).filter(row =>
     (!query.get('function') || row.functionCode === query.get('function')) && (!query.get('category') || row.category === query.get('category')));
   return [];
@@ -184,6 +186,27 @@ function actionColumns() {
   ];
 }
 
+// Declaração de Aplicabilidade: somente leitura, calculada dos vínculos gravados.
+function soaColumns() {
+  const ids = (key, link, label = id => id) => ({ key, value: row => row[key].map(label).join(', ') || null,
+    render: (_value, row) => row[key].length ? row[key].map(link).join(' ') : '—' });
+  const soaClass = { Simulado: 'blue', Proposto: 'unknown', Pendente: 'pending' };
+  return [
+    { key: 'id', label: 'Controle', render: value => recordLink('control', value) },
+    { key: 'title', label: 'Título' },
+    { key: 'category', label: 'Tema', groupable: true, hidden: true },
+    { key: 'applicable', label: 'Aplicável', groupable: true },
+    { key: 'justification', label: 'Justificativa', long: true },
+    { key: 'situation', label: 'Situação', groupable: true, render: value => infoBadge(value, soaClass[value], value, soaSituations[value]) },
+    { key: 'result', label: 'Resultado na auditoria', groupable: true, value: row => row.result,
+      render: value => value ? infoBadge(value) : '<span class="muted">Sem critério na amostra</span>' },
+    { ...ids('riskIds', riskLink), label: 'Riscos' },
+    { ...ids('policyIds', id => `<a class="link business-id" href="#/policy/${encodeURIComponent(id)}">${escape(id)}</a>`), label: 'Seções da PSI' },
+    { ...ids('criterionIds', auditLink), label: 'Critérios', hidden: true },
+    { ...ids('findingIds', auditLink, displayFindingId), label: 'Constatações' },
+  ];
+}
+
 function nistColumns(labels) {
   const didacticScale = selectEdit([0, 1, 2, 3, 4], 'Confirme a alteração no perfil didático.');
   didacticScale.options = [[null, 'Não avaliado'], ...didacticScale.options];
@@ -213,7 +236,7 @@ export function workspaceGridColumns(id,state,query = new URLSearchParams()) {
         return position ? 'P'+position.probability+' × I'+position.impact : 'Sem avaliação residual';
       }}];
     }, tratamento: () => treatmentColumns(state),
-    auditoria: auditColumns, constatacoes: findingColumns, acoes: actionColumns,
+    auditoria: auditColumns, constatacoes: findingColumns, acoes: actionColumns, soa: soaColumns,
     nist: () => nistColumns(Object.fromEntries(state.meta.nistFunctions)),
   }[id]();
 }
@@ -227,6 +250,7 @@ export function renderWorkspaceGrid({ id, label, state, query, persist, csvPriva
     auditoria: ['Os critérios do checklist partem do plano de auditoria.', '<a class="btn small" href="#/audit?view=plano">Consultar plano</a>'],
     constatacoes: ['As constatações surgem dos critérios com evidência de desvio.', '<a class="btn small" href="#/audit">Abrir checklist</a>'],
     acoes: ['As ações corretivas documentam o tratamento das constatações.', '<a class="btn small" href="#/audit?view=constatacoes">Consultar constatações</a>'],
+    soa: ['A declaração lista os controles do Anexo A citados nos projetos e nas seções da PSI.', '<a class="btn small" href="#/policy">Consultar a PSI</a>'],
     nist: ['As práticas servem de base para a avaliação e o plano de 90 dias.', '<a class="btn small" href="#/nist?view=plano">Consultar plano</a>'],
   };
   const hasRouteFilter = !rows.length && gridRows(state, id).length > 0;
@@ -239,8 +263,8 @@ export function renderWorkspaceGrid({ id, label, state, query, persist, csvPriva
       `<a class="btn small" href="#/${id === 'riscos' ? 'matriz' : 'nist'}">Limpar seleção</a>`]
     : emptyStates[id];
   // Projeto 3: a página rola (sem rolagem dupla) e a linha inteira abre o registro.
-  const audit = ['auditoria', 'constatacoes', 'acoes'].includes(id);
-  return renderDataGrid({ id, label, rows, columns, scope: state.user?.id ?? 'demo', pageSize: ['auditoria', 'nist'].includes(id) ? 12 : undefined,
+  const audit = ['auditoria', 'constatacoes', 'acoes', 'soa'].includes(id);
+  return renderDataGrid({ id, label, rows, columns, scope: state.user?.id ?? 'demo', pageSize: id === 'soa' ? 50 : ['auditoria', 'nist'].includes(id) ? 12 : undefined,
     query, syncUrl: true, exportCsv: id !== 'nist', persist, csvPrivacy, empty, emptyAction,
-    pageScroll: audit, rowHref: audit ? row => row.id ? `#/audit/${encodeURIComponent(row.id)}` : null : undefined });
+    pageScroll: audit, rowHref: audit ? row => !row.id ? null : id === 'soa' ? interactionRecordHref('control', row.id) : `#/audit/${encodeURIComponent(row.id)}` : undefined });
 }

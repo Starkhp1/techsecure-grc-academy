@@ -1,5 +1,6 @@
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
 import { buildExportData } from './export-data.js';
+import { soaFixedTexts } from './soa.js';
 
 export const reservedText = 'Conteúdo autoral reservado nesta exportação';
 export const exportPrivacyNote = 'As exportações mantêm os resultados, vínculos e versões. Textos livres, nomes de anexos e dados da conta ficam reservados.';
@@ -16,7 +17,10 @@ const fixedValues = [
   'low', 'moderate', 'high', 'critical', 'unknown',
   'Relatório final informado pelo participante — 18/11/2026',
   'Não avaliado. H-02 é uma hipótese didática e não constitui avaliação residual oficial.',
+  ...soaFixedTexts,
 ];
+// Listas de IDs separadas por vírgula; cada ID passa pela mesma verificação.
+const idLists = new Set(['risks', 'riskIds', 'policyIds', 'criterionIds', 'findingIds']);
 const dateFields = new Set(['date', 'deadline', 'updatedAt', 'sourceDate']);
 const numericFields = new Set(['version','low','moderate','high','probability','impact','reportedScore','score',
   'probabilityResidual','impactResidual','durationBusinessDays','deadlineDays','dueDays','current','target','gap']);
@@ -48,9 +52,10 @@ export function shareableCell(state, reference) {
     if (dateFields.has(key) && isoDate.test(value)) return value;
     if (key === 'label' && /^(?:Legado · versão|Versão) [1-9]\d{0,6}$/.test(value)) return value;
     if (['id','riskId','riskIds','risks'].includes(key) && aliases.has(value)) return aliases.get(value);
-    if (key === 'id' && /^CONST-AUD-(0[1-9]|1[0-2])$/.test(value)) return value;
-    const delimiter = key === 'risks' && value.includes(', ') ? ', ' : ' · ';
-    if (['controls','risks','category','functionCode'].includes(key) && value.includes(delimiter)) {
+    // IDs das constatações no formato gravado (CONST-AUD-01) e no exibido (CONST-01).
+    if (['id','findingId','findingIds'].includes(key) && /^CONST-(?:AUD-)?(0[1-9]|1[0-2])$/.test(value)) return value;
+    const delimiter = idLists.has(key) && value.includes(', ') ? ', ' : ' · ';
+    if (['controls','category','functionCode',...idLists].includes(key) && value.includes(delimiter)) {
       const parts = value.split(delimiter).map(part => clean(part, key));
       if (!parts.includes(reservedText)) return parts.join(delimiter);
     }

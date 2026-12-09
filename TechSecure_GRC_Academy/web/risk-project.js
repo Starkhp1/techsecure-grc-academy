@@ -31,13 +31,71 @@ function withoutCaveat(text, pattern) {
 const scaleValue = value => Number.isInteger(value) && value >= 1 && value <= 5;
 const factor = (value) => scaleValue(value) ? `${value}/5` : undefined;
 
-export function renderRiskMethodology(criteria = DEFAULT_CRITERIA) {
-  return `<details class="risk-methodology"><summary>Como a matriz calcula o nível de risco</summary>
+// Critério de aceitação de riscos (Fase 4): decisão exigida em cada faixa da escala configurada. É conteúdo de
+// referência da simulação, não um apetite de risco aprovado; as faixas acompanham os limites do critério salvo.
+export const acceptanceRules = {
+  Baixo: 'Pode ser aceito pelo responsável do risco, com registro da decisão.',
+  Moderado: 'Pode ser aceito com monitoramento pelo gestor da área e reavaliação periódica.',
+  Alto: 'Exige plano de tratamento com responsável e prazo; a aceitação depende de justificativa registrada.',
+  Crítico: 'Exige decisão da Alta Direção: tratar, transferir, evitar ou aceitar formalmente.',
+};
+
+export function acceptanceBands(criteria = DEFAULT_CRITERIA) {
+  return [['Baixo', 'low', 1, criteria.low], ['Moderado', 'moderate', criteria.low + 1, criteria.moderate],
+    ['Alto', 'high', criteria.moderate + 1, criteria.high], ['Crítico', 'critical', criteria.high + 1, 25]]
+    .map(([label, key, from, to]) => ({ label, key, from, to, rule: acceptanceRules[label] }));
+}
+
+export function acceptanceRule(label) {
+  return acceptanceRules[label] ?? 'Sem decisão definida: o risco ainda não tem nível calculado.';
+}
+
+function acceptanceTable(criteria, risks) {
+  const riskLink = id => `<a class="link business-id" href="#/risk/${encodeURIComponent(id)}">${escape(id)}</a>`;
+  return `<div class="table-wrap"><table class="risk-acceptance"><thead><tr><th scope="col">Nível</th><th scope="col">Faixa</th>
+    <th scope="col">Decisão exigida</th><th scope="col">Riscos nesta faixa</th></tr></thead><tbody>${acceptanceBands(criteria).map(band => {
+      const ids = risks.filter(risk => riskAssessment(risk, criteria).label === band.label).map(risk => risk.id);
+      return `<tr><th scope="row"><span class="pill ${band.key}">${band.label}</span></th><td>${band.from}–${band.to}</td><td>${escape(band.rule)}</td>
+        <td>${ids.length ? ids.map(riskLink).join(' ') : '<span class="muted">Nenhum</span>'}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+export function renderRiskMethodology(criteria = DEFAULT_CRITERIA, risks = []) {
+  return `<details class="risk-methodology"><summary>Como a matriz calcula o nível de risco e quando um risco pode ser aceito</summary>
     <p>Probabilidade e impacto variam de 1 a 5. A multiplicação determina o nível de risco inerente.</p>
     <ul><li>Baixo: 1–${criteria.low}</li><li>Moderado: ${criteria.low + 1}–${criteria.moderate}</li>
       <li>Alto: ${criteria.moderate + 1}–${criteria.high}</li><li>Crítico: ${criteria.high + 1}–25</li></ul>
     <p>A matriz posiciona apenas riscos com os dois fatores informados. Uma pontuação consolidada existente aparece na lista e na distribuição. Quando faltam fatores e pontuação, a classificação é “Não avaliado”.</p>
+    <h3>Critério de aceitação de riscos</h3>
+    <p>Conteúdo de referência da simulação, calculado a partir dos limites do critério v${escape(criteria.version)}. Não representa apetite de risco aprovado pela organização. Riscos de nível ${criteria.high + 1} ou mais exigem decisão da Alta Direção.</p>
+    ${acceptanceTable(criteria, risks)}
   </details>`;
+}
+
+// Sistemas críticos com objetivos de recuperação hipotéticos, ligados aos riscos de indisponibilidade (R-05) e de
+// ransomware (R-03). Não há análise de impacto no negócio (BIA) por trás destes números.
+export const criticalSystems = [
+  { name: 'Sistema de atendimento ao cliente', area: 'Atendimento', rto: '4 horas', rpo: '1 hora', riskIds: ['R-03', 'R-05'] },
+  { name: 'Sistema de faturamento', area: 'Financeiro', rto: '8 horas', rpo: '4 horas', riskIds: ['R-03', 'R-05'] },
+  { name: 'Servidor principal de arquivos (contratos e documentos)', area: 'Operações e jurídico', rto: '24 horas', rpo: '24 horas', riskIds: ['R-03', 'R-05'] },
+  { name: 'Conectividade com a internet e acesso remoto', area: 'Toda a empresa', rto: '4 horas', rpo: 'Não se aplica (não armazena dados)', riskIds: ['R-05'] },
+];
+
+export function renderCriticalSystems(riskId = null) {
+  const systems = riskId ? criticalSystems.filter(system => system.riskIds.includes(riskId)) : criticalSystems;
+  if (!systems.length) return '';
+  const glossary = (label, id) => infoTipButton(label, { glossaryId: id }, 'term-tip');
+  const riskLink = id => `<a class="link business-id" href="#/risk/${encodeURIComponent(id)}">${escape(id)}</a>`;
+  return `<section class="card risk-critical-systems" aria-labelledby="critical-systems-${riskId ? escape(riskId) : 'todos'}">
+    <div class="card-head"><div><h2 id="critical-systems-${riskId ? escape(riskId) : 'todos'}">${riskId ? 'Sistemas críticos ligados a este risco' : 'Sistemas críticos e objetivos de recuperação'}</h2>
+      <p>Valores hipotéticos, sem ${glossary('BIA', 'bia')}. Mostram como ${glossary('RTO', 'rto')} e ${glossary('RPO', 'rpo')} se ligam aos riscos de indisponibilidade (R-05) e de ransomware (R-03).</p></div>
+      <span class="pill blue">Dado hipotético da simulação</span></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Sistema</th><th scope="col">Área</th><th scope="col">RTO</th><th scope="col">RPO</th><th scope="col">Riscos</th></tr></thead>
+    <tbody>${systems.map(system => `<tr><th scope="row">${escape(system.name)}</th><td>${escape(system.area)}</td><td>${escape(system.rto)}</td>
+      <td>${escape(system.rpo)}</td><td>${system.riskIds.map(riskLink).join(' ')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card-body"><p class="muted tiny">A PSI-10 (cláusula 10.5) pede que backups e recuperação considerem RTO e RPO; o teste de restauração é avaliado no critério AUD-06.
+      <a class="link" href="#/policy/PSI-10">Abrir a PSI-10</a> · <a class="link" href="#/audit/AUD-06">Abrir o AUD-06</a></p></div>
+  </section>`;
 }
 
 export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {
@@ -57,6 +115,7 @@ export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {
     </section>
     <section aria-labelledby="inherent-heading"><h3 id="inherent-heading">${term('Risco inerente')}</h3>
       ${fields([['Probabilidade', factor(risk.probability), true], ['Impacto', factor(risk.impact), true], ['Nível e classificação', score],
+        ['Critério de aceitação', inherent.score == null ? null : acceptanceRule(inherent.label)],
         ['Origem da avaliação', provenance], ['Justificativa da probabilidade', probability.text],
         ['Justificativa do impacto', impact.text]])}
       ${consolidated ? `<p class="tiny muted risk-caveat">Probabilidade e impacto são estimativas didáticas desta revisão, compatíveis com a pontuação consolidada de ${escape(consolidated)}/25.</p>` : ''}

@@ -1,5 +1,6 @@
 import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
 import { plural } from './text-format.js';
+import { soaScopeNote } from './soa.js';
 import {
   actionColors, actionStates, addBlock, addChart, cell, col, colors, colorRules, columnName, dateSerial,
   firstRow, formula, listCol, listText, panel, range, resultColors, rule, sheet,
@@ -162,6 +163,16 @@ function reportSheet(data,name,dash,check,find,actions) {
     titles.map((title,index)=>[String(index+1).padStart(2,'0'),title,audit.report?.sections?.[index]?.content,lines.get(index)]));
 }
 
+// Declaração de Aplicabilidade: controles citados nos projetos. A situação nunca indica implementação.
+function soaSheet(data,name) {
+  return sheet(name,soaScopeNote,'history',
+    [col('Controle',12),col('Título',44),col('Tema',17),col('Aplicável',11),col('Justificativa',62),col('Situação',13),
+      col('Resultado na auditoria',22),col('Riscos',22),col('Seções da PSI',24),col('Critérios',14),col('Constatações',18)],
+    (data.soa ?? []).map(item=>[item.id,item.title,item.category,item.applicable,item.justification,item.situation,
+      item.result ?? 'Sem critério na amostra',listText(item.riskIds),listText(item.policyIds),listText(item.criterionIds),listText(item.findingIds)]),
+    {table:'Tabela_P3_SoA'});
+}
+
 export function auditSheets(data,names) {
   const audit = data.audit;
   const plan = audit.plan ?? {};
@@ -182,7 +193,7 @@ export function auditSheets(data,names) {
       ...audit.evidence.map((item,index)=>[item.id ?? `EV-${index+1}`,item.criterionId,item.kind,item.title,null,item.description,item.filename,item.origin,dateSerial(item.date)])],
     {table:'Tabela_P3_Evidencias'});
   const dash = auditDashboard(data,names.auditPanel,check,actions);
-  return { sheets:[auditPlan,check,evidence,find,nc,actions,reportSheet(data,names.auditReport,dash,check,find,actions),dash],
+  return { sheets:[auditPlan,check,evidence,find,nc,actions,soaSheet(data,names.soa),reportSheet(data,names.auditReport,dash,check,find,actions),dash],
     records:[{sheet:check,ids:audit.criteria.map(item=>item.id)},{sheet:find,ids:audit.findings.map(item=>item.id)},
       {sheet:actions,ids:audit.actions.map(item=>item.id)}] };
 }

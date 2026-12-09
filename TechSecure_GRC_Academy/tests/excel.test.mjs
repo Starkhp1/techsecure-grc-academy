@@ -28,7 +28,7 @@ const expected = {
   policy: [...common,'Controle Documental','Cláusulas','Mapa Seção x Risco x Controle','Histórico de Versões',
     'Exceções','Painel',...end],
   audit: [...common,'Plano de Auditoria','Checklist','Evidências','Constatações','Não Conformidades',
-    'Plano de Ações Corretivas','Relatório','Painel','Histórico',...end],
+    'Plano de Ações Corretivas','Aplicabilidade (SoA)','Relatório','Painel','Histórico',...end],
   nist: [...common,'Metodologia','Perfil Atual x Alvo','Resumo por Função','Plano de Melhorias 90 dias',
     'Cobertura','Painel','Histórico de Reavaliações',...end],
 };

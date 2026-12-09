@@ -2,6 +2,8 @@ import { buildShareableExportData, reservedText, shareableCell } from './export-
 import { policyComparisonState, policySectionState } from './policy-view.js';
 import { riskRelationGroups } from './risk-relations.js';
 import { unique } from './export-xlsx-layout.js';
+import { soaRows } from './soa.js';
+import { displayFindingId } from './display-ids.js';
 
 const historyFields = {
   name:'Nome', title:'Título', description:'Descrição', process:'Processo', asset:'Ativo', threat:'Ameaça',
@@ -166,6 +168,8 @@ export function buildWorkbookData(state, reference, options) {
     policyVersions:policyVersions(state,clean,data.policy),
     policyReference:Object.fromEntries((canonical.policySections ?? []).map(section => [section.id,section.content])),
     controls:(catalog.isoControls ?? []).map(item => pickClean(clean,item,'id title origin')),
+    soa:soaRows(state).map(row => ({ ...row, title:clean(row.title,'title'), riskIds:clean(row.riskIds,'riskIds'),
+      findingIds:row.findingIds.map(displayFindingId) })),
     glossary:(catalog.glossary ?? []).map(item => pickClean(clean,item,'id term shortDefinition techSecureExample origin')),
     portfolioModel:{ ...pickClean(clean,ref,'conclusions lessons origin') }, portfolioOrigins,
   };

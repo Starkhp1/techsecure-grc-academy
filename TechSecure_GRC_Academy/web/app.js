@@ -19,7 +19,7 @@ import {changeEntities,groupChanges} from './change-groups.js';
 import {explainTerms} from './term-hints.js';
 import {installIdDisplay} from './display-ids.js';
 import {gridRows,gridTypes,renderWorkspaceGrid,workspaceGridColumns} from './grid-views.js';
-import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology} from './risk-project.js';
+import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology,renderCriticalSystems} from './risk-project.js';
 import {renderRiskRelations} from './risk-relations.js';
 import {installPolicyView,policyComparisonState,policyOrigins,policyVersionContexts,policySectionHref,policySectionState,renderPolicyView,renderStoredPolicyVersion} from './policy-view.js';
 import {renderPolicyDiff} from './policy-diff.js';
@@ -315,14 +315,15 @@ function risks(){
     btn(icon('plus')+' Novo risco','edit-risk','','primary')+projectExportButtons('project1');
   return heading('PROJETO 01 · GESTÃO DE RISCOS','Matriz de riscos corporativos','',controls)+band.panel+`
     <section class="card project-risk-matrix-card"><div class="card-head"><h2>Matriz 5 × 5</h2><div class="row wrap">${status('Critério v'+S.settings.criteria.version,'teal')}${tourStartButton()}</div></div>
-      <div class="card-body">${matrix()}${renderRiskMethodology(S.settings.criteria)}</div></section>
+      <div class="card-body">${matrix()}${renderRiskMethodology(S.settings.criteria,S.risks)}</div></section>
     <div class="record-filter spaced">
       ${filters.length?`<span>${e(filters.join(' · '))}</span>`:''}
       ${filters.length?`<a href="${matrixHref(route.name,new URLSearchParams(),{mode:matrixMode(query)})}" class="btn small">Limpar filtros</a>`:''}
       ${pending&&query.get('level')!=='Não avaliado'?`<a class="btn small risk-unrated-link" href="${riskSelectionHref({level:'Não avaliado'})}">Não avaliados · ${pending}</a>`:''}
     </div>
     <section class="card">${tableGrid('riscos','Riscos corporativos')}</section>
-    <section class="card spaced"><div class="card-head"><h2>Distribuição de criticidade</h2></div><div class="card-body">${distribution()}</div></section>`;
+    <section class="card spaced"><div class="card-head"><h2>Distribuição de criticidade</h2></div><div class="card-body">${distribution()}</div></section>
+    <div class="spaced">${renderCriticalSystems()}</div>`;
 }
 function riskPage(){
   const r=S.risks.find(r=>r.id===route.id);
@@ -348,6 +349,7 @@ function riskPage(){
       </div>
       <div class="stack risk-plan-stack">
         <div data-tour-target="risk-links">${renderRiskRelations(S,r.id)}</div>
+        ${renderCriticalSystems(r.id)}
         ${demoMode&&!plans.length?'':`<section class="card">
           <div class="card-head"><h2>Planos de tratamento</h2>${plans.length?btn(icon('plus')+' Adicionar','edit-plan',`data-risk="${e(r.id)}"`,'small'):''}</div>
           ${planList(plans,{expanded:true,riskId:r.id})}
