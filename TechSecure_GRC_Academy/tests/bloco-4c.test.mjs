@@ -10,7 +10,8 @@ import { createApp } from '../server.mjs';
 import { createSession, createUser } from '../src/auth.mjs';
 import { publicDataset } from '../src/public-dataset.mjs';
 import { outOfListSuffix, responsibleAreas, responsibleOptions } from '../src/responsible-names.mjs';
-import { actionDeadline, actionDeadlineState, auditBaseDate, overdueActions, priorityLabel, suggestedPriority } from '../web/audit-rules.js';
+import { actionDeadline, actionDeadlineState, auditBaseDate, overdueActions, priorityLabel, priorityNote, suggestedPriority } from '../web/audit-rules.js';
+import { soaRows } from '../web/soa.js';
 import { renderWorkspaceGrid } from '../web/grid-views.js';
 import { dataGridCsv } from '../web/data-grid.js';
 import { reservedText, shareableCell } from '../web/export-privacy.js';
@@ -45,7 +46,14 @@ test('3.1 · prioridade sugerida pelo nível do risco; CONST-01 sem risco fica "
   const state = publicDataset();
   assert.equal(priorityLabel(state, finding(state, 'CONST-AUD-05')), 'Alta (sugerida pelo R-07)');
   assert.equal(priorityLabel(state, finding(state, 'CONST-AUD-02')), 'Alta (sugerida pelo R-07)');
-  assert.equal(priorityLabel(state, finding(state, 'CONST-AUD-01')), 'Prioridade a definir');
+  // CONST-01 não tem risco gravado, mas cita o A.5.1, transversal como a PSI-01: vale o risco de nível mais alto.
+  assert.equal(priorityLabel(state, finding(state, 'CONST-AUD-01')), 'Crítica (sugerida pelo R-02)');
+  assert.match(priorityNote(state, finding(state, 'CONST-AUD-01')), /A.5.1 é transversal e vale para todos os riscos, como a PSI-01/);
+  assert.equal(finding(state, 'CONST-AUD-01').riskIds.length, 0);
+  const orphan = clone(state);
+  Object.assign(finding(orphan, 'CONST-AUD-01'), { controlIds: [] });
+  orphan.phase1.catalog.auditCriteria.find(item => item.id === 'AUD-01').controlIds = [];
+  assert.equal(priorityLabel(orphan, finding(orphan, 'CONST-AUD-01')), 'Prioridade a definir');
   assert.equal(priorityLabel(state, finding(state, 'NC-01')), 'Crítica');
   assert.equal(suggestedPriority(state, finding(state, 'NC-01')), null);
   const changed = clone(state);
@@ -57,7 +65,7 @@ test('3.1 · prioridade sugerida pelo nível do risco; CONST-01 sem risco fica "
   assert.equal(state.dashboard.posture.urgentFinding.id, 'NC-01');
   const html = renderWorkspaceGrid({ id: 'constatacoes', label: 'Constatações', state, query: new URLSearchParams() });
   assert.match(html, /Alta \(sugerida pelo R-07\)/);
-  assert.match(html, /Prioridade a definir/);
+  assert.ok(html.includes('Crítica (sugerida pelo R-02)'));
   const csv = dataGridCsv('constatacoes', shareableCell(state, state));
   assert.match(csv, /Alta \(sugerida pelo R-07\)/);
   assert.ok(!csv.includes(reservedText));
@@ -188,4 +196,30 @@ test('No navegador: editar o responsável "Infraestrutura" na grade grava sem co
     assert.match(await page.locator('[data-todo="actions"]').innerText(), /AC-AUD-03/);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+test('Ajuste do 4C · vínculos exibidos: A.5.1 transversal (todos os riscos) e R-01 no A.5.18, sem gravar vínculos', () => {
+  const state = publicDataset();
+  const before = JSON.stringify(state.phase1);
+  const rows = new Map(soaRows(state).map(row => [row.id, row]));
+  assert.equal(rows.get('A.5.1').allRisks, 'PSI-01');
+  assert.deepEqual(rows.get('A.5.1').riskIds, []);
+  assert.equal(rows.get('A.5.1').justification, 'Selecionado para tratar todos os riscos (controle transversal, como na PSI-01); avaliado em AUD-01 (não conforme); ação AC-AUD-01');
+  assert.deepEqual(rows.get('A.5.18').riskIds, ['R-01', 'R-06']);
+  assert.match(rows.get('A.5.18').justification, /^Selecionado para tratar R-01 e R-06; avaliado em AUD-03/);
+  // Todo risco aparece em ao menos um controle da SoA (A.5.1 cobre todos; R-01 agora também tem vínculo próprio).
+  for (const risk of state.risks) assert.ok([...rows.values()].some(row => row.riskIds.includes(risk.id)), risk.id);
+  assert.equal(JSON.stringify(state.phase1), before);
+  assert.ok(!state.phase1.links.some(link => link.fromId === 'R-01' && link.toId === 'A.5.18'));
+  const html = renderWorkspaceGrid({ id: 'soa', label: 'SoA', state, query: new URLSearchParams() });
+  assert.match(html, /Todos os riscos/);
+  const csv = dataGridCsv('soa', shareableCell(state, state));
+  assert.ok(csv.split(/\r?\n/).some(line => line.startsWith('"A.5.1";') && line.includes('"Todos os riscos"')), csv);
+  assert.ok(!csv.includes(reservedText));
+  const workbook = buildWorkbookData(state, state);
+  assert.equal(workbook.soa.find(row => row.id === 'A.5.1').allRisks, 'PSI-01');
+  const page = renderAuditProject(state, { name: 'audit', id: 'CONST-AUD-01', query: new URLSearchParams() },
+    { metrics: () => '', table: () => '', legacy: () => '', heading: (...parts) => parts.join(' ') });
+  assert.match(page, /Todos os riscos/);
+  assert.ok(page.includes('Crítica (sugerida pelo R-02)'));
 });

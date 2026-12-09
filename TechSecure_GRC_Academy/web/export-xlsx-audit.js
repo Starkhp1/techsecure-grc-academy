@@ -1,6 +1,7 @@
 import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
 import { plural } from './text-format.js';
 import { soaScopeNote } from './soa.js';
+import { allRisksText } from './audit-rules.js';
 import {
   actionColors, actionStates, addBlock, addChart, cell, col, colors, colorRules, columnName, dateSerial,
   firstRow, formula, listCol, listText, panel, range, resultColors, rule, sheet,
@@ -169,7 +170,7 @@ function soaSheet(data,name) {
     [col('Controle',12),col('Título',44),col('Tema',17),col('Aplicável',11),col('Justificativa',62),col('Situação',13),
       col('Resultado na auditoria',22),col('Riscos',22),col('Seções da PSI',24),col('Critérios',14),col('Constatações',18)],
     (data.soa ?? []).map(item=>[item.id,item.title,item.category,item.applicable,item.justification,item.situation,
-      item.result ?? 'Sem critério na amostra',listText(item.riskIds),listText(item.policyIds),listText(item.criterionIds),listText(item.findingIds)]),
+      item.result ?? 'Sem critério na amostra',item.allRisks ? allRisksText : listText(item.riskIds),listText(item.policyIds),listText(item.criterionIds),listText(item.findingIds)]),
     {table:'Tabela_P3_SoA'});
 }
 

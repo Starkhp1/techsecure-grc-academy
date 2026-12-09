@@ -2,7 +2,7 @@ import { infoTipButton, interactionRecordHref } from './interactions.js';
 import { projectExportButtons } from './export-ui.js';
 import { plural, pluralWord } from './text-format.js';
 import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
-import { actionDeadline, actionDeadlineState, auditBaseDate, auditReferenceDate, priorityLabel, priorityNote } from './audit-rules.js';
+import { actionDeadline, actionDeadlineState, allRisksText, auditBaseDate, auditReferenceDate, priorityLabel, priorityNote, transversalControl, transversalControls } from './audit-rules.js';
 import { displayDay } from './text-format.js';
 import { renderCoherenceNotes } from './coherence-notes.js';
 import { gridFilterHref } from './data-grid.js';
@@ -176,7 +176,7 @@ function findingPage(state, catalog, item) {
   const entries = (state.auditEvidence ?? []).filter(record => record.criterionId === item.criterionId && record.kind === 'apresentada');
   return `<div class="audit-stack">${card(escape(item.id + ' · ' + item.title), `<p class="audit-origin">${origin(item.origin)} ${status(item.result)}</p>
     ${facts([
-      ['Critério do checklist', auditLink(item.criterionId)], ['Controles ISO', links('control', item.controlIds)], ['Riscos associados', links('risk', item.riskIds)],
+      ['Critério do checklist', auditLink(item.criterionId)], ['Controles ISO', links('control', item.controlIds)], ['Riscos associados', findingRisks(state, item)],
       ['Critério aplicável', formatted(item.criterion)], ['Conclusão da constatação', formatted(item.conclusion)],
       ['Prioridade', item.priority ? formatted(item.priority) : `${escape(priorityLabel(state, item))}${priorityNote(state, item) ? `<span class="sub muted">${escape(priorityNote(state, item))}</span>` : ''}`],
     ])}${facts([
@@ -191,6 +191,13 @@ function findingPage(state, catalog, item) {
 }
 
 // Prazo em dias + data-limite (data da auditoria + prazo). "Atrasado" só no modo Privado.
+// Sem risco gravado, um controle transversal (A.5.1) vale para todos os riscos. Só exibição: nada é gravado.
+function findingRisks(state, item) {
+  const transversal = item.riskIds?.length ? null : transversalControl(state, item);
+  if (!transversal) return links('risk', item.riskIds);
+  return `<span class="pill unknown">${escape(allRisksText)}</span><span class="sub muted">${escape(transversal)} é transversal e vale para todos os riscos, como a ${escape(transversalControls.get(transversal))}.</span>`;
+}
+
 function deadlineText(state, action) {
   const deadline = actionDeadline(state, action);
   if (!deadline) return days(action.deadlineDays);

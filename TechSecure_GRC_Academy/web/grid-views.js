@@ -9,7 +9,7 @@ import { deadlineState, isOpenPlan } from './plan-deadlines.js';
 import { canonicalResponsible, responsibleOptions } from '../src/responsible-names.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
 import { displayFindingId } from './display-ids.js';
-import { soaJustification, soaRows, soaSituations } from './soa.js';
+import { soaJustification, soaRiskText, soaRows, soaSituations } from './soa.js';
 import { actionDeadline, actionDeadlineState, findingPriorities, priorityLabel, priorityNote } from './audit-rules.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
@@ -208,7 +208,8 @@ function soaColumns() {
     { key: 'situation', label: 'Situação', groupable: true, render: value => infoBadge(value, soaClass[value], value, soaSituations[value]) },
     { key: 'result', label: 'Resultado na auditoria', groupable: true, value: row => row.result,
       render: value => value ? infoBadge(value) : '<span class="muted">Sem critério na amostra</span>' },
-    { ...ids('riskIds', riskLink), label: 'Riscos' },
+    { ...ids('riskIds', riskLink), label: 'Riscos', value: row => soaRiskText(row) || null,
+      render: (_value, row) => row.allRisks ? `<span class="pill unknown">${escape(soaRiskText(row))}</span>` : row.riskIds.map(riskLink).join(' ') || '—' },
     { ...ids('policyIds', id => `<a class="link business-id" href="#/policy/${encodeURIComponent(id)}">${escape(id)}</a>`), label: 'Seções da PSI' },
     { ...ids('criterionIds', auditLink), label: 'Critérios', hidden: true },
     { ...ids('findingIds', auditLink, displayFindingId), label: 'Constatações' },

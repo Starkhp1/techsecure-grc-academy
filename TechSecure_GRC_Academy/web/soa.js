@@ -5,6 +5,7 @@
 import { auditCategories, auditCategoryKeys } from '../src/grc-calculations.mjs';
 import { infoTipAttributes } from './interactions.js';
 import { plural } from './text-format.js';
+import { allRisksText, displayControlRisks, transversalControls } from './audit-rules.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -28,7 +29,8 @@ export function soaJustification(row, label = id => id) {
   const evaluated = row.criteria.filter(item => resultWords[item.status]);
   const waiting = row.criteria.filter(item => !resultWords[item.status]);
   const parts = [
-    row.riskIds.length ? `Selecionado para tratar ${ids(row.riskIds)}`
+    row.allRisks ? `Selecionado para tratar todos os riscos (controle transversal, como na ${label(row.allRisks)})`
+      : row.riskIds.length ? `Selecionado para tratar ${ids(row.riskIds)}`
       : row.policyIds.length ? `Selecionado por requisito da política (${ids(row.policyIds)})`
       : 'Selecionado por constar do catálogo de controles dos projetos',
     row.riskIds.length && row.situation === 'Proposto' ? `previsto na proposta complementar ${ids(row.policyIds)}` : null,
@@ -40,7 +42,9 @@ export function soaJustification(row, label = id => id) {
 }
 
 // Valores fixos das colunas, para a camada de privacidade das exportações reconhecer o texto.
-export const soaFixedTexts = [...Object.keys(soaSituations), soaApplicable];
+export const soaFixedTexts = [...Object.keys(soaSituations), soaApplicable, allRisksText];
+// Texto da coluna de riscos: IDs, ou "Todos os riscos" para o controle transversal.
+export const soaRiskText = (row, label = id => id) => row.allRisks ? allRisksText : row.riskIds.map(label).join(', ');
 
 const unique = values => [...new Set(values.filter(Boolean))];
 const controlOrder = id => String(id).replace(/^A\./, '').split('.').map(Number);
@@ -74,12 +78,15 @@ export function soaRows(state) {
       ...(catalog.auditFindings ?? []).filter(finding => criterionIds.includes(finding.criterionId)).map(finding => finding.id),
     ]).sort(byNumber);
     // Riscos tratados: os do critério de auditoria quando houver; senão, os das seções da PSI que citam o controle.
+    // Regras de exibição (audit-rules.js): controle transversal vale para todos os riscos; vínculos complementares somam-se.
+    const allRisks = transversalControls.get(control.id) ?? null;
     const auditedRisks = unique([
       ...links.filter(link => link.fromType === 'risk' && link.toType === 'audit-criterion' && criterionIds.includes(link.toId)).map(link => link.fromId),
       ...criterionIds.flatMap(id => criteria.get(id).riskIds ?? []),
     ]);
-    const riskIds = (auditedRisks.length ? auditedRisks
-      : unique(links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && policyIds.includes(link.toId)).map(link => link.fromId))).sort(byNumber);
+    const riskIds = allRisks ? [] : unique([...(auditedRisks.length ? auditedRisks
+      : links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && policyIds.includes(link.toId)).map(link => link.fromId)),
+      ...(displayControlRisks.get(control.id) ?? [])]).sort(byNumber);
     const actionIds = unique([
       ...criterionIds.map(id => criteria.get(id).actionId),
       ...(catalog.auditActions ?? []).filter(action => criterionIds.includes(action.criterionId)).map(action => action.id),
@@ -92,7 +99,7 @@ export function soaRows(state) {
     const row = {
       id: control.id, title: control.title, category: auditCategories[categoryKey] ?? auditCategories.none,
       applicable: soaApplicable, situation: evaluated ? 'Simulado' : proposalOnly ? 'Proposto' : 'Pendente',
-      result: auditResult(statuses), riskIds, policyIds, criterionIds, findingIds, actionIds,
+      result: auditResult(statuses), riskIds, allRisks, policyIds, criterionIds, findingIds, actionIds,
       criteria: criterionIds.map(id => ({ id, status: criteria.get(id).status })),
     };
     return { ...row, justification: soaJustification(row) };

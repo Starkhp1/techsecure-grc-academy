@@ -439,7 +439,8 @@ test('Bloco 3A: números clicáveis, prazos atrasados, colunas da matriz, NCs, r
 
     const findings=context.testUI.render('#/audit?view=constatacoes');
     assert.match(findings,/Não conformidade formal/);
-    assert.match(findings,/Prioridade a definir/);
+    // Sem prioridade gravada, a tabela mostra a sugestão do risco (CONST-01: A.5.1 transversal, risco mais alto R-02).
+    assert.ok(findings.includes('Crítica (sugerida pelo R-02)'));
     assert.doesNotMatch(findings,/<td[^>]*>—<\/td>/);
 
     const risks=state.risks.map(risk=>risk.id==='R-01'?{...risk,owner:'Infraestrutura'}:risk.id==='R-03'?{...risk,owner:'RH/TI'}:risk.id==='R-05'?{...risk,owner:'Infraestrutura e Backup'}:risk);
