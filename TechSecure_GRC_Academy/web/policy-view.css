@@ -143,3 +143,31 @@
 .policy-history-item ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 7px; }
 .policy-history-item li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .policy-history-item li small { display: block; color: var(--muted); }
+
+/* Fase 4: controle documental, cláusulas com indicador e seções propostas. */
+.policy-document { margin-bottom: 16px; }
+.policy-control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; margin: 0 0 14px; }
+.policy-control-grid div { min-width: 0; }
+.policy-control-grid dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.policy-control-grid dd { margin: 2px 0 0; font-size: 13px; }
+.policy-document-parts { display: grid; gap: 6px; }
+.policy-document-part { border: 1px solid var(--line); border-radius: var(--radius-control, 8px); }
+.policy-document-part > summary { cursor: pointer; padding: 9px 12px; font-weight: 650; font-size: 13px; }
+.policy-document-part > div { padding: 0 12px 12px; font-size: 13px; }
+.policy-document-part h3 { font-size: 13px; margin: 10px 0 4px; }
+.policy-document-part ul { margin: 0; padding-inline-start: 18px; }
+.policy-definitions { display: grid; gap: 8px; margin: 0; }
+.policy-definitions dt { font-weight: 650; }
+.policy-definitions dd { margin: 1px 0 0; color: var(--muted); }
+.policy-raci th, .policy-raci td { text-align: center; }
+.policy-raci th[scope="row"] { text-align: start; font-weight: 500; }
+.policy-flow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; padding: 0; list-style: none; counter-reset: flow; }
+.policy-flow li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; counter-increment: flow; }
+.policy-flow li::before { content: counter(flow) "."; color: var(--muted); font-size: 12px; }
+.policy-coverage { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.policy-clause-notes { margin-top: 12px; }
+.policy-clause-notes h3 { font-size: 13px; margin: 0 0 6px; }
+.policy-clause-notes td { font-size: 12.5px; vertical-align: top; }
+.policy-tag-proposal { color: var(--status-progress, var(--accent)); border-style: dashed; font-weight: 650; }
+.policy-toc-group { margin: 10px 8px 4px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.policy-reading-mode .policy-clause-notes { display: none; }

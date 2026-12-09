@@ -4,6 +4,7 @@ import { projectExportButtons } from './export-ui.js';
 import { renderPolicyDiff } from './policy-diff.js';
 import { CONTENT_ORIGINS } from '../src/content-origin-labels.mjs';
 import { plural } from './text-format.js';
+import { renderClauseNotes, renderPolicyDocument } from './policy-document.js';
 
 export const policyOrigins = [CONTENT_ORIGINS.author, CONTENT_ORIGINS.reference, CONTENT_ORIGINS.hypothetical];
 
@@ -50,7 +51,7 @@ export function policySectionState(state, sectionId) {
   const relation = state.phase1?.legacyPolicySections?.find(item => item.sectionId === sectionId);
   const original = documents.find(item => item.id === relation?.documentId && item.kind === 'policy');
   const legacy = original ? { document: original, combined: relation.combined } : null;
-  const reference = { id: 'reference', label: 'Minuta v0.9', content: section.content, origin: section.origin || policyOrigins[1] };
+  const reference = { id: 'reference', label: section.proposal ? 'Proposta complementar v0.9' : 'Minuta v0.9', content: section.content, origin: section.origin || policyOrigins[1] };
   const versions = [
     ...documentVersions(state, draft),
     ...documentVersions(state, legacy?.combined ? null : legacy?.document, true),
@@ -104,9 +105,9 @@ function sectionLinks(state, section) {
 
 const contextNote = 'Seção de contexto: aplica-se a todos os riscos';
 
-function summaryTags({ riskIds, controlIds }) {
+function summaryTags({ riskIds, controlIds }, proposal = false) {
   const tag = (id, kind) => `<span class="policy-tag policy-tag-${kind} business-id">${escape(id)}</span>`;
-  return `<span class="policy-section-tags" aria-label="Vínculos da seção">${riskIds.length ? riskIds.map(id => tag(id, 'risk')).join('')
+  return `<span class="policy-section-tags" aria-label="Vínculos da seção">${proposal ? '<span class="policy-tag policy-tag-proposal">Proposta complementar</span>' : ''}${riskIds.length ? riskIds.map(id => tag(id, 'risk')).join('')
     : '<span class="policy-tag policy-tag-context">Todos os riscos</span>'}${controlIds.map(id => tag(id, 'control')).join('')}</span>`;
 }
 
@@ -159,13 +160,14 @@ function renderSection(state, model, active, guided) {
       <summary><span class="policy-section-title"><span class="policy-section-code business-id" data-policy-mark>${escape(section.id)}</span>
         <span class="policy-section-heading" data-policy-mark>${escape(section.title)}</span>${own ? `<span class="policy-section-version">${escape(current.label)}</span>` : ''}</span>
         <span class="policy-section-line">${escape(policySummaryLine(current.content))}</span>
-        ${summaryTags(sectionLinks(state, section))}</summary>
+        ${summaryTags(sectionLinks(state, section), section.proposal)}</summary>
       <div class="policy-section-body">
         ${renderText(current, focus)}
-        ${current !== modelVersion ? `<details class="policy-archive" data-policy-secondary><summary>Consultar texto de referência da minuta v0.9</summary>${renderText(modelVersion)}</details>` : ''}
+        ${current !== modelVersion ? `<details class="policy-archive" data-policy-secondary><summary>Consultar texto de referência ${section.proposal ? 'da proposta' : 'da minuta'} v0.9</summary>${renderText(modelVersion)}</details>` : ''}
         ${previous ? `<details class="policy-archive" data-policy-secondary><summary>Consultar redação legada</summary>${renderText(previous)}</details>` : ''}
         ${legacy?.combined ? '<p class="policy-legacy-link"><a class="link" href="#/policy/legado" data-policy-nav="legado">Consultar Objetivo e abrangência no registro legado</a></p>' : ''}
         ${renderRelations(state, section, focus)}
+        ${renderClauseNotes(section)}
         ${guided && focus ? tourComparison(versions) : ''}
         ${renderVersionList(versions, section.id)}
         ${guided ? '' : `<div class="policy-section-actions">${comparisonButton(versions, section.id)}${state.readOnly ? '' :
@@ -220,9 +222,10 @@ export function renderPolicyView(state, route, { guided = false, about = { toggl
       <h1>Política de Segurança da Informação</h1><p class="policy-seal" data-tour-target="policy-title"><span>${seal}</span></p>${historyNote}</div>
       <div class="head-actions">${about.toggle}${projectExportButtons('policy')}</div></header>
     ${about.panel}
+    ${guided ? '' : renderPolicyDocument(state)}
     <div class="policy-layout">
-      <aside class="card policy-toc" data-tour-target="policy-toc"><h2>Sumário</h2><nav aria-label="Seções da política">${sections.map(item =>
-        `<a href="${escape(policySectionHref(item.id, query))}" data-policy-nav="${escape(item.id)}"${item.id === active ? ' aria-current="location"' : ''}><code>${escape(item.id)}</code> <span>${escape(item.title)}</span></a>`).join('')}
+      <aside class="card policy-toc" data-tour-target="policy-toc"><h2>Sumário</h2><nav aria-label="Seções da política">${sections.map((item, index) =>
+        `${item.proposal && !sections[index - 1]?.proposal ? '<p class="policy-toc-group">Propostas complementares</p>' : ''}<a href="${escape(policySectionHref(item.id, query))}" data-policy-nav="${escape(item.id)}"${item.id === active ? ' aria-current="location"' : ''}><code>${escape(item.id)}</code> <span>${escape(item.title)}</span></a>`).join('')}
         ${combined ? `<a href="${escape(policySectionHref('legado', query))}" data-policy-nav="legado"${active === 'legado' ? ' aria-current="location"' : ''}><span>Objetivo e abrangência · legado</span></a>` : ''}
       </nav></aside>
       <div class="policy-reading">

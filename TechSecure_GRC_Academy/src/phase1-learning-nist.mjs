@@ -432,7 +432,7 @@ const governanceConcepts = [
     'Documento de governança que define princípios, abrangência e responsabilidades para proteger informações.',
     'Alinhar decisões e orientar normas, procedimentos e controles.',
     'A política estabelece regras gerais para acesso, classificação e compartilhamento de informações.',
-    'A versão 0.9 é uma minuta educacional com 13 seções e sem aprovação institucional.',
+    'A versão 0.9 é uma minuta educacional, sem aprovação institucional, com as seções originais e as propostas complementares.',
     'Explico como a política traduz riscos e requisitos em diretrizes e papéis.',
     ['politica-norma-procedimento', 'governanca']],
   ['mfa', 'Autenticação multifator (MFA)', 'Autenticação que exige mais de um tipo de fator.',

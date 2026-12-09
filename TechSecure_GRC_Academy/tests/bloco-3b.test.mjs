@@ -62,7 +62,7 @@ test('Sobre este projeto: mesmo modelo nos quatro projetos, números dos dados, 
     assert.deepEqual(aboutProjects, ['matriz', 'policy', 'audit', 'nist']);
     const expected = {
       matriz: ['R-02 = 20/25', '10 riscos avaliados', '9 Altos · 1 Crítico', '10 planos de tratamento'],
-      policy: ['13 seções', '10 de 10', '14 controles'],
+      policy: ['20 seções', '13 originais e 7 propostas complementares', '10 de 10', '31 controles', '14 nas seções originais'],
       audit: ['18,18%', '2 de 11 critérios avaliados', '9 constatações', '3 não conformidades formais', '9 ações corretivas'],
       nist: ['0,67 → 3,08', '2,42', 'RS · Respond', '12 ações'],
     };

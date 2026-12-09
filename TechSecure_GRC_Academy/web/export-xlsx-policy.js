@@ -1,5 +1,6 @@
 import { policySeal } from './export-data.js';
 import { reservedText } from './export-privacy.js';
+import { policyClauseNotes, policyControlFacts, policyDocument } from '../src/policy-proposals.mjs';
 import {
   actionColors, addBlock, addChart, col, colorRules, columnName, dateSerial,
   firstRow, formula, listCol, listText, origins, panel, policyStates, range, sheet, unique,
@@ -40,6 +41,9 @@ function documentControl(data,name) {
       ['Empresa fictícia','TechSecure'],
       ['Versão de referência','0.9'],
       ['Status','Minuta educacional, sem aprovação institucional'],
+      ...policyControlFacts(data.policy).filter(([label]) => !['Versão','Status'].includes(label)),
+      ...policyDocument.raci.activities.map(([activity, marks]) => ['RACI · ' + activity,
+        policyDocument.raci.roles.map((role, index) => role + ': ' + marks[index]).join(' · ')]),
       ['Referência de requisitos','ISO/IEC 27001:2022'],
       ['Referência de controles','ISO/IEC 27002:2022'],
       ['Proteção de dados','Lei Geral de Proteção de Dados Pessoais (LGPD)'],
@@ -66,12 +70,14 @@ function clauses(data,name) {
       col('Controles ISO',30,{input:true,note:'Separe os controles por vírgula. O mapa usa os códigos completos.'}),
       col('Tema LGPD',27),listCol('Implementação simulada',24,'Lista_Status_PSI'),
       col('Observações',45,{input:true}),col('Versão do texto',22),
+      col('Indicador sugerido',48),col('Tipo de indicador',16),col('Critério de auditoria relacionado',22),
       col('Índice de riscos',21,{hidden:true}),col('Índice de controles',21,{hidden:true})],
     list.map((item,index)=>{
       const row = firstRow+index;
       const tokenise = column => `IF(${column}${row}="","","|"&SUBSTITUTE(SUBSTITUTE(${column}${row}," ",""),",","|")&"|")`;
       return [item.id,item.section.id,item.section.title,item.subsection,item.text,item.section.origin,listText(item.section.riskIds),
         listText(item.section.controlIds),item.lgpd,'Não informado',null,item.section.label,
+        policyClauseNotes[item.id]?.indicator ?? '',policyClauseNotes[item.id]?.kind ?? '',policyClauseNotes[item.id]?.criterionId ?? '',
         formula(tokenise('G'),item.section.riskIds?.length ? '|' + item.section.riskIds.join('|') + '|' : ''),
         formula(tokenise('H'),item.section.controlIds?.length ? '|' + item.section.controlIds.join('|') + '|' : '')];
     }),{table:'Tabela_P2_Clausulas'});
@@ -91,10 +97,10 @@ function relationshipMatrix(data,name,policy) {
       const row = firstRow+index;
       const marks = ids.map((id,j)=>{
         const isRisk = j < risks.length;
-        const tokenRange = range(policy,isRisk?'M':'N');
+        const tokenRange = range(policy,isRisk?'P':'Q');
         const associated = (isRisk?item.riskIds:item.controlIds)?.includes(id);
-        const header = columnName(2+j) + '$5';
-        return formula(`IF(COUNTIFS(${range(policy,'B')},$A${row},${tokenRange},"*|"&${header}&"|*")>0,1,"")`,associated?1:null);
+        const token = String(id).replaceAll('"','""');
+        return formula(`IF(COUNTIFS(${range(policy,'B')},$A${row},${tokenRange},"*|${token}|*")>0,1,"")`,associated?1:null);
       });
       return [item.id,item.title,...marks,
         formula(`COUNT(C${row}:${risksEnd}${row})`,risks.filter(id=>item.riskIds?.includes(id)).length),

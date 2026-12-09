@@ -27,6 +27,23 @@ const originAliases = new Map([
 const legacyPhrases = compatibility.legacyPhrases ?? [];
 const legacyFieldMap = compatibility.legacyFields ?? {};
 
+// Frases de referência gravadas antes da Fase 4 que citavam a contagem fixa de seções da PSI. A troca é só de
+// exibição: o banco continua com o texto original.
+const currentPhrases = [
+  ['A versão 0.9 é uma minuta educacional com 13 seções e sem aprovação institucional.',
+    'A versão 0.9 é uma minuta educacional, sem aprovação institucional, com as seções originais e as propostas complementares.'],
+  ['Os IDs PSI-01 a PSI-13 identificam as seções.', 'Os IDs PSI-01, PSI-02 e seguintes identificam as seções.'],
+];
+const currentPhrase = value => currentPhrases.reduce((text, [before, after]) => text.includes(before) ? text.replaceAll(before, after) : text, value);
+
+export function currentReferenceText(value) {
+  if (Array.isArray(value)) return value.map(currentReferenceText);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, currentReferenceText(item)]));
+  }
+  return typeof value === 'string' ? currentPhrase(value) : value;
+}
+
 // Os apelidos servem somente para leitura e validação retrocompatível.
 export function displayOrigin(value) {
   if (typeof value !== 'string') return value;
@@ -36,7 +53,7 @@ export function displayOrigin(value) {
 export function neutralText(value) {
   if (typeof value !== 'string') return value;
   const label = displayOrigin(value);
-  return legacyPhrases.reduce((result,[pattern,replacement])=>result.replace(pattern,replacement),label);
+  return currentPhrase(legacyPhrases.reduce((result,[pattern,replacement])=>result.replace(pattern,replacement),label));
 }
 
 // Lê registros gravados com nomes de campo anteriores, sem alterar o banco.

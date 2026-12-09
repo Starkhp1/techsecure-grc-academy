@@ -1,4 +1,5 @@
 import { defaultDocumentAuthor, list, policySeal, simulationNotice, simulationSeal } from './export-data.js';
+import { clauseNotesFor, policyControlFacts } from '../src/policy-proposals.mjs';
 import { contentTypes, officeRels, officeZip, relationships, xml, xmlStart } from './export-office.js';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -59,18 +60,29 @@ function writtenBody(content) {
   return blocks.join('');
 }
 
+function documentControl(data) {
+  return [paragraph('Controle documental', 'Heading1'), ...policyControlFacts(data.policy).map(([label, value]) => paragraph(`${label} — ${value}`, 'Source'))].join('');
+}
+
+function clauseNotes(section) {
+  const notes = clauseNotesFor(section.id);
+  return notes.length ? [paragraph('Indicadores sugeridos', 'Heading2'), ...notes.map(note =>
+    paragraph(`${note.clause} · ${note.kind} — ${note.indicator}${note.criterionId ? ` · Critério de auditoria ${note.criterionId}` : ''}`, 'Source'))].join('') : '';
+}
+
 function policySections(data) {
   if (!data.policy.length) return paragraph('Nenhuma seção corresponde ao recorte exportado.');
-  return data.policy.map(section => [
+  return documentControl(data) + data.policy.map(section => [
     paragraph(`${section.id} · ${section.title}`, 'Heading1'),
     paragraph(`${section.label} · ${section.origin}`, 'Source'),
     ...(section.riskIds?.length || section.controlIds?.length ? [paragraph(`Riscos relacionados — ${list(section.riskIds)}. Controles ISO — ${list(section.controlIds)}.`, 'Source')] : []),
     writtenBody(section.content),
+    clauseNotes(section),
   ].join('')).join('');
 }
 
 function coreProperties(title, author, day) {
-  const stamp = /^d{4}-d{2}-d{2}$/.test(day ?? '') ? `${day}T12:00:00Z` : new Date().toISOString().replace(/.d+Z$/, 'Z');
+  const stamp = /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? `${day}T12:00:00Z` : new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   return `${xmlStart}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"
     xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <dc:title>${xml(title)}</dc:title><dc:creator>${xml(author)}</dc:creator><cp:lastModifiedBy>${xml(author)}</cp:lastModifiedBy>

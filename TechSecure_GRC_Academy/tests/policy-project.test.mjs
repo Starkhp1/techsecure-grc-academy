@@ -100,11 +100,12 @@ test('O servidor entrega todos os arquivos locais referenciados em index.html', 
   }
 });
 
-test('PSI mantém as 13 seções de referência separadas das revisões autorais', async (t) => {
+test('PSI mantém as 13 seções originais e as 7 propostas separadas das revisões autorais', async (t) => {
   const { addUser } = fixture(t);
   const student = addUser('psiv2-versionamento', true);
   const original = (await student.state()).phase1.catalog.policySections;
-  assert.deepEqual(original.map(section => section.id).sort(), Array.from({ length: 13 }, (_, index) => `PSI-${String(index + 1).padStart(2, '0')}`));
+  assert.deepEqual(original.filter(section => !section.proposal).map(section => section.id).sort(), Array.from({ length: 13 }, (_, index) => `PSI-${String(index + 1).padStart(2, '0')}`));
+  assert.deepEqual(original.filter(section => section.proposal).map(section => section.id).sort(), Array.from({ length: 7 }, (_, index) => `PSI-${index + 14}`));
   const model = original.find(section => section.id === 'PSI-13');
   assert.equal(model.origin, 'Conteúdo de referência');
 

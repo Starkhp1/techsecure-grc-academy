@@ -94,7 +94,10 @@ test('PDFs e DOCX usam os textos e recortes salvos, sem acrescentar registros fo
     assert.match(await reportPdfBlob(data,kind).text(), /^%PDF-1\.4\n/);
   }
   assert.equal(buildReport(data,'audit').sections.length,11);
-  assert.equal(buildReport(data,'policy').sections[0].blocks.at(-1),content);
+  const policyBlocks = buildReport(data,'policy').sections;
+  assert.equal(policyBlocks[0].title,'Controle documental');
+  assert.ok(policyBlocks.find(item=>item.title.startsWith('PSI-06')).blocks.includes(content));
+  assert.ok(policyBlocks.find(item=>item.title.startsWith('PSI-06')).blocks.some(block=>String(block).startsWith('Indicador sugerido 6.3')));
   assert.equal(buildReport(data,'portfolio').sections.filter(item=>item.newPage).length,4);
 });
 
@@ -128,7 +131,7 @@ test('Todos os formatos de compartilhamento preservam o recorte e reservam ident
   assert.equal(data.audit.metrics.rate, 0);
   assert.equal(data.nist.metrics.evaluated, 1);
   assert.equal(data.nist.metrics.current, null);
-  assert.equal(records.phase1.catalog.policySections.length, 13);
+  assert.equal(records.phase1.catalog.policySections.length, 20);
   assert.equal(draft.documents.find(doc => doc.kind === 'policy-section').data.content, content);
   const book = await parts(workbookBlob(data,'portfolio'));
   const doc = await parts(policyDocxBlob(data));

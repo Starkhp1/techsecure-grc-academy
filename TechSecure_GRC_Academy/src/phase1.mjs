@@ -9,8 +9,14 @@ import {
 import {
   nistPracticesV2, nistActionsV2, riskModelsV2, glossaryV2, interviewCardsV2, studyScheduleV2
 } from './phase1-learning-nist.mjs';
+import { clauseNotesFor, policyDocument, proposedControls, proposedPolicySections } from './policy-proposals.mjs';
+import { currentReferenceText } from './content-origin.mjs';
 
 const migrationId = 'grc-phase1-v1';
+// Fase 4: seções propostas da PSI e controles do Anexo A citados por elas. Entram só os registros que faltam.
+const policyProposalsMigration = 'grc-psi-propostas-v1';
+const allPolicySections = [...policySectionsV2, ...proposedPolicySections];
+const allIsoControls = [...isoControlsV2, ...proposedControls];
 const {reference: modelOrigin, hypothetical: simulationOrigin} = CONTENT_ORIGINS;
 
 const portfolioReflections = ['portfolioReflections', 'portfolio-reflection', [{
@@ -33,8 +39,8 @@ const portfolioReflections = ['portfolioReflections', 'portfolio-reflection', [{
 // As ações têm IDs distintos por origem, mas compartilham a mesma entidade de destino.
 const catalogGroups = [
   ['riskModels', 'risk', riskModelsV2, simulationOrigin],
-  ['policySections', 'policy', policySectionsV2, modelOrigin],
-  ['isoControls', 'control', isoControlsV2, modelOrigin],
+  ['policySections', 'policy', allPolicySections, modelOrigin],
+  ['isoControls', 'control', allIsoControls, modelOrigin],
   ['auditCriteria', 'audit-criterion', auditCriteriaV2, simulationOrigin],
   ['auditFindings', 'finding', auditFindingsV2, simulationOrigin],
   ['auditActions', 'action', auditActionsV2, simulationOrigin],
@@ -62,7 +68,7 @@ const nistActionsByCriterion = new Map([
 function catalogLinks() {
   const links = [];
   const link = (...values) => links.push(values);
-  for (const section of policySectionsV2) {
+  for (const section of allPolicySections) {
     for (const riskId of section.riskIds) link('risk', riskId, 'policy', section.id, 'addressed-by');
     for (const controlId of section.controlIds) link('policy', section.id, 'control', controlId, 'references-control');
   }
@@ -103,11 +109,20 @@ function seedMissingPortfolioReflections(store) {
   type, record.id, JSON.stringify({ ...record, group }), type, record.id);
 }
 
+// Metadados das cláusulas vêm do código (conteúdo de referência) e são anexados na leitura, sem gravar no banco.
+function withClauseNotes(catalog) {
+  const policySections = (catalog.policySections ?? []).map(section => {
+    const notes = clauseNotesFor(section.id);
+    return notes.length ? { ...section, clauseNotes: notes } : section;
+  });
+  return { ...catalog, policySections };
+}
+
 export function referencePhase1() {
   const catalog = Object.fromEntries(catalogGroups.map(group => [group[0], catalogRecords(group)]));
   const links = [...catalogLinks(), ...nistContextLinks.map(link => [...link, 'practice-context'])]
     .map(([fromType, fromId, toType, toId, relation]) => ({ fromType, fromId, toType, toId, relation }));
-  return { catalog, links, legacyPolicySections: [], metrics: catalogMetrics(catalog) };
+  return { catalog: withClauseNotes(catalog), links, legacyPolicySections: [], policyDocument, metrics: catalogMetrics(catalog) };
 }
 
 export function seedPhase1(store, owner) {
@@ -143,7 +158,20 @@ export function migratePhase1(store) {
   });
   migrateNistContext(store);
   if (!migrated) seedMissingPortfolioReflections(store);
+  migratePolicyProposals(store);
   return migrated;
+}
+
+// Reaplica a semente com INSERT … DO NOTHING: entram as seções e os controles novos e seus vínculos; nenhum
+// registro existente é alterado, inclusive as seções editadas pelo usuário.
+function migratePolicyProposals(store) {
+  if (store.one('SELECT id FROM app_migrations WHERE id = ?', policyProposalsMigration)) return false;
+  return store.transaction(() => {
+    if (store.one('SELECT id FROM app_migrations WHERE id = ?', policyProposalsMigration)) return false;
+    for (const { id } of store.all('SELECT id FROM users')) seedPhase1(store, id);
+    store.run('INSERT INTO app_migrations(id, applied_at) VALUES (?, ?)', policyProposalsMigration, now());
+    return true;
+  });
 }
 
 export function readPhase1(store, owner) {
@@ -161,7 +189,7 @@ export function readPhase1(store, owner) {
     WHERE c.owner_id = ? AND c.type = 'policy' ORDER BY c.id, d.id`, owner)
     .map(row => ({ ...row, combined: Boolean(row.combined) }));
   return {
-    catalog, links, legacyPolicySections,
+    catalog: currentReferenceText(withClauseNotes(catalog)), links, legacyPolicySections, policyDocument,
     metrics: catalogMetrics(catalog)
   };
 }

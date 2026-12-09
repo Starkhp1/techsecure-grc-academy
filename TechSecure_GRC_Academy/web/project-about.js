@@ -34,6 +34,9 @@ export function projectResults(state) {
     risks: { total: risks.length, assessed: assessed.length, levels, top, plans: (state.plans ?? []).length },
     policy: {
       sections: sections.length,
+      proposed: sections.filter(section => section.proposal).length,
+      controlsInOriginal: new Set(links.filter(link => link.fromType === 'policy' && link.toType === 'control'
+        && sections.some(section => section.id === link.fromId && !section.proposal)).map(link => link.toId)).size,
       risks: new Set(links.filter(link => link.fromType === 'risk' && link.toType === 'policy' && policyIds.has(link.toId)).map(link => link.fromId)).size,
       controls: new Set(links.filter(link => link.fromType === 'policy' && policyIds.has(link.fromId) && link.toType === 'control').map(link => link.toId)).size,
     },
@@ -60,9 +63,13 @@ export function keyResults(state, project) {
       [plural(risks.plans, 'plano de tratamento', 'planos de tratamento'), 'com estratégia, responsável e prazo'],
     ],
     policy: [
-      [plural(policy.sections, 'seção', 'seções'), 'na minuta da política (versão 0.9)'],
+      [plural(policy.sections, 'seção', 'seções'), policy.proposed
+        ? `na minuta da política (versão 0.9): ${policy.sections - policy.proposed} originais e ${plural(policy.proposed, 'proposta complementar', 'propostas complementares')}`
+        : 'na minuta da política (versão 0.9)'],
       [`${policy.risks} de ${risks.total}`, 'riscos do Projeto 1 tratados por alguma seção'],
-      [plural(policy.controls, 'controle', 'controles'), 'do Anexo A da ISO/IEC 27001:2022 citados'],
+      [plural(policy.controls, 'controle', 'controles'), policy.proposed
+        ? `do Anexo A da ISO/IEC 27001:2022 citados (${policy.controlsInOriginal} nas seções originais)`
+        : 'do Anexo A da ISO/IEC 27001:2022 citados'],
     ],
     audit: audit ? [
       [audit.rate, `de conformidade na amostra (${audit.conforming} de ${audit.evaluated} critérios avaliados)`],

@@ -130,7 +130,7 @@ test('A PSI renderiza o sumário completo, as referências e o fluxo de revisão
   state.phase1.legacyPolicySections.push({sectionId:'PSI-01',documentId:'historical-policy',combined:true,version:1},
     {sectionId:'PSI-02',documentId:'historical-policy',combined:true,version:1});
   const html=context.testUI.render('#/policy/PSI-06?q=mensal');
-  assert.equal((html.match(/data-policy-section="PSI-/g)||[]).length,13);
+  assert.equal((html.match(/data-policy-section="PSI-/g)||[]).length,20);
   assert.match(html,/Minuta educacional v0\.9 — sem aprovação institucional/);
   assert.match(html,/data-policy-target="PSI-06"/);
   assert.match(html,/data-policy-query/);

@@ -35,7 +35,7 @@ test('Demonstração pública isolada, com quatro projetos e API sem escrita', a
   assert.equal(state.dashboard.projects.study,null);
   assert.ok(state.dashboard.projects.items.every(item=>item.elaborated && item.study===null && !item.historicalValidation));
   assert.equal(state.risks.find(risk => risk.id === 'R-02').probability, 4);
-  assert.equal(state.phase1.catalog.policySections.length, 13);
+  assert.equal(state.phase1.catalog.policySections.length, 20);
   assert.equal(state.phase1.metrics.audit.evaluated, 11);
   assert.equal(state.phase1.metrics.nist.largestGap, 'RS');
   assert.ok(state.phase1.catalog.auditActions.every(action => action.status === 'Pendente'));

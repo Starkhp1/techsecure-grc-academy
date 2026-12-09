@@ -18,6 +18,7 @@ function policyMetrics(state, sections) {
     count: sections.length,
     withContent: sections.filter(section => withRevision.has(section.id) || hasText(section.content)).length,
     revised: sections.filter(section => withRevision.has(section.id)).length,
+    proposed: sections.filter(section => section.proposal).length,
   };
 }
 

@@ -201,7 +201,7 @@ export const chaptersA = [
         panel: {
           simple: 'O sumário é como o índice de um livro. Também marca o ponto da leitura quando você muda de seção na página.',
           company: 'Aqui há {sections} seções. Objetivo, abrangência e governança orientam o documento. Classificação, acessos e senhas definem proteção.\n\nAs demais tratam dispositivos, compartilhamento, vulnerabilidades, backups, fornecedores, incidentes e conformidade.',
-          read: 'Os IDs PSI-01 a PSI-13 identificam as seções. O sumário pula para o trecho selecionado. A busca da política ajuda a localizar uma expressão dentro da minuta.',
+          read: 'Os IDs PSI-01, PSI-02 e seguintes identificam as seções. O sumário pula para o trecho selecionado. A busca da política ajuda a localizar uma expressão dentro da minuta.',
           why: 'Encontrar a regra certa ajuda quem precisa esclarecer um dever, registrar um risco ou preparar uma verificação.',
           takeaway: 'Escolha o assunto no sumário e leia a diretriz na seção correspondente.',
         }, terms: ['psi', 'gestao-acessos', 'gestao-fornecedores', 'backup'],

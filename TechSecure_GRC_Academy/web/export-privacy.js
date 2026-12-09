@@ -11,7 +11,7 @@ const fixedValues = [
   'Governança', 'Pessoas', 'Físicos', 'Tecnológicos', 'Organizacionais', 'Sem categoria', 'Não informado', 'Anexo A', 'Legado',
   'Mitigar', 'Evitar', 'Transferir', 'Aceitar', 'Elaborado', 'Não comprovada', 'Cadastro manual',
   ...Object.values(CONTENT_ORIGINS), 'Origem não registrada no legado', 'Origem não registrada', 'Exercício pendente',
-  'Minuta v0.9', 'Probabilidade × impacto', 'Pontuação consolidada', 'Participante, com avaliação',
+  'Minuta v0.9', 'Proposta complementar v0.9', 'Probabilidade × impacto', 'Pontuação consolidada', 'Participante, com avaliação',
   'Histórico confirmado pelo participante', 'apresentada', 'encerramento',
   'low', 'moderate', 'high', 'critical', 'unknown',
   'Relatório final informado pelo participante — 18/11/2026',

@@ -34,7 +34,7 @@ test('Dashboard conta dados salvos e muda a postura após editar risco, plano e 
   assert.equal(initial.projects.count, 4);
   assert.equal(initial.projects.withContent, 4);
   assert.ok(initial.projects.items.every(project=>project.elaborated && project.study.percent===0));
-  assert.deepEqual(initial.policy, { count: 13, withContent: 13, revised: 0 });
+  assert.deepEqual(initial.policy, { count: 20, withContent: 20, revised: 0, proposed: 7 });
   assert.equal(initial.treatment.count, first.plans.length);
   assert.equal(initial.treatment.pending, 10);
   assert.deepEqual(initial.audit.controls, { count: 14, evaluated: 13 });

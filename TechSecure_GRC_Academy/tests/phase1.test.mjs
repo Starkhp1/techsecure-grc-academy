@@ -77,7 +77,7 @@ test('Fase 1 preserva linhas legadas, persiste após reabertura e pode ser repet
     migratePhase1(store);
     const first = readPhase1(store, owner.id);
     assert.deepEqual(snapshotLegacy(store), before);
-    assert.equal(first.catalog.policySections.length, 13);
+    assert.equal(first.catalog.policySections.length, 20);
     assert.ok(first.links.length > 0);
     assert.deepEqual(first.legacyPolicySections.filter(section => section.documentId === documentId).map(section => section.sectionId), ['PSI-01', 'PSI-02']);
     assert.ok(first.legacyPolicySections.every(section => section.combined));
@@ -114,7 +114,7 @@ test('Contas novas recebem catálogo de referência sem herdar o trabalho privad
     assert.deepEqual(otherState.documents, []);
     assert.deepEqual(otherState.plans, []);
     assert.equal(otherState.phase1.catalog.riskModels.length, 10);
-    assert.equal(otherState.phase1.catalog.policySections.length, 13);
+    assert.equal(otherState.phase1.catalog.policySections.length, 20);
     assert.ok(otherState.phase1.links.length > 0);
     assert.deepEqual(otherState.phase1.catalog.nistPractices, firstState.phase1.catalog.nistPractices);
     const privateSection = { id: 'PSI-PRIVADA', group: 'policySections', content: 'Seção exclusiva da primeira conta.' };
@@ -174,7 +174,8 @@ test('Catálogo do Anexo A inclui material, critérios simulados e ações pende
       assert.equal(model.probability, null);
       assert.equal(model.impact, null);
     }
-    assert.deepEqual(catalog.policySections.map(item => item.id).sort(), ranges('PSI', 13));
+    assert.deepEqual(catalog.policySections.map(item => item.id).sort(), ranges('PSI', 20));
+    assert.deepEqual(catalog.policySections.filter(item => item.proposal).map(item => item.id), ['PSI-14', 'PSI-15', 'PSI-16', 'PSI-17', 'PSI-18', 'PSI-19', 'PSI-20']);
     assert.ok(catalog.policySections.every(item => item.origin === 'Conteúdo de referência'));
     assert.deepEqual(catalog.auditCriteria.map(item => item.id).sort(), ranges('AUD', 12));
     assert.equal(catalog.auditPlan.length, 1);

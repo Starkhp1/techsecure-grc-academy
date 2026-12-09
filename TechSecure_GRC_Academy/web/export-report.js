@@ -1,6 +1,7 @@
 import { exportsByKind, list, missing, policySeal, residualNotes } from './export-data.js';
 import { displayDay, plural } from './text-format.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { clauseNotesFor, policyControlFacts } from '../src/policy-proposals.mjs';
 
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = value => value == null ? 'Não avaliado' : decimal.format(value);
@@ -44,10 +45,11 @@ function riskReport(data, historical = true) {
 }
 
 function policyReport(data) {
-  return data.policy.length ? data.policy.map(item => section(`${item.id} · ${item.title}`, [
+  return data.policy.length ? [section('Controle documental', facts(policyControlFacts(data.policy))), ...data.policy.map(item => section(`${item.id} · ${item.title}`, [
     `${item.label} · ${item.origin}`, ...facts([['Riscos relacionados', list(item.riskIds)],['Controles ISO',list(item.controlIds)]]),
     item.content || 'Não informado',
-  ])) : [section('Seções da política', ['Nenhuma seção corresponde ao recorte exportado.'])];
+    ...clauseNotesFor(item.id).map(note => `Indicador sugerido ${note.clause} (${note.kind}) — ${note.indicator}${note.criterionId ? ` · Critério de auditoria ${note.criterionId}` : ''}`),
+  ]))] : [section('Seções da política', ['Nenhuma seção corresponde ao recorte exportado.'])];
 }
 
 function auditReport({ audit }) {

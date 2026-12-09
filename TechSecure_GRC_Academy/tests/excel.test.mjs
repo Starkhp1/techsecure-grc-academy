@@ -118,7 +118,7 @@ function verifyIndicators(book,kind) {
     assert.equal(at('P1','Risco Residual','I7'),'Não avaliado');
   }
   if (kind==='policy'||prefix) {
-    assert.equal(at('P2','Painel','B7'),13);
+    assert.equal(at('P2','Painel','B7'),20);
     assert.equal(at('P2','Painel','B8'),policySeal);
     const clauses = book.sheets.get((prefix?'P2_':'')+'Cláusulas').cells;
     const numbering = [...clauses.values()].map(item=>item.value).filter(value=>/^4\.5\.[1-8]$/.test(value));
