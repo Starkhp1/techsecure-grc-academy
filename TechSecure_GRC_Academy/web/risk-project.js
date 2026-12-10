@@ -1,6 +1,7 @@
 import { DEFAULT_CRITERIA, riskAssessment } from '../src/grc-calculations.mjs';
 import { infoTipButton } from './interactions.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
+import { skeleton } from './components.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -224,7 +225,7 @@ export function renderRiskChanges(view) {
   }).join('');
   return `${list ? `<ol class="risk-history-list">${list}</ol>` : view.loading || view.error ? '' :
     '<p class="muted">As alterações salvas aparecem nesta trilha.</p><a href="#/history" class="link">Consultar histórico geral</a>'}
-    ${view.loading ? '<p class="muted" role="status">Carregando alterações…</p>' : ''}
+    ${view.loading ? skeleton('Carregando alterações…', 2) : ''}
     ${view.error ? `<p role="alert" class="notice warn">${escape(view.error)}</p><button type="button" class="btn small" data-action="risk-history-retry">Tentar novamente</button>` :
       !view.loading && view.nextCursor !== null ? '<button type="button" class="btn small" data-action="risk-history-more">Mostrar alterações anteriores</button>' : ''}`;
 }

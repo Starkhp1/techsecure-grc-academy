@@ -25,7 +25,7 @@ import {installPolicyView,policyComparisonState,policyOrigins,policyVersionConte
 import {renderPolicyDiff} from './policy-diff.js';
 import {renderAuditForm,renderAuditHistory,renderAuditMetrics,renderAuditProject} from './audit-project.js';
 import {renderNistForm,renderNistMetrics,renderNistProject} from './nist-project.js';
-import {dashboardChartCsv,renderDashboard,renderDashboardActionDay,renderPortfolioProgress,renderProjectCards} from './dashboard.js';
+import {dashboardChartCsv,renderDashboard,renderDashboardActionDay,renderPortfolioProgress,renderProjectCards,todoItems} from './dashboard.js';
 import {renderReadingProgress,renderStudyCenter,renderStudySchedule} from './study.js';
 import {interviewHref,mountInterviewClock,renderInterviews,startInterviewSession} from './interviews.js';
 import {renderPortfolio} from './portfolio.js';
@@ -34,7 +34,7 @@ import {renderRelatedActions} from './related-actions.js';
 import {projectOfRoute} from '../src/study-links.mjs';
 import {traceDiagram} from './trace-diagram.js';
 import {openPresentation} from './presentation.js';
-import {activateTab,adaptLayout,narrowQuery,pageHeader,tabKeydown,toggleHeadActions} from './components.js';
+import {activateTab,adaptLayout,bottomNav,emptyState,narrowQuery,pageHeader,tabKeydown,toggleHeadActions} from './components.js';
 import {renderSidebarMenu} from './navigation.js';
 import {demoHome,demoMode,publicMode,siteInfo,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
@@ -108,8 +108,18 @@ const badge=r=>{const l=assessment(r,S.settings.criteria);return status(`${l.sco
 const btn=(label,action,extra='',cls='')=>`<button type="button" class="btn ${cls}" data-action="${action}" ${extra}>${label}</button>`;
 const field=(label,name,value='',type='textarea',help='',attrs='')=>`<label class="field"><span>${e(label)}</span>${type==='textarea'?`<textarea name="${name}" ${attrs}>${e(value)}</textarea>`:`<input type="${type}" name="${name}" value="${e(value)}" ${attrs}>`}${help?`<small>${e(help)}</small>`:''}</label>`;
 const select=(label,name,options,value='',attrs='')=>`<label class="field"><span>${e(label)}</span><select name="${name}" ${attrs}>${options.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${e(v)}" ${String(v)===String(value)?'selected':''}>${e(t)}</option>`}).join('')}</select></label>`;
-const empty=(title,sub='',actions='')=>`<div class="empty">${icon('file')}<strong>${e(title)}</strong>${sub?`<p>${e(sub)}</p>`:''}${actions}</div>`;
-function toast(message,error=false){const el=$('#toast');el.textContent=message;el.className=`show ${error?'error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.className='',error?8000:4500)}
+const empty=(title,sub='',actions='')=>emptyState({title,text:sub,action:actions,icon:icon('file')});
+function toast(message,error=false,undo=null){
+  const el=$('#toast');
+  el.textContent=message;
+  if(undo){
+    // MODERNIZAÇÃO 1.5: desfazer só onde a regra permite; o desfazer é sempre uma ação nova, nada é apagado.
+    const button=document.createElement('button');button.type='button';button.className='btn small toast-action';button.textContent=undo.label;
+    button.addEventListener('click',async()=>{el.className='';clearTimeout(toast.timer);try{await undo.run()}catch(err){toast(err.message,true)}},{once:true});
+    el.append(' ',button);
+  }
+  el.className=`show ${error?'error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.className='',error||undo?8000:4500);
+}
 async function request(url,options={}){
   if(demoMode&&(url!==stateUrl||(options.method&&options.method!=='GET')))throw new Error('A demonstração é somente leitura.');
   const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-TechSecure-View':'display',...(S?.csrf?{'X-CSRF-Token':S.csrf}:{}),...options.headers}});
@@ -225,7 +235,7 @@ function shell(content){
     ${demoMode?`<div class="demo-banner"${route.name==='portfolio'?' data-tour-target="portfolio-seal"':''}><strong>${simulationNotice}</strong><span>Somente leitura</span></div>`:''}
     ${S.tourCopy&&route.name!=='matriz'&&route.name!=='risks'?'<div class="tour-entry">'+tourStartButton()+'</div>':''}
     ${content}<footer class="footnote"><span>${icon('shield')} TechSecure GRC Academy · v${e(S.appVersion)} · projeto educacional simulado</span><span>ISO 27001 · ISO 27005 · NIST CSF 2.0</span></footer>
-    </main></div>`;
+    </main>${quickNav()}</div>`;
 }
 function matrix(){return chart('matrix')}
 function chart(type){return `<div data-grc-chart="${type}">${chartContent(type)}</div>`}
@@ -514,6 +524,22 @@ function selectTab(button){
   mountRiskMatrices();fitDataGrids(root);
 }
 document.addEventListener?.('keydown',event=>tabKeydown(event,selectTab));
+// Barra de navegação inferior no celular. Privado: Dashboard · Projetos · Pendências · Busca · Portfólio.
+// Público e demonstração: Início · Projetos · Portfólio · Busca.
+const projectMenu=[['Projeto 1 · Matriz de Riscos','#/matriz'],['Projeto 2 · Política de Segurança','#/policy'],['Projeto 3 · Auditoria ISO 27001','#/audit'],['Projeto 4 · NIST CSF 2.0','#/nist']];
+const projectRoutes=new Set(['matriz','risks','risk','plans','policy','audit','nist','project1']);
+let focusTodoAfterRender=false;
+function focusTodo(){const box=$('[data-dashboard-todo]');const title=box?.querySelector('h2');if(!title)return;title.tabIndex=-1;box.scrollIntoView({block:'start'});title.focus({preventScroll:true})}
+function quickNav(){
+  const current=projectRoutes.has(route.name)?'projetos':route.name;
+  const search={id:'busca',label:'Busca',icon:icon('search'),attrs:'data-open-search aria-label="Busca global"'};
+  const projects={id:'projetos',label:'Projetos',icon:icon('clipboard'),menu:projectMenu};
+  const portfolio={id:'portfolio',label:'Portfólio',icon:icon('briefcase'),href:'#/portfolio'};
+  if(demoMode)return bottomNav([{id:'inicio',label:'Início',icon:icon('home'),href:'#/inicio'},projects,portfolio,search],current);
+  const pending=todoItems(S).reduce((sum,item)=>sum+item.count,0);
+  return bottomNav([{id:'dashboard',label:'Dashboard',icon:icon('grid'),href:'#/dashboard'},projects,
+    {id:'pendencias',label:'Pendências',icon:icon('check'),attrs:'data-action="bottom-todo"',badge:pending?String(pending):'',badgeLabel:`${pending} pendências`},search,portfolio],current);
+}
 function recentProject(){try{return localStorage.getItem('techsecure-projeto-recente')}catch{return null}}
 // Botão de tema com três estados (MODERNIZAÇÃO 1.4): Automático → Claro → Escuro.
 const themeLabels={auto:['Automático (segue o sistema)','theme-auto'],light:['Claro','sun'],dark:['Escuro','moon']};
@@ -714,7 +740,8 @@ const tutorEnv=()=>({state:()=>S,action,refresh,render,modal,closeModal,toast,sa
 async function persistStudyProgress(kind,id,field,value){
   const hash=location.hash;
   const opened=new Set([...root.querySelectorAll('[data-answer-id][open]')].map(detail=>detail.dataset.answerId));
-  await action({action:'set-study-progress',kind,id,field,value},{redraw:false});
+  const result=await action({action:'set-study-progress',kind,id,field,value},{redraw:false});
+  if(typeof value==='boolean'&&['studied','favorite'].includes(field))toast(result?.message||'Progresso salvo.',false,{label:'Desfazer',run:()=>persistStudyProgress(kind,id,field,!value)});
   if(location.hash!==hash)return;
   render();
   for(const detail of root.querySelectorAll('[data-answer-id]'))if(opened.has(detail.dataset.answerId))detail.open=true;
@@ -780,6 +807,7 @@ case 'mobile':toggleMobileMenu(!$('.sidebar').classList.contains('open'));return
  case 'presentation-open':openPresentation(S,b,S.site??siteInfo);return;
  case 'head-more':toggleHeadActions(b);return;
  case 'tab':selectTab(b);return;
+ case 'bottom-todo':if(route.name==='dashboard')focusTodo();else{focusTodoAfterRender=true;location.hash='#/dashboard'}return;
  case 'approve-trace-link':{
   // Vínculo sugerido do mapa de rastreabilidade: só é gravado depois da confirmação explícita.
   const suggestion=traceSuggestions(S,d.risk).find(item=>item.toType===d.type&&item.toId===id);
@@ -791,7 +819,8 @@ case 'mobile':toggleMobileMenu(!$('.sidebar').classList.contains('open'));return
     <button type="button" class="btn" data-action="close">Cancelar</button></div>`);
   return;
  }
- case 'confirm-trace-link':closeModal();await action({action:'approve-trace-link',riskId:d.risk,toType:d.type,toId:id});return;
+ case 'confirm-trace-link':{closeModal();const link={riskId:d.risk,toType:d.type,toId:id};const result=await action({action:'approve-trace-link',...link});
+  toast(result.message,false,{label:'Desfazer',run:()=>action({action:'revoke-trace-link',...link})});return;}
  case 'revoke-trace-link':
   // Revogação é um registro novo: a aprovação continua no histórico e o vínculo deixa de valer nas telas.
   modal('Revogar vínculo aprovado',`<p>Revogar o vínculo <strong>${e(d.risk)}</strong> → <strong>${e(id)}</strong>.</p>
@@ -799,7 +828,8 @@ case 'mobile':toggleMobileMenu(!$('.sidebar').classList.contains('open'));return
     <div class="row spaced"><button type="button" class="btn primary" data-action="confirm-revoke-trace-link" data-risk="${e(d.risk)}" data-type="${e(d.type)}" data-id="${e(id)}">Revogar vínculo</button>
     <button type="button" class="btn" data-action="close">Cancelar</button></div>`);
   return;
- case 'confirm-revoke-trace-link':closeModal();await action({action:'revoke-trace-link',riskId:d.risk,toType:d.type,toId:id});return;
+ case 'confirm-revoke-trace-link':{closeModal();const link={riskId:d.risk,toType:d.type,toId:id};const result=await action({action:'revoke-trace-link',...link});
+  toast(result.message,false,{label:'Desfazer',run:()=>action({action:'approve-trace-link',...link})});return;}
  case 'draft':clearTimeout(saveTimer);await saveDraft($('form[data-form="exercise"]'));return;
  case 'manual':{const a=S.attempts.find(a=>a.id===id);manualModal(a);return}
  case 'advance':{const r=S.risks.find(r=>r.id===id);clearTimeout(saveTimer);await action({action:'advance',riskId:id,attemptId:d.attempt,revision:r.revision});window.scrollTo(0,0);return}
@@ -1065,14 +1095,24 @@ window.addEventListener('hashchange',()=>{
   clearTimeout(saveTimer);
   closeModal();
   tour.routeChanged(location.hash);
-  if(S){
+  if(!S)return;
+  const paint=()=>{
     render();
     window.scrollTo(0,insideMatrix?scroll:0);
     if(matrixFilterFocus){
       root.querySelector('[data-matrix-filter="'+matrixFilterFocus+'"]')?.focus({preventScroll:true});
       matrixFilterFocus=null;
     }else if(!insideMatrix)$('#main-content')?.focus({preventScroll:true});
+    if(focusTodoAfterRender){focusTodoAfterRender=false;focusTodo()}
+  };
+  const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  if(document.startViewTransition&&!calm&&!tour.active&&!insideMatrix){
+    // Uma navegação rápida interrompe a transição anterior; a tela é desenhada do mesmo jeito, só sem a animação.
+    // Um erro ao desenhar continua aparecendo (updateCallbackDone não é silenciado).
+    const transition=document.startViewTransition(paint);
+    transition.ready?.catch?.(()=>{});transition.finished?.catch?.(()=>{});
   }
+  else paint();
 });
 window.matchMedia?.('(max-width: 700px)').addEventListener('change',event=>{
   if(!event.matches&&$('.sidebar')?.classList.contains('open'))toggleMobileMenu(false);

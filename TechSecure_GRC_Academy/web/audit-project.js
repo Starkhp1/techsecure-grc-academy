@@ -5,6 +5,7 @@ import { canonicalResponsible, responsibleOptions } from '../src/responsible-nam
 import { actionDeadline, actionDeadlineState, allRisksText, auditBaseDate, auditReferenceDate, priorityLabel, priorityNote, transversalControl, transversalControls } from './audit-rules.js';
 import { displayDay } from './text-format.js';
 import { renderCoherenceNotes } from './coherence-notes.js';
+import { skeleton } from './components.js';
 import { renderRelatedActions } from './related-actions.js';
 import { gridFilterHref } from './data-grid.js';
 import { renderSoaSummary } from './soa.js';
@@ -262,7 +263,7 @@ function historyDifferences(item) {
 }
 
 export function renderAuditHistory(view) {
-  if (!view) return '<p class="muted" role="status">Carregando histórico…</p>';
+  if (!view) return skeleton('Carregando histórico…');
   const items = view.changes.map(item => {
     const fields = historyDifferences(item);
     return `<li><details><summary><strong>${escape(item.entity === 'audit-plan' ? 'Plano legado' : item.entity === 'audit' ? 'Constatação legada' : item.entity)}</strong> · ${escape(item.action)}
@@ -271,7 +272,7 @@ export function renderAuditHistory(view) {
         <tbody>${fields.map(([label, before, after]) => `<tr><th scope="row">${escape(label)}</th><td>${formatted(before)}</td><td>${formatted(after)}</td></tr>`).join('')}</tbody></table></div>` : ''}</details></li>`;
   }).join('');
   const feedback = view.error ? `<p class="notice warn" role="alert">${escape(view.error)}</p>${button('Tentar novamente', 'audit-history-retry')}` :
-    view.loading ? '<p class="muted" role="status">Carregando histórico…</p>' : view.nextCursor ? button('Mostrar alterações anteriores', 'audit-history-more') : '';
+    view.loading ? skeleton('Carregando histórico…') : view.nextCursor ? button('Mostrar alterações anteriores', 'audit-history-more') : '';
   return `${items ? `<ul class="audit-history-list">${items}</ul>` : !view.loading && !view.error ?
     '<p class="muted">As alterações salvas dos critérios, constatações e ações aparecem nesta trilha.</p><a class="link" href="#/audit">Abrir checklist</a>' : ''}${feedback}`;
 }

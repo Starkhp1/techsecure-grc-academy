@@ -349,3 +349,51 @@ body .pill.teal { background: var(--status-recorded-bg); color: var(--status-rec
   .fold-card > .fold-card-summary { padding: 14px 16px; }
   .fold-card > .fold-card-summary h2 { font-size: 14px; }
 }
+
+/* MODERNIZAÇÃO 1.5 · microinterações: texto só para leitores de tela, esqueletos, estados vazios e toast com ação. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.skeleton { display: grid; gap: 8px; padding: 6px 0; }
+.skeleton-line, .skeleton-block { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--line) 25%, var(--bg) 37%, var(--line) 63%); background-size: 400% 100%; animation: skeleton-shimmer 1.3s ease infinite; }
+.skeleton-line { height: 12px; }
+.skeleton-block { height: 110px; border-radius: 10px; }
+.skeleton-block-tall { height: 220px; }
+.skeleton-title { height: 26px; width: 38%; }
+@keyframes skeleton-shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-line, .skeleton-block { animation: none; } }
+.loading.loading-skeleton { display: block; max-width: 1100px; margin: 0 auto; padding: 48px 38px; }
+.skeleton-page { display: grid; gap: 14px; }
+.loading-failed .skeleton-page { display: none; }
+.loading-failed p.sr-only { position: static; width: auto; height: auto; margin: 0 0 14px; overflow: visible; clip-path: none; white-space: normal; }
+.empty-state svg { display: block; margin: 0 auto 12px; width: 30px; height: 30px; color: var(--muted); }
+.empty-state strong { display: block; color: var(--ink); font-size: 13px; }
+.empty-state p { margin-top: 6px; }
+.empty-state-action { margin-top: 12px; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+#toast.show { pointer-events: auto; }
+#toast .toast-action { margin-inline-start: 10px; background: #fff; color: #173c3e; border-color: #fff; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+
+/* MODERNIZAÇÃO 1.6 · barra de navegação inferior, só no celular. */
+.bottom-nav { display: none; }
+@media (max-width: 700px) {
+  .bottom-nav { display: block; position: fixed; inset-inline: 0; bottom: 0; z-index: 60; background: var(--surface); border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0); box-shadow: 0 -4px 14px rgb(16 40 61 / 8%); }
+  .bottom-nav > ul { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .bottom-nav-item { position: relative; display: grid; justify-items: center; gap: 2px; width: 100%; padding: 7px 4px 8px; border: 0; background: none;
+    color: var(--muted); font: inherit; font-size: 10px; font-weight: 600; cursor: pointer; list-style: none; text-align: center; }
+  .bottom-nav-item::-webkit-details-marker { display: none; }
+  .bottom-nav-item svg { width: 20px; height: 20px; }
+  .bottom-nav-item[aria-current="page"], .bottom-nav-item[data-current] { color: var(--accent); }
+  .bottom-nav-item[aria-current="page"]::before, .bottom-nav-item[data-current]::before { content: ''; position: absolute; top: 0; inset-inline: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+  .bottom-nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+  .bottom-nav-badge { position: absolute; top: 3px; inset-inline-start: calc(50% + 6px); min-width: 17px; padding: 0 4px; border-radius: 999px; background: var(--red); color: #fff; font-size: 10px; line-height: 17px; }
+  .theme-dark .bottom-nav-badge { color: #10283d; }
+  .bottom-nav-menu { position: relative; }
+  .bottom-nav-sheet { position: absolute; bottom: calc(100% + 8px); inset-inline-start: 50%; transform: translateX(-30%); min-width: 230px; list-style: none; margin: 0; padding: 6px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(16 40 61 / 18%); display: grid; gap: 2px; }
+  .bottom-nav-sheet a { display: block; padding: 10px 12px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 600; }
+  .bottom-nav-sheet a:hover, .bottom-nav-sheet a:focus-visible { background: var(--soft); }
+  /* Espaço para a barra não cobrir o fim da página. */
+  .workspace .content { padding-bottom: 90px; }
+  #toast { bottom: 78px; }
+}
+@media print { .bottom-nav { display: none !important; } }

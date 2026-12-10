@@ -113,6 +113,9 @@ export function auditScreen() {
       const first = lines[a];
       const second = lines[b];
       if (first.index === second.index) continue;
+      // A barra inferior do celular é fixa e o conteúdo rola por baixo dela de propósito (com folga no fim da página):
+      // só a sobreposição entre textos da própria barra conta.
+      if (Boolean(first.element.closest('.bottom-nav')) !== Boolean(second.element.closest('.bottom-nav'))) continue;
       const width = Math.min(first.rect.right, second.rect.right) - Math.max(first.rect.left, second.rect.left);
       const height = Math.min(first.rect.bottom, second.rect.bottom) - Math.max(first.rect.top, second.rect.top);
       // Tolerância de 3 px: linhas vizinhas com entrelinha justa se tocam sem esconder texto.

@@ -27,7 +27,9 @@
 </head>
 <body>
   <script src="/theme-init.js"></script>
-  <div id="app"><div class="loading" role="status"><div class="logo-mark">T</div><p>Carregando a TechSecure…</p></div></div>
+  <div id="app"><div class="loading loading-skeleton" role="status"><p class="sr-only">Carregando a TechSecure…</p>
+    <div class="skeleton-page" aria-hidden="true"><span class="skeleton-line skeleton-title"></span><span class="skeleton-line" style="width:46%"></span>
+    <span class="skeleton-block"></span><span class="skeleton-block"></span><span class="skeleton-block skeleton-block-tall"></span></div></div></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="modal-root"></div>
   <div id="tour-root"></div>

@@ -110,3 +110,34 @@ export function tabKeydown(event, onSelect) {
   target.focus();
   onSelect(target);
 }
+
+// Esqueleto de carregamento (MODERNIZAÇÃO 1.5): blocos cinza no lugar de "Carregando…". O texto fica para leitores
+// de tela, e o bloco se anuncia como status.
+export function skeleton(label = 'Carregando…', lines = 3) {
+  const widths = ['92%', '76%', '84%', '64%', '88%'];
+  return `<div class="skeleton" role="status"><span class="sr-only">${escape(label)}</span>${Array.from({ length: lines }, (_, index) =>
+    `<span class="skeleton-line" style="width:${widths[index % widths.length]}" aria-hidden="true"></span>`).join('')}</div>`;
+}
+
+// Estado vazio padronizado: ícone, frase, explicação e ação.
+const emptyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H5v20h14V7l-5-5Z M14 2v6h5 M9 14h6"/></svg>';
+export function emptyState({ title, text = '', action = '', icon = emptyIcon, tag = 'div' }) {
+  return `<${tag} class="empty empty-state">${icon}<strong>${escape(title)}</strong>${text ? `<p>${escape(text)}</p>` : ''}${action ? `<div class="empty-state-action">${action}</div>` : ''}</${tag}>`;
+}
+
+// Barra de navegação inferior no celular (MODERNIZAÇÃO 1.6). items: { id, label, icon, href | menu | attrs, badge }.
+// "menu" abre uma lista curta acima da barra (por exemplo, os quatro projetos).
+export function bottomNav(items, current) {
+  const entry = item => {
+    const inner = `${item.icon}<span>${escape(item.label)}</span>${item.badge ? `<span class="bottom-nav-badge" aria-label="${escape(item.badgeLabel ?? '')}">${escape(item.badge)}</span>` : ''}`;
+    const active = item.id === current ? ' aria-current="page"' : '';
+    if (item.menu) {
+      return `<li><details class="bottom-nav-menu"><summary class="bottom-nav-item"${item.id === current ? ' data-current' : ''}>${inner}</summary>
+        <ul class="bottom-nav-sheet" aria-label="${escape(item.label)}">${item.menu.map(([label, href]) => `<li><a href="${escape(href)}">${escape(label)}</a></li>`).join('')}</ul></details></li>`;
+    }
+    return item.href
+      ? `<li><a class="bottom-nav-item" href="${escape(item.href)}"${active}>${inner}</a></li>`
+      : `<li><button type="button" class="bottom-nav-item" ${item.attrs ?? ''}>${inner}</button></li>`;
+  };
+  return `<nav class="bottom-nav" aria-label="Navegação rápida"><ul>${items.map(entry).join('')}</ul></nav>`;
+}
