@@ -45,12 +45,29 @@ test('Chromium percorre o tour no desktop e celular com foco, movimento reduzido
           for (const step of tourStepsFor(initial,id)) {
             assert.equal(await dialog.locator('h2').textContent(),step.title);
             assert.equal(await page.evaluate(()=>location.hash),step.route);
-            const {box,highlight} = await dialog.evaluate(panel=>({
-              box:panel.getBoundingClientRect().toJSON(),
-              highlight:document.querySelector('.tour-spotlight-visible')?.getBoundingClientRect().toJSON(),
-            }));
-            assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,
-              width+' '+step.id+' '+JSON.stringify(box));
+            // Balão dentro da tela e, com alvo, destaque visível sem sobrepor o balão. A condição é esperada (verificada a
+            // cada 50 ms, até 10 s), não lida uma vez: se o texto do balão quebrar uma linha a mais (outra fonte, como no
+            // Linux do GitHub), o balão cresce depois do posicionamento e o tour corrige no quadro seguinte.
+            await page.waitForFunction(([width,height,withTarget])=>{
+              const panel = document.querySelector('#tour-root [role="dialog"]');
+              if (!panel) return false;
+              const box = panel.getBoundingClientRect();
+              if (!(box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)) return false;
+              if (!withTarget) return true;
+              const highlight = document.querySelector('.tour-spotlight-visible')?.getBoundingClientRect();
+              if (!(highlight&&highlight.width>0&&highlight.height>0)) return false;
+              const overlaps = highlight.x<box.x+box.width-1&&highlight.x+highlight.width>box.x+1&&
+                highlight.y<box.y+box.height-1&&highlight.y+highlight.height>box.y+1;
+              return !overlaps;
+            },[width,height,Boolean(step.target)],{polling:50,timeout:10000}).catch(async error=>{
+              const geometry = await page.evaluate(()=>{
+                const rect = node=>{ if (!node) return null; const {x,y,width,height} = node.getBoundingClientRect(); return [x,y,width,height].map(value=>Math.round(value*100)/100); };
+                const panel = document.querySelector('#tour-root [role="dialog"]');
+                return JSON.stringify({box:rect(panel),highlight:rect(document.querySelector('.tour-spotlight-visible')),side:panel?.dataset.side,
+                  scrollY:Math.round(scrollY),viewport:[innerWidth,innerHeight]});
+              });
+              assert.fail(`${width}px ${step.id}: balão fora da tela ou sobre o destaque. ${geometry} (${error.message.split('\n')[0]})`);
+            });
             if (step.target) {
               const target = page.locator('[data-tour-target="'+step.target+'"]');
               assert.equal(await target.count(),1,step.id);
@@ -58,10 +75,6 @@ test('Chromium percorre o tour no desktop e celular com foco, movimento reduzido
                 assert.ok(await target.evaluate(node=>node.closest('[data-risk-matrix]') || node.querySelector('[data-risk-matrix]')),step.id);
                 assert.equal(await page.locator('[data-risk-matrix] [data-matrix-trigger]').count(),25,step.id);
               }
-              assert.ok(highlight&&highlight.width>0&&highlight.height>0,step.id);
-              const overlaps = highlight.x<box.x+box.width-1&&highlight.x+highlight.width>box.x+1&&
-                highlight.y<box.y+box.height-1&&highlight.y+highlight.height>box.y+1;
-              assert.equal(overlaps,false,width+' '+step.id+' '+JSON.stringify({box,highlight}));
             }
             if (step.id==='risks-cell') {
               assert.equal(await page.locator('[data-tour-target="risk-sample"]').getAttribute('data-p'),'4');
