@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createApp, codeVersion } from '../server.mjs';
 import { createSession, createUser } from '../src/auth.mjs';
-import { publicDataset } from '../src/public-dataset.mjs';
+import { publicDataset, publicTourContent } from '../src/public-dataset.mjs';
 import { readResume, validateSiteConfig } from '../scripts/build-public.mjs';
 import { deliverableLinks, projectExportButtons, usePublicDownloads } from '../web/export-ui.js';
 import { aboutProjects, keyResults, renderProjectAbout, setAboutOpen } from '../web/project-about.js';
@@ -140,7 +140,8 @@ test('Início: apresentação, atalhos, links do site.config.json, postura de ri
 });
 
 test('Atalhos do tour começam direto no tour rápido, na aula ou num capítulo e voltam à tela de origem', () => {
-  const state = publicDataset();
+  // Como o app: estado + conteúdo do tour carregado ao abrir (MODERNIZAÇÃO 2.2).
+  const state = { ...publicDataset(), ...publicTourContent() };
   for (const [command, choice, first] of [['quick', undefined, state.tourSteps.find(step => state.tourQuickStepIds.includes(step.id))],
     ['lesson', undefined, state.guidedLesson[0].steps[0]], ['chapter', 'auditoria-iso', state.guidedLesson.find(item => item.id === 'auditoria-iso').steps[0]]]) {
     let hash = '#/inicio';

@@ -10,6 +10,7 @@ import {getSession,createSession,createUser,passwordHash,passwordMatches} from '
 import {readSiteInfo} from './src/site-config.mjs';
 import {check,AppError} from './src/domain.mjs';
 import {demoState,stateMeta} from './src/demo-state.mjs';
+import {lessonChapters} from './src/public-dataset.mjs';
 import {listAuditEvidence,readAuditHistory} from './src/audit-project.mjs';
 import {readTourCatalog} from './src/tour-state.mjs';
 import {guidedLessonValues,readGuidedLesson} from './src/guided-lesson-state.mjs';
@@ -104,7 +105,7 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"};
  async function body(req){let data='';for await(const chunk of req){data+=chunk;check(Buffer.byteLength(data)<4_000_000,'Envio excede o limite de 4 MB.',413)}try{return JSON.parse(data)}catch{throw new AppError('JSON inválido.')}}
  const server=http.createServer(async(req,res)=>{
-  const publicView=(req.url??'').split('?')[0]==='/demo/api/state';
+  const publicView=['/demo/api/state','/demo/api/tour-content'].includes((req.url??'').split('?')[0]);
   const display=publicView||req.headers['x-techsecure-view']==='display';
   const send=(res,status,value,extra={},cacheKey=null)=>{
    const head={...headers,'Content-Type':'application/json; charset=utf-8',...extra};
@@ -118,8 +119,12 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
   const url=new URL(req.url,`http://${req.headers.host}`);
   if(url.pathname==='/demo'||url.pathname.startsWith('/demo/')){
    if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'A demonstração é somente leitura.'},{Allow:'GET, HEAD'});
-   if(url.pathname==='/demo/api/state')return send(res,200,{...publicSimulation,...readTourCatalog(store),
-    guidedLesson:readGuidedLesson(store),guidedLessonValues:guidedLessonValues(publicSimulation,publicSimulation.tourValues)});
+   if(url.pathname==='/demo/api/state'){
+    const {tourSteps:_simulationSteps,...simulation}=publicSimulation,{tourSteps:_catalogSteps,...catalog}=readTourCatalog(store);
+    return send(res,200,{...simulation,...catalog,guidedLessonChapters:lessonChapters(readGuidedLesson(store)),
+     guidedLessonValues:guidedLessonValues(publicSimulation,publicSimulation.tourValues)});
+   }
+   if(url.pathname==='/demo/api/tour-content')return send(res,200,{tourSteps:readTourCatalog(store).tourSteps,guidedLesson:readGuidedLesson(store)});
    if(url.pathname==='/demo'||url.pathname==='/demo/')return send(res,200,demoPageWithSite(),{'Content-Type':'text/html; charset=utf-8'});
    throw new AppError('Página da demonstração não encontrada.',404);
   }

@@ -64,7 +64,7 @@ test('Chromium percorre os oito capítulos com atalhos, simuladores e revisão s
   const app = createApp({dataDir:directory,port:0});
   t.after(async()=>{await app.close();rmSync(directory,{recursive:true,force:true,maxRetries:3});});
   const url = await app.start();
-  const reference = async()=>await (await fetch(url+'/demo/api/state')).json();
+  const reference = async()=>({...await (await fetch(url+'/demo/api/state')).json(),...await (await fetch(url+'/demo/api/tour-content')).json()});
   const baseline = await reference();
   assert.equal(baseline.guidedLesson.length,8);
   const browser = await chromium.launch({executablePath,headless:true});

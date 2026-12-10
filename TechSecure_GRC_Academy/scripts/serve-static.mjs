@@ -5,11 +5,12 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { encodeBody } from '../src/http-compression.mjs';
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf',
+  '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
@@ -38,12 +39,18 @@ export function createStaticServer({ root, basePath = '/' }) {
     let file = resolve(directory, '.' + '/' + pathname.slice(base.length));
     if (pathname.endsWith('/')) file = resolve(file, 'index.html');
     if (!inside(file) || !existsSync(file) || !statSync(file).isFile()) return notFound(res);
-    const body = readFileSync(file);
+    // Como num serviço de hospedagem: compressão (brotli ou gzip) e cache longo só nos arquivos com hash no nome.
+    const type = types[extname(file).toLowerCase()] ?? 'application/octet-stream';
+    const info = statSync(file);
+    const encoded = encodeBody({ acceptEncoding: req.headers['accept-encoding'], contentType: type, body: readFileSync(file),
+      cacheKey: `${file}|${info.mtimeMs}|${info.size}` });
     res.writeHead(200, {
-      'Content-Type': types[extname(file).toLowerCase()] ?? 'application/octet-stream',
-      'Content-Length': body.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+      'Content-Type': type, 'Content-Length': encoded.body.length, Vary: 'Accept-Encoding',
+      ...(encoded.encoding ? { 'Content-Encoding': encoded.encoding } : {}),
+      'Cache-Control': pathname.startsWith(base + 'assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
     });
-    res.end(req.method === 'HEAD' ? undefined : body);
+    res.end(req.method === 'HEAD' ? undefined : encoded.body);
   });
   return {
     server, basePath: base,

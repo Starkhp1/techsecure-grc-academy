@@ -83,7 +83,8 @@ O repositório não contém senhas, chaves nem tokens. Um teste automático perc
 ## Como verificar
 
 ```bash
+npm ci
 npm run check
 ```
 
-O comando roda a verificação de sintaxe, os testes (inclusive os de segurança), a varredura de segredos, a verificação de links e o build público.
+O `npm ci` instala só a ferramenta de empacotamento do site público (esbuild), na versão fixada no `package-lock.json`. O aplicativo local não depende dela. O `npm run check` roda a verificação de sintaxe, os testes (inclusive os de segurança), a varredura de segredos, a verificação de links e o build público.

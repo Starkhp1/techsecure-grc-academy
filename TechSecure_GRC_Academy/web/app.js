@@ -36,7 +36,7 @@ import {traceDiagram} from './trace-diagram.js';
 import {openPresentation} from './presentation.js';
 import {activateTab,adaptLayout,bottomNav,emptyState,narrowQuery,pageHeader,skeleton,tabKeydown,toggleHeadActions} from './components.js';
 import {renderSidebarMenu} from './navigation.js';
-import {demoHome,demoMode,publicMode,siteInfo,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
+import {demoHome,demoMode,publicMode,siteInfo,stateUrl,tourContentUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
 import {renderHome} from './home.js';
 import {createGuidedTour} from './tour.js';
@@ -121,7 +121,7 @@ function toast(message,error=false,undo=null){
   el.className=`show ${error?'error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.className='',error||undo?8000:4500);
 }
 async function request(url,options={}){
-  if(demoMode&&(url!==stateUrl||(options.method&&options.method!=='GET')))throw new Error('A demonstração é somente leitura.');
+  if(demoMode&&((url!==stateUrl&&url!==tourContentUrl)||(options.method&&options.method!=='GET')))throw new Error('A demonstração é somente leitura.');
   const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-TechSecure-View':'display',...(S?.csrf?{'X-CSRF-Token':S.csrf}:{}),...options.headers}});
   const data=await response.json();
   if(!response.ok){if(response.status===401&&S){S=null;await boot()}throw new Error(data.error||'Não foi possível concluir a operação.')}
@@ -130,7 +130,7 @@ async function request(url,options={}){
 async function refresh(){S=await request('/api/state');if(tourContent)Object.assign(S,tourContent)}
 // MODERNIZAÇÃO 2.2: o estado do modo Privado não traz o roteiro do tour nem o conteúdo da Aula guiada.
 let tourContent=null;
-async function ensureTourContent(){if(demoMode||S?.tourSteps)return;tourContent??=await request('/api/tour-content');Object.assign(S,tourContent)}
+async function ensureTourContent(){if(S?.tourSteps)return;tourContent??=await request(demoMode?tourContentUrl:'/api/tour-content',demoMode?{credentials:'omit'}:{});Object.assign(S,tourContent)}
 // Aviso de versão nova (só no modo Privado). A aba guarda na memória o código que carregou; se o servidor passar
 // a servir outro código (atualização ou arquivos alterados), a aba avisa em vez de continuar com a versão antiga.
 let loadedCode=null,codeTimer=null;
@@ -633,6 +633,9 @@ function render(scrollPolicy=true,tourFocus=false){
   if(host&&(riskHistoryView?.state!==S||riskHistoryView.id!==host.dataset.riskHistory))void loadRiskHistory();
 }
 function authPage(setup){stopInterviewClock?.();stopInterviewClock=null;interviewSession=null;root.innerHTML=`<div class="auth-page"><section class="auth-story"><a class="brand" href="#"><div class="logo-mark">${icon('shield')}</div><div><strong>TechSecure</strong><small>GRC ACADEMY</small></div></a><h1>Prática de GRC em <em>cenários simulados.</em></h1><p>Seu ambiente de prática em governança, riscos e conformidade. Os quatro projetos usam cenários de uma empresa fictícia.</p><div class="auth-steps"><span>${icon('risk')} Identifique e trate riscos corporativos</span><span>${icon('clipboard')} Avalie controles e evidências</span><span>${icon('briefcase')} Monte seu portfólio educacional</span></div></section><section class="auth-form-wrap"><form class="auth-form" data-form="${setup?'setup':'login'}"><span class="eyebrow">BEM-VINDO À SUA ACADEMY</span><h2>${setup?'Prepare seu espaço de aprendizagem.':'Continue sua jornada.'}</h2><p>${setup?'Crie sua conta de administrador para iniciar. O histórico confirmado será importado uma única vez.':'Entre para acessar seus projetos e continuar de onde parou.'}</p>${setup?field('Nome completo','name','','text','','required autocomplete="name"'):''}${field('Login','username','','text','','required autocomplete="username" minlength="3"')}${field(setup?'Crie uma senha':'Senha','password','','password',setup?'Pelo menos 10 caracteres.':'',`required ${setup?'minlength="10"':''} maxlength="256" autocomplete="${setup?'new-password':'current-password'}"`)}<button class="btn primary" type="submit">${setup?'Criar conta e abrir o Dashboard':'Entrar na Academy'} ${icon('arrow')}</button><div class="auth-error" role="alert"></div><div class="auth-note">${icon('lock')} Seus dados são salvos neste computador. Projeto educacional; todas as análises corporativas são simuladas.</div><p><a class="link" href="/demo">Abrir Modo Demonstração</a></p></form></section></div>`}
+// MODERNIZAÇÃO 2.4: só no site público. O service worker guarda os arquivos desta versão: o site abre offline e pode
+// ser instalado pelo próprio navegador. Registrado depois do carregamento, para não disputar a rede com a primeira tela.
+function registerServiceWorker(){const sw=globalThis.navigator?.serviceWorker;if(!sw)return;const go=()=>sw.register('sw.js').catch(()=>{});if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true})}
 async function boot(){
   try{
     if(demoMode){
@@ -642,6 +645,7 @@ async function boot(){
       S.guidedLessonProgress=loadDemoLessonProgress();
       if(!location.hash||!isDemoRoute(readRoute().name))window.history.replaceState(null,'',location.pathname+demoHome);
       render();
+      if(publicMode)registerServiceWorker();
       return;
     }
     const b=await request('/api/boot');
@@ -798,7 +802,8 @@ async function handleClick(b){
      S=await request(stateUrl,{credentials:'omit'});
      S.tourProgress=loadDemoTourProgress();
      S.guidedLessonProgress=loadDemoLessonProgress();
-   }else{await refresh();await ensureTourContent()}
+   }else await refresh();
+   await ensureTourContent();
    return tour.handle(...tourCommand);
  }
  if(d.action.startsWith('lesson-'))return lessonAction(b,tutorEnv());

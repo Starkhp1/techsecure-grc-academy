@@ -5,6 +5,8 @@ export const publicMode = modeMeta?.content === 'public' && Boolean(modeMeta.dat
 export const demoMode = publicMode || /^\/demo\/?$/.test(globalThis.location?.pathname ?? '');
 // Fonte única dos dados somente leitura: o JSON estático no modo Público e a rota do servidor em /demo.
 export const stateUrl = publicMode ? modeMeta.dataset.state : '/demo/api/state';
+// Conteúdo do tour e da Aula guiada: arquivo próprio, lido só quando um dos dois é aberto.
+export const tourContentUrl = publicMode ? modeMeta.dataset.tourContent : '/demo/api/tour-content';
 // Dados da página Início vindos do HTML: título, autor e descrição das meta tags; links e currículo da meta
 // "techsecure-site" gravada pelo build (site.config.json). Na demonstração do servidor os links ficam vazios.
 const metaContent = selector => globalThis.document?.querySelector?.(selector)?.getAttribute?.('content') ?? '';

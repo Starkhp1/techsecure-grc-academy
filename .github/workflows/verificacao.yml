@@ -21,5 +21,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: npm ci
+        run: npm ci --ignore-scripts
       - name: npm run check
         run: npm run check

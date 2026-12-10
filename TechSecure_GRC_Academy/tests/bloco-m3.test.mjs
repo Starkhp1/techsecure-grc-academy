@@ -113,9 +113,12 @@ test('Estado: sem o roteiro do tour nem o conteúdo da Aula guiada (vêm de /api
   assert.equal(state.changes.length, 57);
   assert.equal(state.changesTotal, app.store.one('SELECT COUNT(*) AS n FROM change_log WHERE owner_id=?', user.id).n);
   assert.equal(state.changesCursor, minuteAt(45).slice(0, 16));
-  // Demonstração e site público seguem com o conteúdo inteiro (M4 trata do site público).
+  // Demonstração (M4): mesmo formato, com o conteúdo do tour num endereço próprio.
   const demo = await (await fetch(url + '/demo/api/state')).json();
-  assert.ok(demo.tourSteps.length && demo.guidedLesson.length);
+  assert.equal(demo.tourSteps, undefined);
+  assert.equal(demo.guidedLessonChapters.length, 8);
+  const demoContent = await (await fetch(url + '/demo/api/tour-content')).json();
+  assert.ok(demoContent.tourSteps.length && demoContent.guidedLesson.length);
 });
 
 test('Páginas de 50: lotes nunca divididos entre páginas, nada repetido ou perdido, cursor validado e só da própria conta', async t => {

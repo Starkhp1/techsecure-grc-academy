@@ -154,9 +154,10 @@ test('O progresso registra apenas posição, conclusão e IDs respondidos da pr�
   for (const key of ['phase1', 'risks', 'plans', 'settings', 'tourProgress', 'changes', 'evaluations']) {
     assert.deepEqual(resumed[key], initial[key], key);
   }
-  const demo = await (await localRequest(app, '/demo/api/state')).json();
+  const demo = await (await localRequest(app, '/demo/api/tour-content')).json();
   assert.equal(demo.guidedLesson.length, 8);
-  assert.ok(demo.guidedLessonValues);
-  assert.equal(demo.guidedLessonProgress, undefined);
+  const demoState = await (await localRequest(app, '/demo/api/state')).json();
+  assert.ok(demoState.guidedLessonValues);
+  assert.equal(demoState.guidedLessonProgress, undefined);
   assert.equal((await localRequest(app, '/demo/api/action', { method: 'POST' })).status, 405);
 });

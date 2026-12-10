@@ -57,7 +57,7 @@ test('O catálogo do tour tem seed idempotente e mantém etapas persistidas',asy
     assert.equal(JSON.parse(reopened.one("SELECT data FROM tour_steps WHERE id='dashboard-posture'").data).title,'Postura simulada');
     assert.deepEqual(reopened.state(owner.id).risks,original.risks);
   } finally { reopened.close(); }
-  const demo = await (await localRequest(app,'/demo/api/state')).json();
+  const demo = { ...(await (await localRequest(app,'/demo/api/state')).json()), ...(await (await localRequest(app,'/demo/api/tour-content')).json()) };
   assert.equal(demo.tourSteps[0].title,'Postura simulada');
   assert.equal(demo.tourProgress,null);
   assert.equal(demo.tourCopy.origin,tourOrigin);

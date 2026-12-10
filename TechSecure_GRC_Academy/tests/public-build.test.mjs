@@ -27,23 +27,27 @@ const attributeValues = (html, attribute) => [...html.matchAll(new RegExp(`\\s${
 
 test('Build público gera site estático com caminhos relativos, assets versionados e arquivos de hospedagem', async t=>{
   const site = await built(t);
-  for (const file of ['index.html','404.html','og-image.png','.nojekyll','_headers','vercel.json',
-    `assets/${site.hash}/web/app.js`,`assets/${site.hash}/web/risk-palette.css`,`assets/${site.hash}/src/grc-calculations.mjs`,
-    `assets/${site.hash}/data/state.json`]) assert.ok(existsSync(path.join(site.outDir,...file.split('/'))),file);
+  for (const file of ['index.html','404.html','og-image.png','.nojekyll','_headers','vercel.json','manifest.webmanifest','sw.js',
+    ...Object.values(site.assets)]) assert.ok(existsSync(path.join(site.outDir,...file.split('/'))),file);
   assert.match(site.hash,/^[0-9a-f]{12}$/);
-  assert.equal(existsSync(path.join(site.outDir,'assets',site.hash,'src','store.mjs')),false,'Módulos do servidor ficam fora do site.');
-  assert.equal(existsSync(path.join(site.outDir,'assets',site.hash,'src','content-origin.mjs')),false);
+  // MODERNIZAÇÃO 2.3: um JS e um CSS empacotados, cada arquivo com o hash do próprio conteúdo no nome.
+  for (const file of Object.values(site.assets)) assert.match(file,/^assets\/[\w-]+\.[0-9a-f]{10}\.(?:js|css|json|svg|png)$/,file);
+  const scripts = readdirSync(path.join(site.outDir,'assets')).filter(file=>/\.(?:m?js|css)$/.test(file)).sort();
+  assert.deepEqual(scripts,['app.js','app.css','theme-init.js','boot-guard.js'].map(name=>site.assets[name].slice(7)).sort());
+  assert.equal(existsSync(path.join(site.outDir,'web')),false,'Nenhum módulo solto do código-fonte no site.');
+  assert.doesNotMatch(site.text(site.assets['app.js']),/node:sqlite|createServer|passwordHash/,'Módulos do servidor ficam fora do pacote.');
 
   const html = site.text('index.html');
   const links = [...attributeValues(html,'href'),...attributeValues(html,'src')];
   const template = readFileSync(path.join(appRoot,'web','index.html'),'utf8');
-  assert.equal(links.length,(template.match(/\s(?:href|src)="\//g) ?? []).length,'Todos os arquivos do modelo foram reescritos.');
+  assert.equal((template.match(/<link rel="stylesheet"/g) ?? []).length,18);
+  assert.deepEqual(links.sort(),[site.assets['app.css'],site.assets['favicon.svg'],site.assets['theme-init.js'],site.assets['app.js'],
+    site.assets['boot-guard.js'],site.assets['apple-touch-icon.png'],'manifest.webmanifest'].sort(),'18 CSS viram 1; scripts e ícones com hash.');
   for (const link of links) {
     assert.doesNotMatch(link,/^(?:\/|[a-z]+:)/i,'Caminho relativo: '+link);
-    assert.ok(link.startsWith(`assets/${site.hash}/web/`),link);
     assert.ok(existsSync(path.join(site.outDir,...link.split('/'))),link);
   }
-  assert.match(html,new RegExp(`<meta name="techsecure-mode" content="public" data-state="assets/${site.hash}/data/state.json">`));
+  assert.ok(html.includes(`<meta name="techsecure-mode" content="public" data-state="${site.assets['state.json']}" data-tour-content="${site.assets['tour-content.json']}">`));
   assert.match(html,/<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self';[^"]*connect-src 'self'/);
   assert.match(html,/<html lang="pt-BR">/);
   assert.match(html,new RegExp(`<title>${siteConfig.siteTitle}</title>`));
@@ -81,19 +85,25 @@ test('Build em subpasta usa o caminho-base no 404 e endereço absoluto na prévi
   assert.match(html,/<meta property="og:url" content="https:\/\/exemplo.github.io\/portfolio-grc\/">/);
   const notFound = site.text('404.html');
   assert.match(notFound,/class="primary" href="\/portfolio-grc\/">Abrir o portfólio/);
-  assert.match(notFound,new RegExp(`href="/portfolio-grc/assets/${site.hash}/web/favicon.svg"`));
+  assert.ok(notFound.includes(`href="/portfolio-grc/${site.assets['favicon.svg']}"`));
   assert.deepEqual(site.warnings,[]);
 });
 
 test('Dataset público vem do seed oficial, é igual ao da demonstração e mantém os números de referência', async t=>{
   const site = await built(t);
-  const dataset = JSON.parse(site.text(`assets/${site.hash}/data/state.json`));
+  const dataset = JSON.parse(site.text(site.assets['state.json']));
   const dataDir = mkdtempSync(path.join(tmpdir(),'techsecure-public-reference-'));
   const app = createApp({dataDir});
   t.after(async()=>{await app.close();rmSync(dataDir,{recursive:true,force:true,maxRetries:3});});
   const demo = await (await localRequest(app,'/demo/api/state')).json();
   const { downloads, ...content } = dataset;
   assert.deepEqual(content,demo);
+  // Conteúdo do tour e da Aula guiada: arquivo próprio, igual ao da demonstração e também conferido.
+  const tour = JSON.parse(site.text(site.assets['tour-content.json']));
+  assert.deepEqual(tour,await (await localRequest(app,'/demo/api/tour-content')).json());
+  assert.deepEqual(publicSafetyIssues(tour),[]);
+  assert.equal(dataset.tourSteps,undefined);
+  assert.equal(dataset.guidedLesson,undefined);
   assert.deepEqual(downloads,site.downloads);
   assert.deepEqual(publicSafetyIssues(dataset),[]);
   assert.equal(dataset.readOnly,true);
@@ -115,7 +125,8 @@ test('Dataset público vem do seed oficial, é igual ao da demonstração e mant
   const { nist } = dataset.phase1.metrics;
   assert.deepEqual([nist.current,nist.target,nist.gap].map(value=>value.toFixed(2)),['0.67','3.08','2.42']);
   assert.deepEqual([dataset.tourValues.current,dataset.tourValues.target,dataset.tourValues.gap],['0,67','3,08','2,42']);
-  assert.equal(dataset.guidedLesson.length,8);
+  assert.equal(dataset.guidedLessonChapters.length,8);
+  assert.equal(tour.guidedLesson.length,8);
   assert.ok(dataset.tourQuickStepIds.length>0);
 });
 

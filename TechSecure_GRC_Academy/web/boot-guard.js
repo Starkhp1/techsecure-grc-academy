@@ -2,7 +2,8 @@
 // conhece porque foi aberto antes da atualização), a tela explica o que fazer em vez de ficar em "Carregando".
 // Script clássico, sem dependências, carregado depois do app.js para poder observar o erro dele.
 (function () {
-  var app = document.querySelector('script[type="module"][src$="app.js"]');
+  // A página tem um único módulo: o app.js (no site público, empacotado e com o hash no nome).
+  var app = document.querySelector('script[type="module"]');
   var shown = false;
   function show() {
     var box = document.querySelector('#app .loading');

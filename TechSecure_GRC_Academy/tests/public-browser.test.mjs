@@ -30,7 +30,9 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
   const outDir = mkdtempSync(path.join(tmpdir(),'techsecure-public-browser-'));
   t.after(()=>rmSync(outDir,{recursive:true,force:true,maxRetries:3}));
   const site = await buildPublic({outDir,config:{basePath},ogImage:'fallback'});
-  const state = JSON.parse(readFileSync(path.join(outDir,'assets',site.hash,'data','state.json'),'utf8'));
+  // Como o app: estado + conteúdo do tour (arquivo próprio, lido ao abrir o tour).
+  const readAsset = name => JSON.parse(readFileSync(path.join(outDir,...site.assets[name].split('/')),'utf8'));
+  const state = { ...readAsset('state.json'), ...readAsset('tour-content.json') };
   const preview = createStaticServer({root:outDir,basePath});
   const url = await preview.start();
   t.after(()=>preview.close());

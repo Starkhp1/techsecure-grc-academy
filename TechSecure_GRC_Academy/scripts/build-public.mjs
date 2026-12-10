@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { assertPublicSafe, publicDataset } from '../src/public-dataset.mjs';
+import { assertPublicSafe, publicDataset, publicTourContent } from '../src/public-dataset.mjs';
 import { localApprovals, readPublicLinks, writePublicLinks } from '../src/public-links.mjs';
 import { findings } from '../src/term-scan.mjs';
 import { exportsByKind, simulationNotice, simulationSeal } from '../web/export-data.js';
@@ -20,6 +20,9 @@ export const appRoot = fileURLToPath(new URL('../', import.meta.url));
 export const ogImageSize = { width: 1200, height: 630 };
 const buildMarker = '.techsecure-public-build';
 const fallbackImage = join(appRoot, 'public-assets', 'og-image.png');
+// Cores do app instalado (as mesmas do favicon e do tema claro).
+export const brandColor = '#0f766e';
+const backgroundColor = '#f4f6f9';
 
 // ---------- site.config.json ----------
 // A validação fica em src/site-config.mjs (usada também pelo servidor); as funções seguem exportadas daqui.
@@ -96,19 +99,62 @@ const publicPath = file => {
   return path;
 };
 
-function siteAssets(dataset) {
+// ---------- Empacotamento (MODERNIZAÇÃO 2.3) ----------
+// No desenvolvimento e no modo Privado os arquivos continuam separados, sem passo de build. Aqui o app vira um JS e um
+// CSS minificados, e cada arquivo leva o hash do próprio conteúdo no nome: o que não mudou de uma publicação para a
+// outra mantém o nome e continua no cache do visitante.
+async function loadEsbuild() {
+  try { return await import('esbuild'); }
+  catch { throw new Error('O build público usa o esbuild (dependência de desenvolvimento). Rode "npm ci" na pasta TechSecure_GRC_Academy e tente de novo.'); }
+}
+
+const contentHash = content => createHash('sha256').update(content).digest('hex').slice(0, 10);
+export function hashedName(name, content) {
+  const dot = name.lastIndexOf('.');
+  return `assets/${name.slice(0, dot)}.${contentHash(content)}${name.slice(dot)}`;
+}
+
+// JS sem espaços nem código morto, mas com os nomes originais: nomes curtos gerados ao acaso
+// mudariam a cada versão, dificultariam a leitura do código publicado e poderiam formar palavras indesejadas.
+const compactJs = { minifyWhitespace: true, minifySyntax: true, charset: 'utf8', legalComments: 'none' };
+
+async function siteAssets(dataset, tourContent, icons) {
+  const esbuild = await loadEsbuild();
   const webDir = join(appRoot, 'web');
   const template = readFileSync(join(webDir, 'index.html'), 'utf8');
-  const assets = new Map();
-  for (const file of browserModules(join(webDir, 'app.js'))) assets.set(publicPath(file), readFileSync(file));
-  for (const [, path] of template.matchAll(/\s(?:href|src)="\/([^"]+)"/g)) {
-    if (path === 'risk-palette.css') assets.set('web/risk-palette.css', Buffer.from(riskPaletteCss()));
-    else if (!assets.has('web/' + path)) assets.set(publicPath(join(webDir, path)), readFileSync(join(webDir, path)));
+  // O grafo de módulos é conferido antes: nada do servidor entra no pacote do navegador.
+  const modules = new Set(browserModules(join(webDir, 'app.js')).map(publicPath));
+  const bundle = await esbuild.build({ entryPoints: [join(webDir, 'app.js')], absWorkingDir: appRoot, bundle: true, format: 'esm',
+    ...compactJs, target: 'es2022', write: false, metafile: true, logLevel: 'silent' });
+  for (const input of Object.keys(bundle.metafile.inputs)) {
+    const path = input.split(sep).join('/');
+    if (!modules.has(path)) throw new Error(`O pacote do navegador incluiu ${path}, fora dos módulos conferidos.`);
   }
-  assets.set('data/state.json', Buffer.from(JSON.stringify(dataset)));
+  const styles = [...template.matchAll(/<link rel="stylesheet" href="\/([^"]+)">/g)].map(([, name]) =>
+    name === 'risk-palette.css' ? riskPaletteCss() : readFileSync(join(webDir, name), 'utf8'));
+  const css = await esbuild.transform(styles.join('\n'), { loader: 'css', minify: true, charset: 'utf8', legalComments: 'none' });
+  const classic = async name => (await esbuild.transform(readFileSync(join(webDir, name), 'utf8'),
+    { loader: 'js', ...compactJs })).code;
+  const entries = [
+    ['app.js', bundle.outputFiles[0].contents],
+    ['app.css', css.code],
+    ['theme-init.js', await classic('theme-init.js')],
+    ['boot-guard.js', await classic('boot-guard.js')],
+    ['favicon.svg', readFileSync(join(webDir, 'favicon.svg'))],
+    ['state.json', JSON.stringify(dataset)],
+    ['tour-content.json', JSON.stringify(tourContent)],
+    ...Object.entries(icons),
+  ];
+  const names = {};
+  const files = new Map();
+  for (const [name, content] of entries) {
+    const buffer = Buffer.from(content);
+    names[name] = hashedName(name, buffer);
+    files.set(names[name], buffer);
+  }
   const hash = createHash('sha256');
-  for (const path of [...assets.keys()].sort()) hash.update(path).update('\0').update(assets.get(path)).update('\0');
-  return { template, assets, hash: hash.digest('hex').slice(0, 12) };
+  for (const path of [...files.keys()].sort()) hash.update(path).update('\0');
+  return { template, files, names, hash: hash.digest('hex').slice(0, 12), styles: styles.length };
 }
 
 // ---------- Páginas ----------
@@ -117,7 +163,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => `&#${char.
 export const publicCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
-function indexHtml(template, { config, prefix, imageUrl, resume }) {
+function indexHtml(template, { config, names, imageUrl, resume }) {
   const meta = (attribute, name, content) => `  <meta ${attribute}="${name}" content="${escapeHtml(content)}">`;
   const head = [
     `<title>${escapeHtml(config.siteTitle)}</title>`,
@@ -126,7 +172,11 @@ function indexHtml(template, { config, prefix, imageUrl, resume }) {
     meta('name', 'description', config.description),
     meta('name', 'author', config.publicName),
     config.tagline ? meta('name', 'techsecure-tagline', config.tagline) : '',
-    `  <meta name="techsecure-mode" content="public" data-state="${prefix}data/state.json">`,
+    `  <meta name="techsecure-mode" content="public" data-state="${names['state.json']}" data-tour-content="${names['tour-content.json']}">`,
+    // App instalável (MODERNIZAÇÃO 2.4): manifesto, cor da barra do navegador e ícone da tela inicial do iPhone.
+    '  <link rel="manifest" href="manifest.webmanifest">',
+    meta('name', 'theme-color', brandColor),
+    `  <link rel="apple-touch-icon" href="${names['apple-touch-icon.png']}">`,
     // Links da página Início. Ficam no HTML, junto do nome do autor, e não no JSON de dados.
     `  <meta name="techsecure-site" content="${escapeHtml(config.siteTitle)}" data-github="${escapeHtml(config.githubUrl)}" data-linkedin="${escapeHtml(config.linkedinUrl)}" data-resume="${escapeHtml(resume ?? '')}">`,
     config.siteUrl ? `  <link rel="canonical" href="${escapeHtml(config.siteUrl)}">` : '',
@@ -147,12 +197,18 @@ function indexHtml(template, { config, prefix, imageUrl, resume }) {
     meta('name', 'twitter:image', imageUrl),
   ].filter(Boolean).join('\n');
   let html = template.replace(/<title>[^<]*<\/title>/, () => head);
-  html = html.replace(/(\s(?:href|src))="\/([^"]+)"/g, (_, attribute, path) => `${attribute}="${prefix}web/${path}"`);
+  // Os 18 CSS viram um; os scripts e o favicon apontam para as versões com hash.
+  html = html.replace(/^[ \t]*<link rel="stylesheet" href="\/[^"]+">\r?\n/gm, '');
+  html = html.replace('</head>', () => `  <link rel="stylesheet" href="${names['app.css']}">\n</head>`);
+  html = html.replace(/(\s(?:href|src))="\/([^"]+)"/g, (_, attribute, path) => {
+    if (!names[path]) throw new Error(`O index.html usa /${path}, que não tem versão empacotada.`);
+    return `${attribute}="${names[path]}"`;
+  });
   if (/(?:href|src)="\//.test(html)) throw new Error('O index.html público ainda contém caminho absoluto.');
   return html;
 }
 
-function notFoundHtml({ config, prefix }) {
+function notFoundHtml({ config, favicon }) {
   const base = config.basePath;
   return `<!doctype html>
 <html lang="pt-BR">
@@ -162,7 +218,7 @@ function notFoundHtml({ config, prefix }) {
   <meta name="color-scheme" content="dark light">
   <meta name="robots" content="noindex">
   <title>Página não encontrada · ${escapeHtml(config.siteTitle)}</title>
-  <link rel="icon" href="${base}${prefix}web/favicon.svg">
+  <link rel="icon" href="${base}${favicon}">
   <style>
     :root { color-scheme: light dark; --bg:#f4f6f9; --surface:#fff; --ink:#172c40; --muted:#53677b; --line:#e4eaf0; --accent:#006c64; }
     @media (prefers-color-scheme: dark) { :root { --bg:#101d29; --surface:#172837; --ink:#e0e9ef; --muted:#a9bbca; --line:#2b4050; --accent:#62cfb8; } }
@@ -207,13 +263,16 @@ const securityHeaders = [
 function hostFiles() {
   const netlify = ['/*', ...securityHeaders.map(([name, value]) => `  ${name}: ${value}`),
     '/', '  Cache-Control: no-cache', '/index.html', '  Cache-Control: no-cache',
-    '/downloads/*', '  Cache-Control: no-cache', '/assets/*', `  Cache-Control: ${longCache}`, ''].join('\n');
+    '/downloads/*', '  Cache-Control: no-cache', '/sw.js', '  Cache-Control: no-cache', '/manifest.webmanifest', '  Cache-Control: no-cache',
+    '/assets/*', `  Cache-Control: ${longCache}`, ''].join('\n');
   const header = ([key, value]) => ({ key, value });
   const vercel = { headers: [
     { source: '/(.*)', headers: securityHeaders.map(header) },
     { source: '/', headers: [header(['Cache-Control', 'no-cache'])] },
     { source: '/index.html', headers: [header(['Cache-Control', 'no-cache'])] },
     { source: '/downloads/(.*)', headers: [header(['Cache-Control', 'no-cache'])] },
+    { source: '/sw.js', headers: [header(['Cache-Control', 'no-cache'])] },
+    { source: '/manifest.webmanifest', headers: [header(['Cache-Control', 'no-cache'])] },
     { source: '/assets/(.*)', headers: [header(['Cache-Control', longCache])] },
   ] };
   return [['.nojekyll', ''], ['_headers', netlify], ['vercel.json', JSON.stringify(vercel, null, 2) + '\n']];
@@ -265,6 +324,76 @@ async function ogImage(config, { mode, updateFallback, warnings }) {
   return { image, source };
 }
 
+// ---------- App instalável (MODERNIZAÇÃO 2.4) ----------
+// Ícones gerados do favicon.svg pelo Chromium, como a imagem de prévia; sem Chromium, valem as cópias versionadas
+// em public-assets/. "maskable" e o ícone da Apple ocupam o quadrado inteiro (o sistema recorta o formato).
+export const iconSpecs = [
+  ['icon-192.png', 192, false], ['icon-512.png', 512, false], ['icon-maskable-512.png', 512, true], ['apple-touch-icon.png', 180, true],
+];
+
+export function iconHtml(size, fullBleed) {
+  const svg = readFileSync(join(appRoot, 'web', 'favicon.svg')).toString('base64');
+  const inner = fullBleed ? Math.round(size * 0.8) : size;
+  return `<!doctype html><html><head><style>html,body{margin:0;width:${size}px;height:${size}px;overflow:hidden;` +
+    `background:${fullBleed ? brandColor : 'transparent'}}body{display:grid;place-items:center}</style></head>` +
+    `<body><img src="data:image/svg+xml;base64,${svg}" width="${inner}" height="${inner}" alt=""></body></html>`;
+}
+
+async function renderIcons() {
+  const playwrightPath = process.env.TECHSECURE_PLAYWRIGHT, executablePath = process.env.TECHSECURE_CHROMIUM;
+  if (!playwrightPath || !executablePath) return null;
+  const { chromium } = await import(pathToFileURL(playwrightPath));
+  const browser = await chromium.launch({ executablePath, headless: true });
+  try {
+    const images = {};
+    for (const [name, size, fullBleed] of iconSpecs) {
+      const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
+      await page.setContent(iconHtml(size, fullBleed), { waitUntil: 'load' });
+      images[name] = await page.screenshot({ type: 'png', omitBackground: !fullBleed });
+      await page.close();
+    }
+    return images;
+  } finally { await browser.close(); }
+}
+
+async function appIcons({ mode, updateFallback, warnings }) {
+  const fallback = name => join(appRoot, 'public-assets', name);
+  let images = mode === 'fallback' ? null : await renderIcons();
+  if (images && updateFallback) {
+    for (const [name, image] of Object.entries(images)) {
+      if (!existsSync(fallback(name)) || !readFileSync(fallback(name)).equals(image)) writeFileSync(fallback(name), image);
+    }
+  }
+  if (!images) {
+    const missing = iconSpecs.map(([name]) => name).filter(name => !existsSync(fallback(name)));
+    if (missing.length) throw new Error(`Sem Chromium para gerar os ícones do app e sem as cópias em public-assets/: ${missing.join(', ')}.`);
+    images = Object.fromEntries(iconSpecs.map(([name]) => [name, readFileSync(fallback(name))]));
+    if (mode !== 'fallback') warnings.push('Chromium não configurado: os ícones do app vieram das cópias versionadas em public-assets/.');
+  }
+  for (const [name, size] of iconSpecs) {
+    const actual = pngSize(images[name]);
+    if (!actual || actual.width !== size || actual.height !== size) throw new Error(`O ícone ${name} deve ser PNG ${size}×${size}.`);
+  }
+  return images;
+}
+
+export function webManifest(config, names) {
+  const icon = (name, size, purpose) => ({ src: names[name], sizes: `${size}x${size}`, type: 'image/png', purpose });
+  return JSON.stringify({
+    id: './', name: config.siteTitle, short_name: 'TechSecure', description: config.description, lang: 'pt-BR', dir: 'ltr',
+    start_url: './', scope: './', display: 'standalone', background_color: backgroundColor, theme_color: brandColor,
+    icons: [icon('icon-192.png', 192, 'any'), icon('icon-512.png', 512, 'any'), icon('icon-maskable-512.png', 512, 'maskable')],
+  }, null, 2) + '\n';
+}
+
+async function serviceWorker(version, precache) {
+  const esbuild = await loadEsbuild();
+  const source = readFileSync(join(appRoot, 'scripts', 'public-sw.js'), 'utf8')
+    .replace("'__VERSION__'", () => JSON.stringify(version)).replace('__PRECACHE__', () => JSON.stringify(precache));
+  if (source.includes('__VERSION__') || source.includes('__PRECACHE__')) throw new Error('Modelo do service worker sem os marcadores esperados.');
+  return (await esbuild.transform(source, { loader: 'js', ...compactJs })).code;
+}
+
 // ---------- Build ----------
 
 function prepareOutput(outDir) {
@@ -291,18 +420,23 @@ export async function buildPublic({ outDir = join(appRoot, 'dist-public'), confi
   const downloads = await generateDownloads(reference, { author: config.publicName, now });
   const resume = readResume(config, dirname(resolve(configFile)), warnings);
   const dataset = assertPublicSafe(publicDataset({ downloads: downloads.manifest }));
-  const { template, assets, hash } = siteAssets(dataset);
-  const prefix = `assets/${hash}/`;
+  const tourContent = assertPublicSafe(publicTourContent());
+  const icons = await appIcons({ mode: ogMode, updateFallback, warnings });
+  const { template, files: assets, names, hash } = await siteAssets(dataset, tourContent, icons);
+  // Guardado pelo service worker na instalação: o site inteiro, menos os downloads (3,4 MB, guardados ao baixar).
+  const precache = ['./', 'manifest.webmanifest', '404.html', ...assets.keys()];
   const imageUrl = config.siteUrl ? config.siteUrl + 'og-image.png' : 'og-image.png';
   const preview = await ogImage(config, { mode: ogMode, updateFallback, warnings });
 
   const target = prepareOutput(outDir);
   const files = [
-    ...[...assets].map(([path, content]) => ({ path: prefix + path, content })),
+    ...[...assets].map(([path, content]) => ({ path, content })),
     ...downloads.files,
     ...(resume ? [resume] : []),
-    { path: 'index.html', content: indexHtml(template, { config, prefix, imageUrl, resume: resume?.path }) },
-    { path: '404.html', content: notFoundHtml({ config, prefix }) },
+    { path: 'index.html', content: indexHtml(template, { config, names, imageUrl, resume: resume?.path }) },
+    { path: '404.html', content: notFoundHtml({ config, favicon: names['favicon.svg'] }) },
+    { path: 'manifest.webmanifest', content: webManifest(config, names) },
+    { path: 'sw.js', content: await serviceWorker(hash, precache) },
     { path: 'og-image.png', content: preview.image },
     ...hostFiles().map(([path, content]) => ({ path, content })),
     { path: buildMarker, content: `${dataset.appVersion} ${hash}\n` },
@@ -312,7 +446,7 @@ export async function buildPublic({ outDir = join(appRoot, 'dist-public'), confi
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
   }
-  return { outDir: target, hash, config, warnings, ogImage: preview.source, downloads: downloads.manifest,
+  return { outDir: target, hash, assets: names, precache, config, warnings, ogImage: preview.source, downloads: downloads.manifest,
     files: files.map(({ path }) => path) };
 }
 

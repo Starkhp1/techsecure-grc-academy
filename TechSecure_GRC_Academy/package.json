@@ -16,5 +16,8 @@
     "check:syntax": "node scripts/check-syntax.mjs",
     "check:links": "node scripts/check-links.mjs",
     "readme:midia": "node scripts/readme-media.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

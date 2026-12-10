@@ -1,20 +1,28 @@
 import { demoState } from './demo-state.mjs';
 import { guidedLessonValues, referenceGuidedLesson } from './guided-lesson-state.mjs';
+import { referenceTourCatalog } from './tour-content.mjs';
 import { neutralContent } from './content-origin.mjs';
 import { quickTourSteps } from './tour-state.mjs';
 import { findings } from './term-scan.mjs';
 
 // Dados do modo Público. Saem só do seed oficial no código (conteúdo de referência da simulação),
 // sem abrir o banco: nenhuma conta, histórico, progresso ou texto pessoal entra no site.
+// O roteiro do tour e o conteúdo da Aula guiada ficam fora (publicTourContent): só são lidos quando um dos dois abre.
 export function publicDataset({ downloads = {} } = {}) {
-  const state = demoState();
+  const { tourSteps, ...state } = demoState();
   return neutralContent({
     ...state,
     tourQuickStepIds: [...quickTourSteps],
-    guidedLesson: referenceGuidedLesson(),
+    guidedLessonChapters: lessonChapters(referenceGuidedLesson()),
     guidedLessonValues: guidedLessonValues(state, state.tourValues),
     downloads,
   });
+}
+
+export const lessonChapters = lesson => lesson.map(({ id, title, minutes }) => ({ id, title, minutes }));
+
+export function publicTourContent() {
+  return neutralContent({ tourSteps: referenceTourCatalog().tourSteps, guidedLesson: referenceGuidedLesson() });
 }
 
 // Campos que identificam pessoas, sessões ou estudo pessoal: no dataset público só podem estar vazios.

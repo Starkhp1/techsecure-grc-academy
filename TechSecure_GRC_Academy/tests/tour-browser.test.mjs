@@ -19,7 +19,7 @@ test('Chromium percorre o tour no desktop e celular com foco, movimento reduzido
   const app = createApp({dataDir:directory,port:0});
   t.after(async()=>{await app.close();rmSync(directory,{recursive:true,force:true,maxRetries:3});});
   const url = await app.start();
-  const initial = await (await fetch(url+'/demo/api/state')).json();
+  const initial = {...await (await fetch(url+'/demo/api/state')).json(),...await (await fetch(url+'/demo/api/tour-content')).json()};
   const browser = await chromium.launch({executablePath,headless:true});
   try {
     for (const [width,height] of [[1440,900],[390,844]]) {
