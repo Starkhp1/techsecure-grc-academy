@@ -1,10 +1,16 @@
-# Verificação a cada push e pull request: sintaxe, segredos, testes, links e build público.
+# Verificação: sintaxe, segredos, testes, links e build público.
 # Este fluxo não publica nada: o site só é publicado quando um fluxo de publicação for criado e aprovado.
+#
+# - "check" roda em todo push e pull request, sem navegador (os testes de tela são pulados).
+# - "navegador" roda a suíte inteira com os testes de tela, só no push para main e quando acionado à mão
+#   (aba Actions > Verificação > Run workflow, escolhendo a branch). Assim o repositório privado gasta
+#   menos minutos da cota. Usa o Google Chrome que já vem no Ubuntu do GitHub, sem baixar navegador.
 name: Verificação
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,3 +31,27 @@ jobs:
         run: npm ci --ignore-scripts
       - name: npm run check
         run: npm run check
+
+  navegador:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: TechSecure_GRC_Academy
+    env:
+      TECHSECURE_PLAYWRIGHT: ${{ github.workspace }}/TechSecure_GRC_Academy/node_modules/playwright-core/index.mjs
+      TECHSECURE_CHROMIUM: /usr/bin/google-chrome
+      # Mesmo fuso do uso local: datas e prazos aparecem como na máquina de desenvolvimento.
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: npm ci
+        run: npm ci --ignore-scripts
+      - name: Versão do Chrome
+        run: google-chrome --version
+      - name: Testes com navegador
+        run: node --test tests/*.test.mjs

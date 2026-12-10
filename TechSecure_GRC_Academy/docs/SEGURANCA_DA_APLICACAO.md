@@ -87,4 +87,12 @@ npm ci
 npm run check
 ```
 
-O `npm ci` instala só a ferramenta de empacotamento do site público (esbuild), na versão fixada no `package-lock.json`. O aplicativo local não depende dela. O `npm run check` roda a verificação de sintaxe, os testes (inclusive os de segurança), a varredura de segredos, a verificação de links e o build público.
+O `npm ci` instala as duas dependências de desenvolvimento, nas versões fixadas no `package-lock.json`: o esbuild, que empacota o site público, e o playwright-core, que conduz os testes de navegador. O aplicativo local não depende delas. O `npm run check` roda a verificação de sintaxe, os testes (inclusive os de segurança), a varredura de segredos, a verificação de links e o build público.
+
+Os testes de navegador rodam quando duas variáveis apontam para o playwright-core instalado e para um Chrome ou Chromium. Sem elas, esses testes são pulados:
+
+```bash
+export TECHSECURE_PLAYWRIGHT="$PWD/node_modules/playwright-core/index.mjs"
+export TECHSECURE_CHROMIUM="/caminho/do/chrome"
+npm test
+```

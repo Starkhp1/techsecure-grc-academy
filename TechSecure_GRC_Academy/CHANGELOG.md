@@ -2,6 +2,40 @@
 
 A versão da aplicação tem uma única fonte: o campo `version` do `package.json`. Ela aparece no rodapé, nas exportações e nos nomes dos arquivos para download.
 
+## 2.1.0 · 2026-12-10
+
+Modernização da interface, do desempenho e da engenharia. Os cálculos, os dados de referência e o banco local não mudaram.
+
+### Portfólio e apresentação
+- **Portfólio como vitrine:** a primeira tela traz nome, frase de posicionamento, aviso de simulação, quatro números calculados e os quatro projetos com o resultado principal.
+- **Rastreabilidade em diagrama:** Risco → PSI → ISO → Auditoria → NIST → Ações, com "Sem vínculo" explícito e o motivo.
+- **Modo apresentação:** sete slides em tela cheia, navegáveis pelo teclado, também no site público.
+- **Início:** o subtítulo usa a mesma frase de posicionamento do Portfólio.
+
+### Interface
+- **Tema automático:** segue o sistema desde a primeira pintura; a matriz tem rampa de cores própria no tema escuro.
+- **Celular:** cabeçalho compacto, ações secundárias em "Mais ações", barra inferior de navegação e Portfólio de 13,5 para 2,5 telas.
+- **Dashboard em camadas:** faixa de indicadores, "O que fazer agora" e abas Riscos · Auditoria · NIST · Projetos, com a aba no endereço.
+- **Carregamento e estados vazios:** esqueleto no lugar de "Carregando…", estados vazios padronizados e "Desfazer" só onde a regra permite (vínculos e estudo).
+- **Histórico:** "Detalhes" mostra uma tabela Campo · Antes · Depois só com os campos alterados, com diferença palavra a palavra nos textos longos.
+
+### Desempenho
+- **Servidor local:** compressão brotli ou gzip; histórico paginado de 50 em 50, sem dividir um lote de alterações entre páginas; tour e Aula guiada carregados na primeira abertura.
+- **Site público:** JS e CSS empacotados com hash no nome e cache imutável; os geradores de Excel, PDF e DOCX só carregam ao exportar.
+- **Medida:** a primeira abertura do site público em 4G simulado caiu de 4,5 s (90 requisições, 379 KB) para 1,8 s (8 requisições, 214 KB).
+
+### Site instalável (PWA)
+- Manifesto, ícones e service worker: o site público pode ser instalado pelo navegador e abre sem internet depois da primeira visita, inclusive os downloads já baixados.
+- A página principal usa a rede primeiro, com limite de 3 s; uma versão nova substitui a anterior na visita seguinte.
+
+### Engenharia
+- **Dependências de desenvolvimento** em versão exata, com `package-lock.json`: esbuild (empacotamento) e playwright-core (testes de navegador). O aplicativo continua sem dependências em execução.
+- **GitHub Actions:** verificação completa em todo push e pull request; testes de navegador no push para `main` e por acionamento manual.
+- **Dependabot:** atualizações semanais das ações do GitHub e das dependências de desenvolvimento.
+
+### Corrigido
+- **Tour rápido:** deixou de gerar erro no servidor ao salvar o ponto de retomada.
+
 ## 2.0.0 · 2026-12-09
 
 Primeira versão preparada para publicação como portfólio.

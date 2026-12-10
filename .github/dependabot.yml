@@ -1,0 +1,34 @@
+# Atualizações automáticas de dependências: o Dependabot abre pull requests semanais, e o dono do
+# repositório aceita cada uma no GitHub depois do Actions verde (job "check" na própria pull request).
+# Para rodar também os testes de navegador antes de aceitar: Actions > Verificação > Run workflow,
+# escolhendo a branch da pull request.
+version: 2
+updates:
+  # Ações usadas nos fluxos do GitHub (checkout, setup-node).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    groups:
+      acoes-do-github:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Dependências"
+
+  # Dependências de desenvolvimento do aplicativo (esbuild e playwright-core), fixadas em versão exata.
+  - package-ecosystem: npm
+    directory: /TechSecure_GRC_Academy
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    versioning-strategy: increase
+    groups:
+      desenvolvimento:
+        dependency-type: development
+    commit-message:
+      prefix: "Dependências"
