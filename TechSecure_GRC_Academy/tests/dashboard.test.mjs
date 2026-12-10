@@ -150,8 +150,10 @@ test('Evolução usa transições da própria conta, com data local e além da l
     store.run("UPDATE change_log SET created_at=? WHERE owner_id=? AND action='Registro de teste'", '2026-11-25T12:00:00.000Z', owner);
   });
   const after = await editor.state();
-  assert.equal(after.changes.length, 500);
-  assert.ok(after.changes.every(change => change.entity === 'R-03'));
+  // Os 502 registros de teste estão no mesmo minuto: formam um único lote, que vem inteiro no estado (nunca cortado).
+  assert.equal(after.changes.length, 502);
+  assert.ok(after.changes.every(change => change.entity === 'R-03' && !('before' in change) && !('after' in change)));
+  assert.equal(after.changesTotal, store.one('SELECT COUNT(*) AS n FROM change_log WHERE owner_id=?', owner).n);
   assert.deepEqual(after.dashboard.evolution.map(({ day, pending, inProgress, completed, events }) =>
     [day, pending, inProgress, completed, events.map(event => event.id)]),
   [['2026-11-23', 0, 1, 1, ['AN-MFA', 'AC-AUD-04']], ['2026-11-24', 1, 0, 0, ['AC-AUD-04']]]);

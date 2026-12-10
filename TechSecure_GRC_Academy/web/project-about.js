@@ -172,7 +172,7 @@ export function renderProjectAbout(state, project, { deliverables = '', guided =
   const id = `sobre-${project}`;
   const toggleButton = (label, style = '') => `<button type="button" class="btn${style}" data-action="toggle-about" data-project="${project}"
     aria-controls="${id}" aria-expanded="${open}">${label}</button>`;
-  const chapter = (state.guidedLesson ?? []).some(entry => entry.id === item.chapter);
+  const chapter = (state.guidedLesson ?? state.guidedLessonChapters ?? []).some(entry => entry.id === item.chapter);
   const understand = chapter
     ? `<button type="button" class="btn small" data-action="tour-chapter" data-chapter="${escape(item.chapter)}">Entender esta tela</button>`
     : '<a class="btn small" href="#/estudos">Entender esta tela</a>';

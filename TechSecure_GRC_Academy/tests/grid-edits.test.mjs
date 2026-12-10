@@ -32,7 +32,7 @@ test('Edição de risco persiste, registra cada alteração e recusa edição co
   const risk = app.store.risk(owner.id, 'R-02');
   assert.equal(risk.probability, 3);
   assert.equal(risk.impact, 5);
-  const changes = app.store.state(owner.id).changes.filter(change => change.after?.field === 'probability');
+  const changes = app.store.riskHistory(owner.id, 'R-02').changes.filter(change => change.after?.field === 'probability');
   assert.deepEqual(changes.map(change => change.after.value).sort(), [3, 3, 4]);
   assert.equal(new Set(changes.map(change => change.action)).size, 3);
   const other = createUser(app.store, { name: 'Outra conta', username: 'outra-grade', password: 'SenhaTesteGRC1234' });

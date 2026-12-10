@@ -14,6 +14,8 @@ import {listAuditEvidence,readAuditHistory} from './src/audit-project.mjs';
 import {readTourCatalog} from './src/tour-state.mjs';
 import {guidedLessonValues,readGuidedLesson} from './src/guided-lesson-state.mjs';
 import {appVersion} from './src/app-version.mjs';
+import {readChange,readChangePage} from './src/change-history.mjs';
+import {encodeBody} from './src/http-compression.mjs';
 import {riskPaletteCss} from './web/risk-palette.js';
 import {displaySources,neutralContent,neutralText} from './src/content-origin.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url));
@@ -104,7 +106,13 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
  const server=http.createServer(async(req,res)=>{
   const publicView=(req.url??'').split('?')[0]==='/demo/api/state';
   const display=publicView||req.headers['x-techsecure-view']==='display';
-  const send=(res,status,value,extra={})=>{res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8',...extra});res.end(typeof value==='string'?value:JSON.stringify(display?displayPayload(value,publicView):value))};
+  const send=(res,status,value,extra={},cacheKey=null)=>{
+   const head={...headers,'Content-Type':'application/json; charset=utf-8',...extra};
+   const encoded=encodeBody({acceptEncoding:req.headers['accept-encoding'],contentType:head['Content-Type'],cacheKey,
+     body:typeof value==='string'?value:JSON.stringify(display?displayPayload(value,publicView):value)});
+   if(encoded.encoding)Object.assign(head,{'Content-Encoding':encoded.encoding,'Content-Length':encoded.body.length});
+   head.Vary='Accept-Encoding';
+   res.writeHead(status,head);res.end(encoded.body)};
   try{
   check(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host||''),'Host não permitido.',403);
   const url=new URL(req.url,`http://${req.headers.host}`);
@@ -139,6 +147,12 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
    if(riskHistoryMatch&&req.method==='GET'){
     return send(res,200,neutralContent(store.riskHistory(user.id,riskHistoryMatch[1],historyCursor(url.searchParams))));
    }
+   // Registro de alterações sob demanda (MODERNIZAÇÃO 2.2): páginas de lotes inteiros e "antes/depois" de um registro.
+   if(url.pathname==='/api/changes'&&req.method==='GET')return send(res,200,neutralContent(readChangePage(store,user.id,url.searchParams.get('cursor'))));
+   const changeMatch=/^\/api\/changes\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+   if(changeMatch&&req.method==='GET')return send(res,200,neutralContent(readChange(store,user.id,changeMatch[1])));
+   // Conteúdo do tour e da Aula guiada: carregado só quando um dos dois é aberto.
+   if(url.pathname==='/api/tour-content'&&req.method==='GET')return send(res,200,{tourSteps:readTourCatalog(store).tourSteps,guidedLesson:readGuidedLesson(store)});
    if(url.pathname==='/api/audit/history'&&req.method==='GET')return send(res,200,neutralContent(readAuditHistory(store,user.id,historyCursor(url.searchParams))));
    const auditAttachment=/^\/api\/audit\/evidence\/([A-Za-z0-9-]+)$/.exec(url.pathname);
    if(auditAttachment&&req.method==='GET'){
@@ -156,7 +170,7 @@ export function createApp({dataDir=process.env.APP_DATA_DIR||path.join(root,'.da
   }
   check(req.method==='GET'||req.method==='HEAD','Método não permitido.',405);
   if(url.pathname==='/risk-palette.css')return send(res,200,riskPaletteCss(),{'Content-Type':'text/css; charset=utf-8'});
-  const file=assets[url.pathname];check(file,'Página não encontrada.',404);const mime=file.endsWith('.css')?'text/css':/\.m?js$/.test(file)?'text/javascript':file.endsWith('.svg')?'image/svg+xml':'text/html';return send(res,200,readFileSync(path.join(root,'web',file),'utf8'),{'Content-Type':`${mime}; charset=utf-8`});
+  const file=assets[url.pathname];check(file,'Página não encontrada.',404);const mime=file.endsWith('.css')?'text/css':/\.m?js$/.test(file)?'text/javascript':file.endsWith('.svg')?'image/svg+xml':'text/html';const filePath=path.join(root,'web',file),info=statSync(filePath);return send(res,200,readFileSync(filePath,'utf8'),{'Content-Type':`${mime}; charset=utf-8`},`${filePath}|${info.mtimeMs}|${info.size}`);
  }catch(error){if(!res.headersSent)send(res,error.status||500,{error:error.status?error.message:'Não foi possível concluir a operação. Seus dados já salvos foram preservados.'});if(!error.status)console.error('Erro interno:',error.message)}});
  return {server,store,academy,async start(){await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve)});if(store.one('SELECT id FROM users LIMIT 1'))await store.backup();return `http://127.0.0.1:${server.address().port}`},async close(){await new Promise(r=>server.close(r));store.close()}};
 }

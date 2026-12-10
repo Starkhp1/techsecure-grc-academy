@@ -9,6 +9,7 @@ import { riskAssessment } from '../src/grc-calculations.mjs';
 import { uid } from '../src/domain.mjs';
 import { renderRiskMatrix } from '../web/charts.js';
 import { localRequest } from './transport.mjs';
+import { readChange } from '../src/change-history.mjs';
 
 const residualData = {
   probability: 2,
@@ -108,7 +109,9 @@ test('Residual manual exige fatores válidos, controles e justificativa e regist
   assert.equal(risk.residualAssessment.criteriaVersion, current.settings.criteria.version);
   assert.ok(Number.isFinite(Date.parse(risk.residualAssessment.assessedAt)));
   assert.equal(riskAssessment(risk, current.settings.criteria).score, 20);
-  const change = current.changes.find((entry) => entry.entity === original.id && entry.action === 'Avaliação manual do risco residual');
+  // O estado traz o resumo; o antes/depois vem do registro completo (o mesmo que "Detalhes" abre).
+  const summary = current.changes.find((entry) => entry.entity === original.id && entry.action === 'Avaliação manual do risco residual');
+  const change = readChange(app.store, owner.id, summary.id);
   assert.equal(change.before.field, 'residualAssessment');
   assert.equal(change.after.field, 'residualAssessment');
   assert.deepEqual(change.after.value, risk.residualAssessment);

@@ -31,7 +31,9 @@ function fixture(t) {
   return { app, directory, owner, headers, create, credentials };
 }
 
-const state = async (app,headers) => (await localRequest(app,'/api/state',{headers})).json();
+// Como o app: estado + conteúdo do tour carregado ao abrir (/api/tour-content).
+const state = async (app,headers) => ({ ...(await (await localRequest(app,'/api/state',{headers})).json()),
+  ...(await (await localRequest(app,'/api/tour-content',{headers})).json()) });
 const saved = (app,headers,payload)=>localRequest(app,'/api/action',{
   method:'POST',headers,body:JSON.stringify({action:'save-tour-progress',...payload}),
 });

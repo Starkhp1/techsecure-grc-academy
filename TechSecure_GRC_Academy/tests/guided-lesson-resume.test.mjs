@@ -42,7 +42,7 @@ test('A conta retoma a Aula guiada após recarregar e a explicação preserva o 
     await page.keyboard.press('Escape');
     await tip.waitFor({state:'detached'});
     assert.equal(await term.evaluate(el=>el===document.activeElement),true);
-    const lesson = (await (await context.request.get(url+'/api/state')).json()).guidedLesson;
+    const lesson = (await (await context.request.get(url+'/api/tour-content')).json()).guidedLesson;
     const matrixChapter = lesson.find(item=>item.steps.some(step=>step.feature==='risk-whatif'));
     await dialog.locator('[data-lesson-chapter]').selectOption(matrixChapter.id);
     const cursor = matrixChapter.steps.findIndex(step=>step.feature==='risk-whatif')+1;

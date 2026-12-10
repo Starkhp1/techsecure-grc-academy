@@ -71,7 +71,7 @@ function projects(state) {
 
 export function renderHome(state, { site = {} } = {}) {
   const title = site.siteTitle || defaults.siteTitle;
-  const lessonMinutes = (state.guidedLesson ?? []).reduce((sum, chapter) => sum + (Number(chapter.minutes) || 0), 0);
+  const lessonMinutes = (state.guidedLesson ?? state.guidedLessonChapters ?? []).reduce((sum, chapter) => sum + (Number(chapter.minutes) || 0), 0);
   const quick = Boolean(state.tourCopy && state.tourQuickStepIds?.length);
   const linkedin = profileUrl(site.linkedinUrl, 'linkedin.com');
   const github = profileUrl(site.githubUrl, 'github.com');

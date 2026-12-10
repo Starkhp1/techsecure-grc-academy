@@ -29,7 +29,10 @@ function fixture(t) {
       async state() {
         const response = await localRequest(app, '/api/state', { headers });
         assert.equal(response.status, 200);
-        return response.json();
+        // Como o app: o conteúdo do tour e da Aula guiada vem de /api/tour-content, carregado ao abrir.
+        const content = await localRequest(app, '/api/tour-content', { headers });
+        assert.equal(content.status, 200);
+        return { ...(await response.json()), ...(await content.json()) };
       },
       update(data) {
         return localRequest(app, '/api/action', {

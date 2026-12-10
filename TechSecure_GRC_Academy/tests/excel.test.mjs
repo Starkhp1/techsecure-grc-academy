@@ -247,8 +247,10 @@ test('Excel respeita recortes, vínculos, entradas editáveis e o histórico aut
   assert.equal(response.status,200);
   const latest = await response.json();
   const normal = await (await fetch(base+'/api/state',{ headers })).json();
-  assert.equal(normal.changes.length,500);
   const ownerLogs = app.store.one('SELECT count(*) AS n FROM change_log WHERE owner_id=?',owner.id).n;
+  assert.equal(normal.changesTotal,ownerLogs);
+  assert.ok(normal.changes.every(change=>!('before' in change)&&!('after' in change)));
+  assert.ok(latest.changes.every(change=>'before' in change&&'after' in change));
   assert.equal(latest.changes.length,ownerLogs);
   assert.ok(latest.changes.length>505);
   const refused = await fetch(base+'/api/state?history=xlsx');

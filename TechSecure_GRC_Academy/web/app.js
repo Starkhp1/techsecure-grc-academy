@@ -34,7 +34,7 @@ import {renderRelatedActions} from './related-actions.js';
 import {projectOfRoute} from '../src/study-links.mjs';
 import {traceDiagram} from './trace-diagram.js';
 import {openPresentation} from './presentation.js';
-import {activateTab,adaptLayout,bottomNav,emptyState,narrowQuery,pageHeader,tabKeydown,toggleHeadActions} from './components.js';
+import {activateTab,adaptLayout,bottomNav,emptyState,narrowQuery,pageHeader,skeleton,tabKeydown,toggleHeadActions} from './components.js';
 import {renderSidebarMenu} from './navigation.js';
 import {demoHome,demoMode,publicMode,siteInfo,stateUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
@@ -127,7 +127,10 @@ async function request(url,options={}){
   if(!response.ok){if(response.status===401&&S){S=null;await boot()}throw new Error(data.error||'Não foi possível concluir a operação.')}
   return data;
 }
-async function refresh(){S=await request('/api/state')}
+async function refresh(){S=await request('/api/state');if(tourContent)Object.assign(S,tourContent)}
+// MODERNIZAÇÃO 2.2: o estado do modo Privado não traz o roteiro do tour nem o conteúdo da Aula guiada.
+let tourContent=null;
+async function ensureTourContent(){if(demoMode||S?.tourSteps)return;tourContent??=await request('/api/tour-content');Object.assign(S,tourContent)}
 // Aviso de versão nova (só no modo Privado). A aba guarda na memória o código que carregou; se o servidor passar
 // a servir outro código (atualização ou arquivos alterados), a aba avisa em vez de continuar com a versão antiga.
 let loadedCode=null,codeTimer=null;
@@ -377,7 +380,7 @@ function riskPage(){
     </div>`;
 }
 function initialRiskHistory(id){
-  return {id,state:S,changes:S.changes.filter(change=>change.entity===id).slice(0,10),nextCursor:null,loading:!demoMode,error:null};
+  return {id,state:S,changes:[],nextCursor:null,loading:!demoMode,error:null};
 }
 function riskHistoryHost(){return root.querySelector?.('[data-risk-history]')}
 async function loadRiskHistory(append=false){
@@ -504,9 +507,35 @@ function reports(){
     <div class="row">${publicMode?downloadLinks(kind,'small'):exportButton(kind,'Exportar','small')+(kind==='policy'?exportButton('policy','DOCX','small','docx'):'')}</div></div>`).join('')}</section>`;
 }
 function portfolio(){return renderPortfolio(S,{heading,field,btn,icon,status},{guided:tour.active,noticeInLayout:demoMode,traceRisk:route.query.get('risco'),site:S.site??siteInfo})}
-function changeLog(){
+let changeLogView=null;
+function changeLogState(){
+  if(changeLogView?.state!==S)changeLogView={state:S,changes:S.changes??[],nextCursor:S.changesCursor??null,total:S.changesTotal??(S.changes??[]).length,loading:false,error:null};
+  return changeLogView;
+}
+async function loadMoreChanges(){
+  const view=changeLogState();
+  if(view.loading||!view.nextCursor)return;
+  view.loading=true;view.error=null;paintChangeLog();
+  try{const page=await request('/api/changes?cursor='+encodeURIComponent(view.nextCursor));
+    const seen=new Set(view.changes.map(change=>change.id));
+    view.changes=[...view.changes,...page.changes.filter(change=>!seen.has(change.id))];view.nextCursor=page.nextCursor;view.total=page.total}
+  catch(error){view.error=error.message}
+  finally{view.loading=false}
+  if(changeLogView===view)paintChangeLog();
+}
+function paintChangeLog(){const host=root.querySelector('[data-change-log]');if(host)host.innerHTML=changeLogBody()}
+function changeLog(){return '<div data-change-log>'+changeLogBody()+'</div>'}
+function changeLogBody(){
+  const view=changeLogState();
+  if(!view.changes.length)return empty('Nenhuma alteração registrada.','As alterações salvas aparecem neste registro.');
+  const footer='<div class="change-log-footer"><p class="muted tiny" role="status">Mostrando '+plural(view.changes.length,'registro')+' de '+view.total+'.</p>'+
+    (view.error?'<p class="notice">'+e(view.error)+'</p>':'')+
+    (view.loading?skeleton('Carregando mais registros…',2):view.nextCursor?btn('Ver mais','more-changes','','small'):'')+'</div>';
+  return changeGroupsHtml(view.changes)+footer;
+}
+function changeGroupsHtml(changes){
   // Entradas do mesmo minuto com a mesma ação aparecem juntas; cada registro continua acessível em "Ver detalhes".
-  return groupChanges(S.changes,30).map(g=>{
+  return groupChanges(changes).map(g=>{
     if(g.items.length===1){const c=g.items[0];return '<div class="list-item"><div><h3>'+e(c.entity)+' · '+e(c.action)+'</h3><p>'+date(c.createdAt)+'</p></div>'+btn('Detalhes','change','data-id="'+c.id+'"','small')+'</div>'}
     return '<div class="list-item change-group" data-change-group><div><h3>'+e(changeEntities(g.items))+' · '+e(g.action)+'</h3><p>'+date(g.createdAt)+' · '+plural(g.items.length,'registro')+' no mesmo minuto</p>'+
       '<details class="change-group-details"><summary>Ver detalhes</summary><ul>'+g.items.map(c=>'<li><span>'+e(c.entity)+'</span>'+btn('Detalhes','change','data-id="'+c.id+'"','small')+'</li>').join('')+'</ul></details></div></div>';
@@ -769,7 +798,7 @@ async function handleClick(b){
      S=await request(stateUrl,{credentials:'omit'});
      S.tourProgress=loadDemoTourProgress();
      S.guidedLessonProgress=loadDemoLessonProgress();
-   }else await refresh();
+   }else{await refresh();await ensureTourContent()}
    return tour.handle(...tourCommand);
  }
  if(d.action.startsWith('lesson-'))return lessonAction(b,tutorEnv());
@@ -913,7 +942,8 @@ case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
   const preview=[exportPrivacyNote,'',...reportLines(report)];
   modal('Prévia do portfólio · simulação educacional',`<pre class="text-sm">${e(preview.join('\n'))}</pre>`,true);return;
  }
- case 'change':{const c=S.changes.find(c=>c.id===id);modal(c.entity+' · '+c.action,`<p class="muted tiny">${date(c.createdAt)}</p><h3 class="spaced">Antes</h3><pre class="text-sm">${e(JSON.stringify(c.before,null,2)||'Não informado')}</pre><h3>Depois</h3><pre class="text-sm">${e(JSON.stringify(c.after,null,2)||'Não informado')}</pre>`,true);return}
+ case 'more-changes':await loadMoreChanges();return;
+ case 'change':{const c=await request('/api/changes/'+encodeURIComponent(id));modal(c.entity+' · '+c.action,`<p class="muted tiny">${date(c.createdAt)}</p><h3 class="spaced">Antes</h3><pre class="text-sm">${e(JSON.stringify(c.before,null,2)||'Não informado')}</pre><h3>Depois</h3><pre class="text-sm">${e(JSON.stringify(c.after,null,2)||'Não informado')}</pre>`,true);return}
  case 'scenario':{const r=S.risks.find(r=>r.id===id);modal('Configurar cenário de treinamento',`<form data-form="scenario" data-id="${id}"><p class="notice" style="margin-bottom:20px">Tema sugerido: ${e(r.suggestion||r.name)}. O exercício continuará pendente até a realização das etapas.</p>${field('Tema / nome','name',r.name==='A definir'?'':r.name,'text','','required minlength="3"')}${field('Cenário completo','scenario',r.scenario||'','textarea','Informe os ativos, fatos confirmados, contexto e consequências possíveis. Não preencha as respostas do participante.','required minlength="40" style="min-height:240px"')}<button class="btn primary" type="submit">Salvar cenário</button></form>`);return}
  case 'version':{const v=S.versions.find(v=>v.id===id);modal('Versão histórica '+v.version,`<p class="muted tiny">${date(v.createdAt)} · Registro preservado.</p><pre class="text-sm">${e(JSON.stringify(v.data,null,2))}</pre>`);return}
  case 'review-document':reviewDocument(id);return;
