@@ -25,9 +25,10 @@ async function built(t, config = {}) {
   return { ...site, read, text: file => read(file).toString('utf8') };
 }
 
-test('Empacotamento: um JS compactado e um CSS minificado, ordem dos estilos preservada e scripts clássicos separados', async t => {
+test('Empacotamento: JS compactado (exportação à parte desde o M5a), um CSS minificado, ordem dos estilos preservada e scripts clássicos separados', async t => {
   const site = await built(t);
-  const js = site.text(site.assets['app.js']);
+  // Abertura = app + parte comum; o gerador de arquivos (export-engine) é carregado só ao exportar.
+  const js = site.text(site.assets['app.js']) + site.text(site.assets['comum.js']);
   const css = site.text(site.assets['app.css']);
   const sources = browserModules(new URL('../web/app.js', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
     .reduce((sum, file) => sum + readFileSync(file).length, 0);
@@ -35,7 +36,9 @@ test('Empacotamento: um JS compactado e um CSS minificado, ordem dos estilos pre
   assert.match(js, /function registerServiceWorker\(/, 'Os nomes originais das funções se mantêm no pacote.');
   assert.doesNotMatch(js, /^\s*\/\/ /m, 'Sem comentários de código.');
   assert.match(js, /Projeto educacional simulado/, 'Textos em português preservados (charset utf8, sem \\u escapado).');
-  assert.doesNotMatch(js, /\bimport\s*[{*"']|\bfrom\s*"\.\.?\//, 'Sem import restante: tudo num arquivo só.');
+  const imports = [...js.matchAll(/\b(?:from|import)\s*\(?"(\.\.?\/[^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(imports)].sort(), ['./' + site.assets['comum.js'].slice(7), './' + site.assets['export-engine.js'].slice(7)].sort(),
+    'Só restam as referências entre as partes do pacote.');
   // A ordem dos 18 CSS é a do index.html: o primeiro (styles.css) antes do último (presentation.css).
   assert.ok(css.indexOf('--nav:#10283d') >= 0 && css.indexOf('.presentation-slide-wide') > css.indexOf('--nav:#10283d'));
   assert.ok(css.indexOf('.skeleton-line') > css.indexOf('--nav:#10283d'), 'design.css depois de styles.css.');
@@ -68,7 +71,8 @@ test('PWA: manifesto relativo à subpasta, ícones nos tamanhos certos e service
   assert.ok(sw.includes(JSON.stringify(site.hash)));
   assert.doesNotMatch(sw, /__VERSION__|__PRECACHE__/);
   assert.deepEqual(site.precache.slice(0, 3), ['./', 'manifest.webmanifest', '404.html']);
-  for (const file of Object.values(site.assets)) assert.ok(site.precache.includes(file), file);
+  // Desde o M5a, o gerador de arquivos fica fora: no site público as exportações são os downloads prontos.
+  for (const [name, file] of Object.entries(site.assets)) assert.equal(site.precache.includes(file), name !== 'export-engine.js', file);
   assert.ok(!site.precache.some(file => file.startsWith('downloads/')), 'Downloads ficam fora da instalação (3,4 MB).');
   // Hospedagem: o service worker e o manifesto sempre conferidos com o servidor.
   assert.match(site.text('_headers'), /\/sw\.js\n {2}Cache-Control: no-cache/);

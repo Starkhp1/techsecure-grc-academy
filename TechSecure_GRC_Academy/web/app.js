@@ -2,11 +2,6 @@ import {renderMarkdownSafe} from './rich-text.js';
 import {level,assessment,download,reportLines,reportText} from './exports.js';
 import {exportFilename,exportsByKind,simulationNotice} from './export-data.js';
 import {buildShareableExportData,exportPrivacyNote,shareableCell} from './export-privacy.js';
-import {reportPdfBlob} from './export-pdf.js';
-import {buildReport} from './export-report.js';
-import {excelFilename,workbookBlob} from './export-xlsx.js';
-import {buildWorkbookData} from './export-xlsx-data.js';
-import {policyDocxBlob} from './export-docx.js';
 import {collectExportView,deliverableLinks,downloadLinks,exportButton,exportForm,projectExportButtons,usePublicDownloads} from './export-ui.js';
 import {tutorPanel,tutorHistoryPanel,tutorAction,tutorSubmit} from './tutor.js';
 import {renderLesson,lessonAction,updateLessonProgress} from './lesson.js';
@@ -23,6 +18,7 @@ import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttac
 import {renderRiskRelations} from './risk-relations.js';
 import {installPolicyView,policyComparisonState,policyOrigins,policyVersionContexts,policySectionHref,policySectionState,renderPolicyView,renderStoredPolicyVersion} from './policy-view.js';
 import {renderPolicyDiff} from './policy-diff.js';
+import {renderChangeDiff} from './change-diff.js';
 import {renderAuditForm,renderAuditHistory,renderAuditMetrics,renderAuditProject} from './audit-project.js';
 import {renderNistForm,renderNistMetrics,renderNistProject} from './nist-project.js';
 import {dashboardChartCsv,renderDashboard,renderDashboardActionDay,renderPortfolioProgress,renderProjectCards,todoItems} from './dashboard.js';
@@ -183,6 +179,15 @@ function captureExcelView(){
   const current=readRoute();
   return {hash:location.hash, route:current, selection:collectExportView(root,current)};
 }
+// Geradores de Excel, PDF, DOCX e relatório: carregados no primeiro pedido de exportação, não na abertura.
+let exportEngine=null;
+function loadExportEngine(){
+  exportEngine??=import('./export-engine.js').catch(cause=>{
+    exportEngine=null;console.error('Falha ao carregar a exportação.',cause);
+    const error=new Error('Não foi possível carregar a exportação. Recarregue a página.',{cause});error.name='ExportEngineError';throw error;
+  });
+  return exportEngine;
+}
 let excelWorking=false;
 async function downloadExcel(kind, view){
   if(!Object.hasOwn(exportsByKind,kind))throw new Error('Escolha um projeto disponível.');
@@ -190,8 +195,8 @@ async function downloadExcel(kind, view){
   excelWorking=true;
   document.body.insertAdjacentHTML('beforeend','<div data-excel-progress class="busy-overlay" role="status"><div><span class="spinner" aria-hidden="true"></span>Gerando planilha Excel…</div></div>');
   try{
-    const [latest,reference]=await Promise.all([
-      demoMode?request(stateUrl,{credentials:'omit'}):request('/api/state?history=xlsx'),exportReference()
+    const [{buildWorkbookData,excelFilename,workbookBlob},latest,reference]=await Promise.all([
+      loadExportEngine(),demoMode?request(stateUrl,{credentials:'omit'}):request('/api/state?history=xlsx'),exportReference()
     ]);
     await new Promise(resolve=>setTimeout(resolve,0));
     let selection=view?.selection??{};
@@ -205,6 +210,7 @@ async function downloadExcel(kind, view){
     download(workbookBlob(data,kind),excelFilename(kind,data));
     toast('Planilha Excel gerada.');
   }catch(error){
+    if(error.name==='ExportEngineError')throw error;
     console.error('Falha na geração da planilha Excel.',error);
     throw new Error('Não foi possível gerar a planilha Excel. Verifique a conexão com a Academy e tente novamente.',{cause:error});
   }finally{
@@ -933,6 +939,7 @@ case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
   return;
  }
  case 'editable':{
+  const {buildReport}=await loadExportEngine();
   const report=buildReport(await exportData(),d.kind||'portfolio');
   const text=reportText(report,exportPrivacyNote);
   download(new Blob([text],{type:'text/plain;charset=utf-8'}),`TechSecure_${d.kind||'portfolio'}_Editavel.txt`);return;
@@ -943,12 +950,13 @@ case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
   download(new Blob([JSON.stringify(json,null,2)],{type:'application/json'}),'TechSecure_Dados_GRC.json');return;
  }
  case 'preview-report':{
+  const {buildReport}=await loadExportEngine();
   const report=buildReport(await exportData(),d.kind||'portfolio');
   const preview=[exportPrivacyNote,'',...reportLines(report)];
   modal('Prévia do portfólio · simulação educacional',`<pre class="text-sm">${e(preview.join('\n'))}</pre>`,true);return;
  }
  case 'more-changes':await loadMoreChanges();return;
- case 'change':{const c=await request('/api/changes/'+encodeURIComponent(id));modal(c.entity+' · '+c.action,`<p class="muted tiny">${date(c.createdAt)}</p><h3 class="spaced">Antes</h3><pre class="text-sm">${e(JSON.stringify(c.before,null,2)||'Não informado')}</pre><h3>Depois</h3><pre class="text-sm">${e(JSON.stringify(c.after,null,2)||'Não informado')}</pre>`,true);return}
+ case 'change':{const c=await request('/api/changes/'+encodeURIComponent(id));modal(c.entity+' · '+c.action,`<p class="muted tiny">${date(c.createdAt)}</p>${renderChangeDiff(c)}`,true);return}
  case 'scenario':{const r=S.risks.find(r=>r.id===id);modal('Configurar cenário de treinamento',`<form data-form="scenario" data-id="${id}"><p class="notice" style="margin-bottom:20px">Tema sugerido: ${e(r.suggestion||r.name)}. O exercício continuará pendente até a realização das etapas.</p>${field('Tema / nome','name',r.name==='A definir'?'':r.name,'text','','required minlength="3"')}${field('Cenário completo','scenario',r.scenario||'','textarea','Informe os ativos, fatos confirmados, contexto e consequências possíveis. Não preencha as respostas do participante.','required minlength="40" style="min-height:240px"')}<button class="btn primary" type="submit">Salvar cenário</button></form>`);return}
  case 'version':{const v=S.versions.find(v=>v.id===id);modal('Versão histórica '+v.version,`<p class="muted tiny">${date(v.createdAt)} · Registro preservado.</p><pre class="text-sm">${e(JSON.stringify(v.data,null,2))}</pre>`);return}
  case 'review-document':reviewDocument(id);return;
@@ -1008,8 +1016,11 @@ document.addEventListener('submit',async event=>{const form=event.target;if(!for
     closeModal();
     break;
   }
-  const data=await exportData({selection:current?modalContext?.view:{},scope:current?`Visão atual · ${modalContext?.source??'Tela atual'}`:'Todos os registros'});
-  const file=f.format==='pdf'?reportPdfBlob(data,f.kind):policyDocxBlob(data);
+  const label=button?.textContent;if(button)button.textContent='Preparando…';
+  let engine,data;
+  try{[engine,data]=await Promise.all([loadExportEngine(),exportData({selection:current?modalContext?.view:{},scope:current?`Visão atual · ${modalContext?.source??'Tela atual'}`:'Todos os registros'})])}
+  finally{if(button)button.textContent=label}
+  const file=f.format==='pdf'?engine.reportPdfBlob(data,f.kind):engine.policyDocxBlob(data);
   download(file,exportFilename(f.kind,f.format,data));closeModal();toast('Arquivo gerado.');break;
  }
  case 'study-filters':{

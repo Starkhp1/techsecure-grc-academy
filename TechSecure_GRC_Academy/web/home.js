@@ -69,6 +69,13 @@ function projects(state) {
       <a class="btn small" href="${href}">Abrir projeto</a></article>`).join('')}</div></section>`;
 }
 
+// Subtítulo da Início: o nome e a mesma frase de posicionamento do Portfólio (tagline do site.config.json).
+// Sem frase configurada, fica a descrição genérica, com o nome ao lado.
+export function homeTagline(site = {}) {
+  if (site.tagline) return [site.publicName, site.tagline].filter(Boolean).join(' · ');
+  return 'Governança, riscos e conformidade aplicados a uma empresa fictícia' + (site.publicName ? ' · ' + site.publicName : '');
+}
+
 export function renderHome(state, { site = {} } = {}) {
   const title = site.siteTitle || defaults.siteTitle;
   const lessonMinutes = (state.guidedLesson ?? state.guidedLessonChapters ?? []).reduce((sum, chapter) => sum + (Number(chapter.minutes) || 0), 0);
@@ -85,7 +92,7 @@ export function renderHome(state, { site = {} } = {}) {
   const profiles = [[linkedin, 'LinkedIn'], [github, 'GitHub']].filter(([href]) => href)
     .map(([href, label]) => `<a class="link" href="${escape(href)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`).join('');
   return `<div class="page-head home-head"><div><span class="eyebrow">PORTFÓLIO DE GRC · PROJETOS EDUCACIONAIS SIMULADOS</span>
-    <h1>${escape(title)}</h1><p>Governança, riscos e conformidade aplicados a uma empresa fictícia${site.publicName ? ' · ' + escape(site.publicName) : ''}</p></div></div>
+    <h1>${escape(title)}</h1><p class="home-tagline">${escape(homeTagline(site))}</p></div></div>
     <section class="card home-intro"><div class="card-body"><p class="home-lead">${escape(site.description || defaults.description)}</p>
       <div class="row wrap home-actions">${actions}</div>
       ${profiles ? `<p class="row wrap home-profiles">${profiles}</p>` : ''}</div></section>

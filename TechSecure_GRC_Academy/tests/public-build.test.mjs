@@ -33,7 +33,7 @@ test('Build público gera site estático com caminhos relativos, assets versiona
   // MODERNIZAÇÃO 2.3: um JS e um CSS empacotados, cada arquivo com o hash do próprio conteúdo no nome.
   for (const file of Object.values(site.assets)) assert.match(file,/^assets\/[\w-]+\.[0-9a-f]{10}\.(?:js|css|json|svg|png)$/,file);
   const scripts = readdirSync(path.join(site.outDir,'assets')).filter(file=>/\.(?:m?js|css)$/.test(file)).sort();
-  assert.deepEqual(scripts,['app.js','app.css','theme-init.js','boot-guard.js'].map(name=>site.assets[name].slice(7)).sort());
+  assert.deepEqual(scripts,['app.js','comum.js','export-engine.js','app.css','theme-init.js','boot-guard.js'].map(name=>site.assets[name].slice(7)).sort());
   assert.equal(existsSync(path.join(site.outDir,'web')),false,'Nenhum módulo solto do código-fonte no site.');
   assert.doesNotMatch(site.text(site.assets['app.js']),/node:sqlite|createServer|passwordHash/,'Módulos do servidor ficam fora do pacote.');
 
@@ -41,7 +41,7 @@ test('Build público gera site estático com caminhos relativos, assets versiona
   const links = [...attributeValues(html,'href'),...attributeValues(html,'src')];
   const template = readFileSync(path.join(appRoot,'web','index.html'),'utf8');
   assert.equal((template.match(/<link rel="stylesheet"/g) ?? []).length,18);
-  assert.deepEqual(links.sort(),[site.assets['app.css'],site.assets['favicon.svg'],site.assets['theme-init.js'],site.assets['app.js'],
+  assert.deepEqual(links.sort(),[site.assets['app.css'],site.assets['comum.js'],site.assets['favicon.svg'],site.assets['theme-init.js'],site.assets['app.js'],
     site.assets['boot-guard.js'],site.assets['apple-touch-icon.png'],'manifest.webmanifest'].sort(),'18 CSS viram 1; scripts e ícones com hash.');
   for (const link of links) {
     assert.doesNotMatch(link,/^(?:\/|[a-z]+:)/i,'Caminho relativo: '+link);

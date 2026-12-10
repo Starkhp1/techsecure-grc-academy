@@ -313,6 +313,9 @@ body .pill.teal { background: var(--status-recorded-bg); color: var(--status-rec
 
 /* Registro de alterações agrupado por lote. */
 .change-group-details { margin-top: 8px; font-size: 12px; }
+.change-diff :is(th, td) { vertical-align: top; padding: 10px 12px; line-height: 1.5; }
+.change-diff th[scope="row"] { width: 30%; text-align: left; }
+.change-diff td { white-space: pre-wrap; overflow-wrap: anywhere; }
 .change-group-details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .change-group-details ul { display: grid; gap: 6px; padding: 0; margin: 8px 0 0; list-style: none; }
 .change-group-details li { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 360px; }

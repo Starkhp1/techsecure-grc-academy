@@ -49,7 +49,7 @@ export const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.
  '/risk-palette.js':'risk-palette.js','/risk-matrix.js':'risk-matrix.js','/risk-matrix.css':'risk-matrix.css',
  '/risk-matrix-view.js':'risk-matrix-view.js','/risk-matrix-interactions.js':'risk-matrix-interactions.js',
  '/risk-project.js':'risk-project.js','/risk-project.css':'risk-project.css','/risk-relations.js':'risk-relations.js','/risk-relations.css':'risk-relations.css',
- '/policy-view.js':'policy-view.js','/policy-view.css':'policy-view.css','/policy-diff.js':'policy-diff.js',
+ '/policy-view.js':'policy-view.js','/policy-view.css':'policy-view.css','/policy-diff.js':'policy-diff.js','/change-diff.js':'change-diff.js','/export-engine.js':'export-engine.js',
  '/audit-project.js':'audit-project.js','/audit-project.css':'audit-project.css',
  '/nist-project.js':'nist-project.js','/nist-project.css':'nist-project.css',
  '/dashboard.js':'dashboard.js','/dashboard.css':'dashboard.css',

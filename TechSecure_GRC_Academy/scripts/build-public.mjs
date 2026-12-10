@@ -2,7 +2,7 @@
 // Sem servidor, login nem API: HTML, CSS, JS, o JSON de dados do seed oficial e as exportações prontas.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertPublicSafe, publicDataset, publicTourContent } from '../src/public-dataset.mjs';
 import { localApprovals, readPublicLinks, writePublicLinks } from '../src/public-links.mjs';
@@ -118,6 +118,51 @@ export function hashedName(name, content) {
 // mudariam a cada versão, dificultariam a leitura do código publicado e poderiam formar palavras indesejadas.
 const compactJs = { minifyWhitespace: true, minifySyntax: true, charset: 'utf8', legalComments: 'none' };
 
+// Partes do JS geradas pelo esbuild (MODERNIZAÇÃO M5a: a exportação fica num arquivo carregado só ao exportar).
+// Cada parte recebe o mesmo esquema de nome com hash dos outros arquivos, e as referências entre elas são
+// reescritas: primeiro as partes importadas, depois quem as importa, para o hash refletir o conteúdo final.
+export function scriptParts(outputFiles, metafile) {
+  const esbuildHash = /\.[A-Z2-7]{8}\.js$/;
+  const outputs = new Map(outputFiles.filter(file => file.path.endsWith('.js')).map(file => [basename(file.path), file.text]));
+  const imports = new Map([...outputs].map(([name, text]) =>
+    [name, [...new Set([...text.matchAll(/["']\.\/([\w.-]+\.js)["']/g)].map(match => match[1]).filter(dep => outputs.has(dep)))]]));
+  const logicalNames = new Map();
+  for (const name of outputs.keys()) {
+    // O esbuild chama de "chunk" o código usado tanto pelo app quanto pelas partes carregadas depois.
+    const base = name.replace(esbuildHash, '').replace(/^chunk$/, 'comum');
+    let logical = base + '.js';
+    for (let index = 2; [...logicalNames.values()].includes(logical); index += 1) logical = `${base}-${index}.js`;
+    logicalNames.set(name, logical);
+  }
+  const finalNames = new Map();
+  const parts = [];
+  const visit = (name, trail) => {
+    if (finalNames.has(name)) return;
+    if (trail.includes(name)) throw new Error(`Importação circular entre partes do pacote: ${[...trail, name].join(' → ')}.`);
+    for (const dep of imports.get(name)) visit(dep, [...trail, name]);
+    let text = outputs.get(name);
+    for (const dep of imports.get(name)) text = text.split('./' + dep).join('./' + basename(finalNames.get(dep)));
+    const buffer = Buffer.from(text);
+    finalNames.set(name, hashedName(logicalNames.get(name), buffer));
+    parts.push([logicalNames.get(name), buffer]);
+  };
+  for (const name of outputs.keys()) visit(name, []);
+  // O que o app importa de forma estática (direta ou indiretamente) vai em <link rel="modulepreload">: o navegador
+  // baixa junto com o app, sem esperar ler o app para descobrir a dependência.
+  const outputsByName = new Map(Object.entries(metafile.outputs).map(([path, output]) => [basename(path), output]));
+  const preload = new Set();
+  const walk = name => {
+    for (const item of outputsByName.get(name)?.imports ?? []) {
+      const dep = basename(item.path);
+      if (item.kind !== 'import-statement' || preload.has(logicalNames.get(dep))) continue;
+      preload.add(logicalNames.get(dep));
+      walk(dep);
+    }
+  };
+  walk([...logicalNames].find(([, logical]) => logical === 'app.js')[0]);
+  return { parts, preload: [...preload] };
+}
+
 async function siteAssets(dataset, tourContent, icons) {
   const esbuild = await loadEsbuild();
   const webDir = join(appRoot, 'web');
@@ -125,18 +170,20 @@ async function siteAssets(dataset, tourContent, icons) {
   // O grafo de módulos é conferido antes: nada do servidor entra no pacote do navegador.
   const modules = new Set(browserModules(join(webDir, 'app.js')).map(publicPath));
   const bundle = await esbuild.build({ entryPoints: [join(webDir, 'app.js')], absWorkingDir: appRoot, bundle: true, format: 'esm',
+    splitting: true, outdir: join(appRoot, 'dist-public-js'), entryNames: '[name].[hash]', chunkNames: '[name].[hash]',
     ...compactJs, target: 'es2022', write: false, metafile: true, logLevel: 'silent' });
   for (const input of Object.keys(bundle.metafile.inputs)) {
     const path = input.split(sep).join('/');
     if (!modules.has(path)) throw new Error(`O pacote do navegador incluiu ${path}, fora dos módulos conferidos.`);
   }
+  const scripts = scriptParts(bundle.outputFiles, bundle.metafile);
   const styles = [...template.matchAll(/<link rel="stylesheet" href="\/([^"]+)">/g)].map(([, name]) =>
     name === 'risk-palette.css' ? riskPaletteCss() : readFileSync(join(webDir, name), 'utf8'));
   const css = await esbuild.transform(styles.join('\n'), { loader: 'css', minify: true, charset: 'utf8', legalComments: 'none' });
   const classic = async name => (await esbuild.transform(readFileSync(join(webDir, name), 'utf8'),
     { loader: 'js', ...compactJs })).code;
   const entries = [
-    ['app.js', bundle.outputFiles[0].contents],
+    ...scripts.parts,
     ['app.css', css.code],
     ['theme-init.js', await classic('theme-init.js')],
     ['boot-guard.js', await classic('boot-guard.js')],
@@ -154,7 +201,7 @@ async function siteAssets(dataset, tourContent, icons) {
   }
   const hash = createHash('sha256');
   for (const path of [...files.keys()].sort()) hash.update(path).update('\0');
-  return { template, files, names, hash: hash.digest('hex').slice(0, 12), styles: styles.length };
+  return { template, files, names, preload: scripts.preload, hash: hash.digest('hex').slice(0, 12), styles: styles.length };
 }
 
 // ---------- Páginas ----------
@@ -163,7 +210,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => `&#${char.
 export const publicCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
-function indexHtml(template, { config, names, imageUrl, resume }) {
+function indexHtml(template, { config, names, preload = [], imageUrl, resume }) {
   const meta = (attribute, name, content) => `  <meta ${attribute}="${name}" content="${escapeHtml(content)}">`;
   const head = [
     `<title>${escapeHtml(config.siteTitle)}</title>`,
@@ -199,7 +246,8 @@ function indexHtml(template, { config, names, imageUrl, resume }) {
   let html = template.replace(/<title>[^<]*<\/title>/, () => head);
   // Os 18 CSS viram um; os scripts e o favicon apontam para as versões com hash.
   html = html.replace(/^[ \t]*<link rel="stylesheet" href="\/[^"]+">\r?\n/gm, '');
-  html = html.replace('</head>', () => `  <link rel="stylesheet" href="${names['app.css']}">\n</head>`);
+  const modulePreload = preload.map(name => `  <link rel="modulepreload" href="${names[name]}">\n`).join('');
+  html = html.replace('</head>', () => `  <link rel="stylesheet" href="${names['app.css']}">\n${modulePreload}</head>`);
   html = html.replace(/(\s(?:href|src))="\/([^"]+)"/g, (_, attribute, path) => {
     if (!names[path]) throw new Error(`O index.html usa /${path}, que não tem versão empacotada.`);
     return `${attribute}="${names[path]}"`;
@@ -422,9 +470,10 @@ export async function buildPublic({ outDir = join(appRoot, 'dist-public'), confi
   const dataset = assertPublicSafe(publicDataset({ downloads: downloads.manifest }));
   const tourContent = assertPublicSafe(publicTourContent());
   const icons = await appIcons({ mode: ogMode, updateFallback, warnings });
-  const { template, files: assets, names, hash } = await siteAssets(dataset, tourContent, icons);
-  // Guardado pelo service worker na instalação: o site inteiro, menos os downloads (3,4 MB, guardados ao baixar).
-  const precache = ['./', 'manifest.webmanifest', '404.html', ...assets.keys()];
+  const { template, files: assets, names, preload, hash } = await siteAssets(dataset, tourContent, icons);
+  // Guardado pelo service worker na instalação: o site inteiro, menos os downloads (3,4 MB, guardados ao baixar) e o
+  // gerador de arquivos: no site público as exportações são links para os downloads prontos, e o gerador não é usado.
+  const precache = ['./', 'manifest.webmanifest', '404.html', ...[...assets.keys()].filter(path => path !== names['export-engine.js'])];
   const imageUrl = config.siteUrl ? config.siteUrl + 'og-image.png' : 'og-image.png';
   const preview = await ogImage(config, { mode: ogMode, updateFallback, warnings });
 
@@ -433,7 +482,7 @@ export async function buildPublic({ outDir = join(appRoot, 'dist-public'), confi
     ...[...assets].map(([path, content]) => ({ path, content })),
     ...downloads.files,
     ...(resume ? [resume] : []),
-    { path: 'index.html', content: indexHtml(template, { config, names, imageUrl, resume: resume?.path }) },
+    { path: 'index.html', content: indexHtml(template, { config, names, preload, imageUrl, resume: resume?.path }) },
     { path: '404.html', content: notFoundHtml({ config, favicon: names['favicon.svg'] }) },
     { path: 'manifest.webmanifest', content: webManifest(config, names) },
     { path: 'sw.js', content: await serviceWorker(hash, precache) },

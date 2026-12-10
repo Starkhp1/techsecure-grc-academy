@@ -244,8 +244,11 @@ test('No navegador: Histórico com "Ver mais" sem repetir lotes, "Detalhes" lido
   assert.ok(when.some(text => /30 registros no mesmo minuto/.test(text)));
   // "Detalhes": antes/depois lido do servidor ao abrir.
   await page.locator('[data-change-log] [data-action="change"]').first().click();
-  await page.locator('#modal-root').getByText('Antes').waitFor();
-  assert.match(await page.locator('#modal-root').innerText(), /"probability": 4/);
+  await page.locator('#modal-root .change-diff').waitFor();
+  // Desde o M5a, comparação legível em vez do JSON cru.
+  const details = await page.locator('#modal-root').innerText();
+  assert.match(details, /Probabilidade\s+\d\s+4/);
+  assert.doesNotMatch(details, /[{}]|"probability"/);
   assert.ok(requests.some(item => /^\/api\/changes\/[A-Za-z0-9-]+$/.test(item)));
   await page.keyboard.press('Escape');
   // Tour e Aula guiada: o conteúdo é pedido uma vez, na primeira abertura.
