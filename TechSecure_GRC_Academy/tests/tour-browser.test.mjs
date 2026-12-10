@@ -70,6 +70,18 @@ test('Chromium percorre o tour no desktop e celular com foco, movimento reduzido
               assert.match(await dialog.locator('.tour-message').textContent(),/P4 × I5 = 20 · Crítico/);
             }
             if (step.id==='risks-simulation') {
+              // A condição é verificada a cada 50 ms, e não a cada quadro de animação: numa máquina sem placa de vídeo e com
+              // vários navegadores abertos (GitHub Actions) os quadros podem atrasar. Se o tempo acabar, a mensagem traz a
+              // geometria (célula, anel, balão, lado e rolagem) para mostrar em que estado o tour ficou.
+              const geometry = (p,i)=>page.evaluate(([p,i])=>{
+                const rect = node=>{ if (!node) return null; const {x,y,width,height} = node.getBoundingClientRect(); return [x,y,width,height].map(Math.round); };
+                const bubble = document.querySelector('.tour-dialog');
+                return JSON.stringify({cell:rect(document.querySelector('[data-matrix-cell][data-p="'+p+'"][data-i="'+i+'"]')),
+                  ring:rect(document.querySelector('.tour-spotlight-visible')),bubble:rect(bubble),side:bubble?.dataset.side,
+                  scrollY:Math.round(scrollY),viewport:[innerWidth,innerHeight],
+                  values:[...document.querySelectorAll('[data-tour-risk-probability],[data-tour-risk-impact]')].map(select=>select.value),
+                  result:document.querySelector('[data-tour-result]')?.textContent});
+              },[p,i]);
               const pointsTo = (p,i)=>page.waitForFunction(([p,i])=>{
                 const cell = document.querySelector('[data-matrix-cell][data-p="'+p+'"][data-i="'+i+'"]');
                 const spotlight = document.querySelector('.tour-spotlight-visible');
@@ -80,7 +92,9 @@ test('Chromium percorre o tour no desktop e celular com foco, movimento reduzido
                 return Math.abs(ring.x-target.x)<2 && Math.abs(ring.y-target.y)<2 &&
                   Math.abs(ring.width-target.width)<2 && Math.abs(ring.height-target.height)<2 &&
                   (ring.right<=bubble.left || ring.left>=bubble.right || ring.bottom<=bubble.top || ring.top>=bubble.bottom);
-              },[p,i]);
+              },[p,i],{polling:50,timeout:30000}).catch(async error=>{
+                assert.fail(`${width}px: o destaque não chegou à célula P${p} × I${i}. ${await geometry(p,i)} (${error.message.split('\n')[0]})`);
+              });
               await pointsTo(4,5);
               await dialog.locator('[data-tour-risk-probability]').selectOption('2');
               await dialog.locator('[data-tour-risk-impact]').selectOption('3');

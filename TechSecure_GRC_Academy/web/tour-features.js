@@ -79,7 +79,8 @@ function riskCell({ state, anchor, content, signal, setMessage, copy }) {
   });
 }
 
-function simulator(content, signal, copy, draw, withControls) {
+// afterDraw roda depois de o resultado estar na tela: o reposicionamento do tour mede o balão já com o texto final.
+function simulator(content, signal, copy, draw, withControls, afterDraw) {
   const panel = append(content, 'section', 'tour-simulator');
   if (copy.label) append(panel, 'strong', 'tour-simulation-title', copy.label);
   append(panel, 'strong', 'tour-simulation-tag', copy.simulation ?? 'Simulação — sem gravação');
@@ -88,7 +89,7 @@ function simulator(content, signal, copy, draw, withControls) {
   const result = append(panel, 'output', 'tour-sim-result');
   result.setAttribute('data-tour-result', '');
   result.setAttribute('aria-live', 'polite');
-  const update = () => { result.textContent = draw(input); };
+  const update = () => { result.textContent = draw(input); afterDraw?.(); };
   tools.addEventListener('input', update, { signal });
   button(panel, copy.restore ?? 'Restaurar valores reais', signal, () => {
     for (const control of input) control.value = control.defaultValue ?? control.dataset.original;
@@ -99,11 +100,12 @@ function simulator(content, signal, copy, draw, withControls) {
 
 function riskSimulator({ state, anchor, content, signal, copy, setAnchor }) {
   const { probability, impact } = riskRecord(state) ?? {};
+  let pointed = anchor;
   const draw = ([p, i]) => {
     const probability = Number(p.value), impact = Number(i.value);
     const result = tourRiskScenario(state, probability, impact);
     const target = result.score == null ? null : anchor?.querySelector(`[data-matrix-cell][data-p="${probability}"][data-i="${impact}"]`);
-    setAnchor(target ?? anchor);
+    pointed = target ?? anchor;
     const formula = copy.formula ?? 'Nível = Probabilidade × Impacto';
     const calculation = result.score == null ? (copy.unassessed ?? 'Não avaliado')
       : p.value + ' × ' + i.value + ' = ' + result.score + ' · ' + result.label;
@@ -121,7 +123,7 @@ function riskSimulator({ state, anchor, content, signal, copy, setAnchor }) {
       select.dataset.original = riskScale.includes(baseline) ? String(baseline) : '';
       select.value = select.dataset.original;
       return select;
-    }));
+    }), () => setAnchor(pointed));
 }
 
 function policyScroll({ anchor, content, signal, setMessage, setAnchor, copy }) {
