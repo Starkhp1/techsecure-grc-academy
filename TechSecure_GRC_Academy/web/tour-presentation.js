@@ -121,12 +121,16 @@ export function mountTourPresentation({root,host,view,state,handle,focus}) {
     dialog.style.setProperty('--tour-arrow-y',px(clamp(centerY-panel.top,18,panel.height-18)));
   }
 
+  // Depois de trocar o ponto destacado, a reposição do quadro seguinte também alinha a rolagem: se o balão mudar de
+  // tamanho nesse meio-tempo (texto, quebra de linha), o ponto volta a ficar visível em vez de ficar coberto pelo balão.
+  // Vale uma vez só, para não puxar de volta uma rolagem feita depois pela pessoa.
+  let realign = false;
   function requestPosition() {
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(()=>position());
+    frame = requestAnimationFrame(()=>{ const align = realign; realign = false; position(align); });
   }
   function setAnchor(element) {
-    if (element && root.contains(element)) { anchor = element; position(true); }
+    if (element && root.contains(element)) { anchor = element; position(true); realign = true; requestPosition(); }
   }
 
   host.addEventListener('click',event=>{
