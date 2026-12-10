@@ -93,6 +93,9 @@ export function saveTourProgress(store,owner,{route,stepId,completed}) {
   const row = store.one("SELECT json_extract(data,'$.project') AS project FROM tour_steps WHERE id=?",stepId);
   check(row && (route==='full' || row.project===route || (route==='quick' && quickTourSteps.has(stepId))),
     'Passo indisponível neste percurso do tour.');
+  // O Tour rápido não guarda ponto de retomada: a tabela só aceita os percursos completos (e mudar essa regra
+  // exigiria recriá-la). O pedido válido é aceito sem gravar, e o progresso salvo do tour completo é preservado.
+  if (route==='quick') return { tourProgress:readTourProgress(store,owner), ignored:true };
   store.run(`INSERT INTO tour_progress (owner_id,route,step_id,completed) VALUES (?,?,?,?)
     ON CONFLICT(owner_id) DO UPDATE SET route=excluded.route,step_id=excluded.step_id,completed=excluded.completed
     WHERE route<>excluded.route OR step_id<>excluded.step_id OR completed<>excluded.completed`,owner,route,stepId,Number(completed));

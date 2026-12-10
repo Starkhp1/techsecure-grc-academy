@@ -150,3 +150,28 @@ test('O progresso autentica a conta, valida etapas e grava apenas o estado do to
     assert.deepEqual({...row,completed:Boolean(row.completed)},last);
   } finally { reopened.close(); }
 });
+
+test('Tour rápido: o progresso "quick" é aceito sem gravar, sem erro no servidor, e não apaga a retomada do tour completo',async t=>{
+  const { app, headers } = fixture(t);
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  t.after(() => { console.error = original; });
+  const count = () => app.store.one('SELECT count(*) AS n FROM tour_progress').n;
+  // Sem progresso salvo: o Tour rápido responde 200 e nada é gravado.
+  const quick = await saved(app,headers,{ route:'quick',stepId:'dashboard-posture',completed:false });
+  assert.equal(quick.status,200);
+  assert.deepEqual(await quick.json(),{ tourProgress:null,ignored:true });
+  assert.equal(count(),0);
+  // Com o tour completo em andamento: o Tour rápido (inclusive concluído) não sobrescreve o ponto de retomada.
+  const full = { route:'full',stepId:'risks-colors',completed:false };
+  assert.equal((await saved(app,headers,full)).status,200);
+  const finished = await saved(app,headers,{ route:'quick',stepId:'portfolio-files',completed:true });
+  assert.equal(finished.status,200);
+  assert.deepEqual((await finished.json()).tourProgress,full);
+  assert.deepEqual((await state(app,headers)).tourProgress,full);
+  assert.equal(count(),1);
+  // A validação continua: passo fora do Tour rápido é recusado antes de qualquer gravação.
+  assert.equal((await saved(app,headers,{ route:'quick',stepId:'risks-colors',completed:false })).status,400);
+  assert.deepEqual(errors.filter(line => /Erro interno/.test(line)),[]);
+});
