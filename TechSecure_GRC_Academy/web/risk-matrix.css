@@ -77,7 +77,12 @@
 .rm-y-axis { grid-area: 1 / 2; display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: var(--rm-gap); }
 .rm-x-axis { grid-area: 2 / 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--rm-gap); }
 .rm-axis-label { display: grid; align-content: center; gap: .12rem; padding: 2px; min-width: 0; color: var(--muted); font-size: clamp(var(--fs-xs), 2.1cqi, var(--fs-sm)); line-height: 1.1; border-radius: 4px; text-align: center; }
-.rm-axis-name { hyphens: auto; overflow-wrap: anywhere; }
+/* Nomes das escalas: quebram só entre palavras ("Quase certa"), nunca no meio da palavra, e a matriz estreita já usa
+   --fs-xs pelo clamp acima. No eixo do impacto, a palavra única ("Insignificante") também usa o respiro do rótulo e
+   metade do espaço até a coluna vizinha, centralizada na própria coluna. Se nem assim couber, a hifenização do pt-BR
+   (lang da página) quebra na sílaba. O texto não é cortado nem trocado. */
+.rm-axis-name { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.rm-x-axis .rm-axis-name { margin-inline: calc(-2px - var(--rm-gap) / 2); }
 .rm-axis-label strong { color: var(--ink); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .rm-axis-label.matrix-axis-active { color: var(--ink); background: var(--soft); outline: 1px solid var(--accent); }
 .rm-scale-key { display: none; }

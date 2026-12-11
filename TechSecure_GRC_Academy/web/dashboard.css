@@ -26,7 +26,14 @@
 @media (max-width: 900px) {
   .dashboard-todo-list > li { flex-direction: column; align-items: flex-start; }
 }
-.dashboard-chart .card-head { flex-wrap: wrap; gap: 6px 12px; }
+/* Título e "Baixar dados" na mesma linha: o título longo quebra no próprio espaço e o botão fica à direita,
+   centralizado na primeira linha do título, como nos cartões de título curto (altura do botão: 36 px; 40 px no celular). */
+.dashboard-chart .card-head { flex-wrap: nowrap; align-items: flex-start; gap: 12px; --chart-action-height: 36px; }
+.dashboard-chart .card-head:has(> .btn) > h2 { margin-block-start: max(0px, calc((var(--chart-action-height) - 1lh) / 2)); }
+.dashboard-chart .card-head > .btn { flex: none; }
+@media (max-width: 700px) {
+  .dashboard-chart .card-head { --chart-action-height: 40px; }
+}
 .dashboard-chart-context { margin-bottom: 10px; font-size: var(--fs-sm); }
 .dashboard-action-statuses { display: flex; gap: 8px 0; flex-wrap: wrap; margin: 0 0 12px; }
 .dashboard-action-statuses > div { flex: 1 1 100px; border-inline-start: 2px solid var(--line); padding-inline: 8px; }

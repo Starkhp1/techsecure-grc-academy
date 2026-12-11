@@ -18,9 +18,12 @@ Redesenho visual. Muda só a apresentação (CSS, marcação e textos da interfa
 ### Corrigido
 - **Matriz com movimento reduzido:** a dica da célula ficava por um quadro sobre a célula e recebia o clique. A dica não tem mais transição.
 - **Filtro de criticidade no modo residual:** passa a comparar com o nível residual, que é a cor da célula residual. Antes, o link "Residual planejado · Moderado" abria uma lista vazia.
+- **"Baixar dados" no Dashboard:** em "Situação dos planos de tratamento", "Resultados da auditoria" e "Não conformidades por categoria", o botão descia para uma linha abaixo do título. Agora fica à direita, na altura da primeira linha, e o título longo quebra no próprio espaço.
+- **Nomes das escalas da matriz:** "Insignificante" quebrava no meio da palavra na matriz estreita (a 1024 px e na demonstração). Os nomes passam a quebrar só entre palavras. No eixo do impacto, a palavra usa também o espaço entre as colunas e, se ainda não couber, a hifenização do pt-BR quebra na sílaba.
 
 ### Testes
 - Novos testes: o cartão "Antes e depois do tratamento" (inerente 1/9/0/0, residual planejado 0/2/8/0 e ressalva) e a ausência dele sem residual; selo, abas e 5 indicadores do Projeto 1 com os recortes certos; barra de filtros aberta com `?process=`; nenhum texto abaixo de 11 px no Dashboard e na matriz; dica da matriz sem cobrir células, com o mesmo critério geométrico dos testes do tour.
+- Ajuste visual: "Baixar dados" na linha do título e à direita nos cartões do Dashboard, a 1024 e 1440 px; "Insignificante" sem quebra no meio da palavra no Projeto 1 e no Dashboard, no modo Privado e na demonstração, a 1024 e 390 px.
 
 ## 2.1.0 · 2026-12-10
 

@@ -1,6 +1,7 @@
 // REDESIGN V4 · testes do redesenho visual (V1 a V3): cartão "Antes e depois do tratamento" no Dashboard,
 // identidade do Projeto 1 (faixa, selo, abas e indicadores que abrem os recortes), barra de filtros aberta quando o
 // endereço traz filtro, fonte mínima de 11 px e dica da matriz fora da grade.
+// Ajuste visual: "Baixar dados" na linha do título dos cartões do Dashboard e "Insignificante" sem quebra no meio da palavra.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -354,6 +355,113 @@ test('No navegador: a dica da célula fica fora da grade, não cobre nenhuma cé
       await page.waitForFunction(() => document.querySelector('#interaction-info-popover')?.hidden === true)
         .catch(() => assert.fail(`${where}: Esc não fechou a dica.`));
       if (!mobile) await page.mouse.move(2, 2);
+    }
+    assert.deepEqual(errors, [], `${width}px: erros de página`);
+    await context.close();
+  }
+});
+
+// Topo dos cartões do Dashboard: o centro do botão no centro da primeira linha do título, começando no topo dela ou
+// acima (como nos cartões de título curto), encostado na borda direita e sem cobrir o título.
+function chartHeads() {
+  const round = value => Math.round(value * 10) / 10;
+  return [...document.querySelectorAll('[data-dashboard-chart]')].filter(card => card.checkVisibility()).flatMap(card => {
+    const head = card.querySelector('.card-head'), title = head.querySelector('h2'), button = head.querySelector('.btn');
+    if (!button) return [];
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const first = range.getClientRects()[0], box = button.getBoundingClientRect(), headBox = head.getBoundingClientRect();
+    return [{ id: card.dataset.dashboardChart, title: title.textContent.trim(),
+      center: round((box.top + box.bottom) / 2 - (first.top + first.bottom) / 2), top: round(box.top - first.top),
+      right: round(headBox.right - Number.parseFloat(getComputedStyle(head).paddingRight) - box.right),
+      clear: box.left >= title.getBoundingClientRect().right }];
+  });
+}
+
+test('No navegador: no Dashboard, "Baixar dados" fica no topo do título e à direita, inclusive em "Situação dos planos de tratamento" (1024 e 1440 px)', {
+  skip: browserSkip, timeout: 120000,
+}, async t => {
+  const { url, open } = await browserApp(t);
+  for (const [width, height] of [[1440, 900], [1024, 768]]) {
+    const { context, page, errors } = await open({ width, height });
+    await page.goto(url + '/#/dashboard');
+    await page.getByRole('heading', { name: 'Dashboard geral', exact: true }).waitFor();
+    const heads = [];
+    for (const [section, card] of [['riscos', 'Planos_de_tratamento'], ['auditoria', 'NCs_por_categoria'], ['nist', 'Radar_NIST']]) {
+      await goTo(page, '#/dashboard?secao=' + section, 'Dashboard geral');
+      await page.locator(`[data-dashboard-chart="${card}"]`).waitFor();
+      heads.push(...await page.evaluate(chartHeads));
+    }
+    assert.equal(heads.find(head => head.id === 'Planos_de_tratamento')?.title, 'Situação dos planos de tratamento', `${width}px: cartão dos planos com "Baixar dados".`);
+    for (const head of heads) {
+      assert.ok(Math.abs(head.center) <= 2 && head.top <= 1 && Math.abs(head.right) <= 1 && head.clear,
+        `${width}px ${head.id}: "Baixar dados" fora da linha do título ou da borda direita ${JSON.stringify(head)}.`);
+    }
+    assert.deepEqual(errors, [], `${width}px: erros de página`);
+    await context.close();
+  }
+});
+
+// "Insignificante" visível na matriz (nome do eixo do impacto; no celular, a legenda da escala): a palavra numa linha
+// só e sem corte por contêiner com overflow. No eixo, ela cabe na caixa do nome sem a trilha do rótulo crescer além
+// da coluna, ou seja, sem depender de hifenização (o Chromium dos testes não tem os dicionários de hifenização).
+function insignificante() {
+  const found = [];
+  for (const node of document.querySelectorAll('[data-risk-matrix] :is(.rm-axis-name, .rm-scale-key li)')) {
+    const text = node.firstChild;
+    if (!node.checkVisibility() || text?.nodeType !== Node.TEXT_NODE) continue;
+    const start = text.textContent.indexOf('Insignificante');
+    if (start < 0) continue;
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + 'Insignificante'.length);
+    const word = range.getBoundingClientRect();
+    const clippedBy = [];
+    for (let element = node.parentElement; element; element = element.parentElement) {
+      if (getComputedStyle(element).overflowX === 'visible') continue;
+      const box = element.getBoundingClientRect();
+      if (word.left < box.left - .5 || word.right > box.right + .5) clippedBy.push(element.className || element.tagName);
+    }
+    const result = { where: node.matches('.rm-axis-name') ? 'eixo' : 'legenda', text: node.textContent.trim(),
+      lines: new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size, clippedBy };
+    if (result.where === 'eixo') {
+      const label = node.closest('.rm-axis-label'), style = getComputedStyle(label);
+      const content = label.getBoundingClientRect().width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+      result.track = Number.parseFloat(style.gridTemplateColumns);
+      result.trackWithinColumn = result.track <= content + .5;
+      result.fits = node.getBoundingClientRect().width >= word.width - .5;
+    }
+    found.push(result);
+  }
+  return found;
+}
+
+test('No navegador: "Insignificante" no eixo do impacto não quebra no meio da palavra, no Projeto 1 e no Dashboard, no modo Privado e na demonstração (1024 e 390 px)', {
+  skip: browserSkip, timeout: 120000,
+}, async t => {
+  const { url, open } = await browserApp(t);
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    const { context, page, errors } = await open({ width, height });
+    for (const [mode, base] of [['Privado', url + '/'], ['demonstração', url + '/demo']]) {
+      for (const [hash, heading, scope] of [['#/matriz', 'Matriz de riscos corporativos', '#p1-matriz'],
+        ['#/dashboard?secao=riscos', 'Dashboard geral', '[data-dashboard-chart="Matriz_de_riscos"]']]) {
+        const where = `${width}px ${mode} ${hash}`;
+        await page.goto(base + hash);
+        await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+        await page.locator(`${scope} [data-risk-matrix]`).waitFor();
+        const words = await page.evaluate(insignificante);
+        assert.ok(words.length > 0, `${where}: "Insignificante" visível na matriz.`);
+        for (const word of words) {
+          assert.equal(word.where, width < 600 ? 'legenda' : 'eixo', `${where}: onde a escala aparece.`);
+          assert.equal(word.text, 'Insignificante', `${where}: o rótulo não é trocado.`);
+          assert.equal(word.lines, 1, `${where}: "Insignificante" quebrou no meio da palavra ${JSON.stringify(word)}.`);
+          assert.deepEqual(word.clippedBy, [], `${where}: "Insignificante" cortado.`);
+          if (word.where === 'eixo') {
+            assert.ok(Number.isFinite(word.track) && word.trackWithinColumn && word.fits,
+              `${where}: "Insignificante" não cabe na coluna sem hifenizar ${JSON.stringify(word)}.`);
+          }
+        }
+      }
     }
     assert.deepEqual(errors, [], `${width}px: erros de página`);
     await context.close();
