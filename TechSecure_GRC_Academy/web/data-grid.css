@@ -41,7 +41,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   font-family: inherit;
-  font-size: .85rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.2;
   color: var(--ink);
@@ -104,7 +104,7 @@
 
 .data-grid__columns input { inline-size: 1rem; block-size: 1rem; margin: 0; padding: 0; accent-color: var(--accent); }
 
-.data-grid__notice { color: var(--muted); font-size: .875rem; }
+.data-grid__notice { color: var(--muted); font-size: var(--fs-sm); }
 .data-grid__notice:empty { display: none; }
 .data-grid__notice--error { color: var(--status-danger-text, var(--red, #ba3f53)); }
 
@@ -122,7 +122,7 @@
   border-collapse: separate;
   border-spacing: 0;
   color: var(--ink);
-  font-size: .875rem;
+  font-size: var(--fs-md);
 }
 
 .data-grid__table :is(th, td) {
@@ -166,7 +166,7 @@
 .data-grid__filter-row :is(input, select) { inline-size: 100%; min-inline-size: 4rem; }
 .data-grid__table tbody tr:not(.data-grid__group):hover { background: var(--soft); }
 .data-grid__table .data-grid__group th, .data-grid__table tfoot { background: var(--soft); }
-.data-grid__table tfoot td { color: var(--muted); font-size: .825rem; border-block-end: 0; }
+.data-grid__table tfoot td { color: var(--muted); font-size: var(--fs-sm); border-block-end: 0; }
 .data-grid__table .data-grid__empty { text-align: center; color: var(--muted); padding-block: 1.35rem; }
 .data-grid__empty .btn { margin-top: 8px; }
 .data-grid__table tr:last-child > td:only-child:empty { border-block-end: 0; }
@@ -177,7 +177,7 @@
 .data-grid__editor { display: grid; grid-template-columns: max-content; gap: .35rem; }
 .data-grid__editor > input { inline-size: 9.25rem; }
 .data-grid__editor > select { inline-size: 12.5rem; }
-.data-grid__footer { justify-content: space-between; color: var(--muted); font-size: .825rem; }
+.data-grid__footer { justify-content: space-between; color: var(--muted); font-size: var(--fs-sm); }
 .data-grid__pager { justify-content: flex-end; }
 
 @media (max-width: 768px) {
@@ -191,7 +191,7 @@
 /* Cabeçalho com mais contraste em todas as tabelas. */
 .data-grid__table thead th {
   color: var(--ink);
-  font-size: .78rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
   background: #e7eff3;
   border-block-end: 2px solid var(--line);

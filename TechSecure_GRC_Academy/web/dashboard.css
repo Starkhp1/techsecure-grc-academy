@@ -9,13 +9,13 @@
 .dashboard-todo-list > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 9px; border-bottom: 1px solid var(--line); }
 .dashboard-todo-list > li:last-child { border-bottom: 0; }
 .dashboard-todo-list > li > div { min-width: 0; }
-.dashboard-todo-list p { margin: 2px 0 0; font-size: 13px; }
+.dashboard-todo-list p { margin: 2px 0 0; font-size: var(--fs-md); }
 .dashboard-todo-list .btn { flex: none; }
 .dashboard-posture .card-head { padding-block: 14px; }
 .dashboard-posture-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr)); }
 .dashboard-posture-grid > div { padding: 14px 18px; min-width: 0; }
 .dashboard-posture-grid > div + div { border-inline-start: 1px solid var(--line); }
-.dashboard-posture h3 { font-size: 13px; margin: 0 0 7px; }
+.dashboard-posture h3 { font-size: var(--fs-md); margin: 0 0 7px; }
 .dashboard-posture ol, .dashboard-activity { padding: 0; margin: 0; list-style: none; }
 .dashboard-posture li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; padding-block: 5px; }
 .dashboard-posture li a { display: flex; align-items: baseline; gap: 7px; }
@@ -30,17 +30,17 @@
   .risk-matrix-layout { grid-template-columns: minmax(0, 1fr); }
 }
 .dashboard-chart .card-head { flex-wrap: wrap; gap: 6px 12px; }
-.dashboard-chart-context { margin-bottom: 10px; font-size: 12px; }
+.dashboard-chart-context { margin-bottom: 10px; font-size: var(--fs-sm); }
 .dashboard-action-statuses { display: flex; gap: 8px 0; flex-wrap: wrap; margin: 0 0 12px; }
 .dashboard-action-statuses > div { flex: 1 1 100px; border-inline-start: 2px solid var(--line); padding-inline: 8px; }
-.dashboard-action-statuses dt { font-size: 11px; color: var(--muted); }
+.dashboard-action-statuses dt { font-size: var(--fs-xs); color: var(--muted); }
 .dashboard-action-statuses dd { margin: 1px 0 0; font-weight: 650; }
 .dashboard-count-bar > .dashboard-count-label, .dashboard-evolution-row > .dashboard-count-label {
   display: grid; grid-template-columns: minmax(118px, .85fr) minmax(32px, 1fr) 26px;
   flex: 1; min-width: 0; align-items: center; gap: 7px; min-height: 34px; padding: 6px 7px; text-align: start;
 }
 .dashboard-evolution-row > .dashboard-count-label { grid-template-columns: 87px minmax(28px, 1fr) 26px; }
-.dashboard-evolution-row time { font-size: 12px; font-variant-numeric: tabular-nums; }
+.dashboard-evolution-row time { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .dashboard-evolution button:not(.grc-chart-info) {
   background: transparent; border: 0; border-radius: var(--radius-sm, 7px); color: var(--ink); cursor: pointer;
 }
@@ -66,7 +66,7 @@
 .project-card-heading .eyebrow { margin-block-end: 3px; }
 .project-card-link::after { content: ''; position: absolute; inset: 0; }
 .project-card .info-tip-trigger { position: relative; z-index: 1; text-align: start; }
-.project-indicators { display: grid; gap: 7px; margin: 0; font-size: .8rem; }
+.project-indicators { display: grid; gap: 7px; margin: 0; font-size: var(--fs-xs); }
 .project-indicators > div {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 5px 12px;
   border-top: 1px solid var(--line); padding-block-start: 8px;
@@ -82,10 +82,10 @@
 }
 .project-action-breakdown strong { color: var(--ink); }
 .sidebar-portfolio {
-  display: grid; justify-items: start; gap: 4px; font-size: .75rem;
+  display: grid; justify-items: start; gap: 4px; font-size: var(--fs-xs);
   color: #b4cbd9; line-height: 1.45;
 }
-.sidebar-portfolio button { font-size: .82rem; font-weight: 700; }
+.sidebar-portfolio button { font-size: var(--fs-xs); font-weight: 700; }
 .sidebar-portfolio strong { color: #e5f3f9; font-weight: 650; }
 @media (max-width: 1080px) {
   .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -100,9 +100,9 @@
 /* Fase 4 · 4E · evolução semanal dos indicadores (MELHORIAS 4.3). */
 .dashboard-weekly { display: grid; gap: 8px; }
 .dashboard-weekly-row { display: grid; grid-template-columns: minmax(130px, auto) minmax(120px, 1fr); gap: 4px 12px; align-items: center; }
-.dashboard-weekly-week { font-size: 12px; font-weight: 600; }
+.dashboard-weekly-week { font-size: var(--fs-sm); font-weight: 600; }
 .dashboard-weekly-row .grc-chart-meter { height: 12px; width: 100%; }
-.dashboard-weekly-facts { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+.dashboard-weekly-facts { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-xs); }
 .weekly-level-critical { fill: var(--risk-critical-solid); }
 .weekly-level-high { fill: var(--risk-high-solid); }
 .weekly-level-moderate { fill: var(--risk-moderate-solid); }
@@ -116,39 +116,33 @@
 .dashboard-kpi.kpi-tone-high { box-shadow: inset 4px 0 0 var(--risk-high-solid); }
 .dashboard-kpi.kpi-tone-moderate { box-shadow: inset 4px 0 0 var(--risk-moderate-solid); }
 .dashboard-kpi.kpi-tone-low { box-shadow: inset 4px 0 0 var(--risk-low-solid); }
-.dashboard-kpi h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
-.dashboard-kpi .kpi-value { font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.5px; color: var(--ink); justify-self: start; }
+.dashboard-kpi h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
+.dashboard-kpi .kpi-value { font-size: var(--fs-kpi); line-height: 1.1; font-weight: 700; letter-spacing: -.5px; color: var(--ink); justify-self: start; }
 .dashboard-kpi .pill { justify-self: start; }
-.dashboard-kpi .kpi-detail { margin: 0; font-size: 12px; line-height: 1.45; }
-.kpi-trend { font-size: 11px; color: var(--muted); }
+.dashboard-kpi .kpi-detail { margin: 0; font-size: var(--fs-sm); line-height: 1.45; }
+.kpi-trend { font-size: var(--fs-xs); color: var(--muted); }
 .kpi-trend-good { color: var(--accent); }
 .kpi-trend-bad { color: var(--red); }
 .dashboard-rule-tip { flex: none; }
 .dashboard-todo-list > li.dashboard-todo-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; justify-content: stretch; align-items: center; gap: 10px; padding-block: 7px; }
 .dashboard-todo-icon { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .dashboard-todo-count { font-size: 15px; min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
-.dashboard-todo-label { font-size: 13px; line-height: 1.4; min-width: 0; }
-.dashboard-todo-ids { color: var(--muted); font-size: 12px; }
+.dashboard-todo-label { font-size: var(--fs-md); line-height: 1.4; min-width: 0; }
+.dashboard-todo-ids { color: var(--muted); font-size: var(--fs-sm); }
 .dashboard-todo-urgent .dashboard-todo-icon { background: var(--red); }
 .dashboard-todo-urgent .dashboard-todo-count, .dashboard-todo-urgent .dashboard-todo-label > :not(.dashboard-todo-ids) { color: var(--red); }
 .dashboard-todo-urgent .dashboard-todo-label { color: var(--red); font-weight: 600; }
 .dashboard-sections { display: grid; gap: 14px; }
-.tab-list { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.tab { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
-.tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.theme-dark .tab[aria-selected="true"] { color: #10283d; }
 .tab-panel:focus { outline: none; }
 @media (max-width: 1180px) { .dashboard-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-kpi:nth-child(3) { border-inline-start: 0; } .dashboard-kpi:nth-child(n + 3) { border-top: 1px solid var(--line); } }
 @media (max-width: 700px) {
   .dashboard-kpi { padding: 10px 12px; }
   .dashboard-kpi .kpi-value { font-size: 22px; }
-  .dashboard-kpi .kpi-detail { font-size: 11px; }
+  .dashboard-kpi .kpi-detail { font-size: var(--fs-xs); }
   /* No celular, o botão vira uma seta na mesma linha; o nome completo fica no aria-label. */
   .dashboard-todo-cta > span { display: none; }
   .dashboard-todo-cta::after { content: '→'; font-size: 15px; line-height: 1; }
   .dashboard-todo-cta { padding: 6px 10px; }
-  .tab-list { flex-wrap: nowrap; overflow-x: auto; }
-  .tab { flex: none; padding: 7px 12px; font-size: 12px; }
 }
 
 /* Aba Riscos: a matriz à esquerda; criticidade e planos de tratamento empilhados à direita. */

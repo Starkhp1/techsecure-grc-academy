@@ -13,7 +13,7 @@
 .risk-history-list, .risk-evidence-list { list-style: none; margin: 0; padding: 0; }
 .risk-history-entry { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .risk-history-entry > summary { cursor: pointer; font-weight: 600; }
-.risk-history-entry time { display: inline-block; margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.risk-history-entry time { display: inline-block; margin-left: 8px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
 .risk-history-entry .table-wrap { margin-top: 8px; }
 .risk-history-entry :is(td, th) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .risk-history-entry > p, .risk-history-list + button { margin-top: 12px; }
@@ -31,7 +31,7 @@
 }
 
 /* Fase 4 · critério de aceitação e sistemas críticos */
-.risk-methodology > h3 { margin: 16px 0 6px; font-size: 1rem; }
+.risk-methodology > h3 { margin: 16px 0 6px; font-size: var(--fs-base); }
 .risk-methodology .table-wrap { margin-top: 8px; }
 .risk-acceptance th[scope="row"] { white-space: nowrap; }
 .risk-acceptance td:nth-child(2) { white-space: nowrap; }

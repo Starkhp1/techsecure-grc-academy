@@ -10,7 +10,7 @@
 
 .risk-relations-group h3 {
   color: var(--muted);
-  font-size: .84rem;
+  font-size: var(--fs-sm);
   margin: 0 0 6px;
 }
 
@@ -36,7 +36,7 @@
 
 .risk-relation .business-id {
   color: var(--accent);
-  font-size: .82em;
+  font-size: max(var(--fs-xs), .82em);
   font-weight: 700;
 }
 
@@ -46,9 +46,9 @@
 }
 /* Fase 4 · ações relacionadas (MELHORIAS 3.4): a mesma ação em mais de um projeto, sem sincronizar status. */
 .related-actions .card-body { display: grid; gap: 12px; }
-.related-actions-group h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.related-actions-group h3 { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--muted); }
 .related-actions-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .related-actions-group li { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.related-action { display: grid; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.45; }
+.related-action { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); line-height: 1.45; }
 .related-action-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 .related-actions-warning { margin: 0; }

@@ -1,19 +1,19 @@
 .nist-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 .nist-charts > .card { min-width: 0; }
 .grc-radar-govern { fill: none; stroke: var(--accent); stroke-opacity: .7; stroke-width: 1.4; stroke-dasharray: 5 4; }
-.grc-radar-govern-caption { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+.grc-radar-govern-caption { text-align: center; color: var(--muted); font-size: var(--fs-md); margin: 0 0 10px; }
 .nist-practices .card-body { display: grid; gap: 10px; }
 .nist-scale summary { cursor: pointer; color: var(--accent); width: fit-content; }
 .nist-scale ul { display: flex; flex-wrap: wrap; gap: 5px 18px; padding: 6px 0 0; margin: 0; list-style: none; }
 .nist-scale-guided ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); gap: 5px; }
-.nist-scale-guided li { padding: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); font-size: .82rem; }
+.nist-scale-guided li { padding: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); font-size: var(--fs-xs); }
 .nist-scale-guided .notice { margin-block: 8px 0; }
 .nist-filters { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
 .nist-filters .field { margin: 0; min-width: min(100%, 160px); }
 .nist-stack { display: grid; gap: 14px; }
 .nist-facts { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); margin: 0; }
 .nist-facts > div { border-block-start: 1px solid var(--line); padding-top: 8px; }
-.nist-facts dt { color: var(--muted); font-size: 12px; font-weight: 700; }
+.nist-facts dt { color: var(--muted); font-size: var(--fs-sm); font-weight: 700; }
 .nist-facts dd { margin: 3px 0 0; }
 .nist-copy, .nist-facts dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .nist-relations { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
@@ -23,7 +23,7 @@
 .nist-relation-list .pill { margin-top: 3px; }
 .nist-timeline { min-width: 760px; }
 .nist-timeline th[scope="row"] { border-bottom: 1px solid var(--line); background: transparent; text-transform: none; font-size: inherit; letter-spacing: normal; text-align: left; }
-.nist-timeline th[scope="row"] .sub { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: normal; }
+.nist-timeline th[scope="row"] .sub { display: block; margin-top: 4px; color: var(--muted); font-size: var(--fs-sm); font-weight: normal; }
 .nist-timeline tbody tr:last-child > * { border-bottom: 0; }
 .nist-timeline th:last-child, .nist-timeline td:last-child { width: 34%; min-width: 210px; }
 .nist-timeline-scale { display: flex; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; }

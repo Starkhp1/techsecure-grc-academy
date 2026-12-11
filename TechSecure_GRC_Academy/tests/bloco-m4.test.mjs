@@ -40,8 +40,10 @@ test('Empacotamento: JS compactado (exportação à parte desde o M5a), um CSS m
   assert.deepEqual([...new Set(imports)].sort(), ['./' + site.assets['comum.js'].slice(7), './' + site.assets['export-engine.js'].slice(7)].sort(),
     'Só restam as referências entre as partes do pacote.');
   // A ordem dos 18 CSS é a do index.html: o primeiro (styles.css) antes do último (presentation.css).
-  assert.ok(css.indexOf('--nav:#10283d') >= 0 && css.indexOf('.presentation-slide-wide') > css.indexOf('--nav:#10283d'));
-  assert.ok(css.indexOf('.skeleton-line') > css.indexOf('--nav:#10283d'), 'design.css depois de styles.css.');
+  // Marcador do styles.css: a largura da barra lateral (os tokens de cor ficam no design.css desde o REDESIGN V1).
+  const first = css.indexOf('.sidebar{width:248px');
+  assert.ok(first >= 0 && css.indexOf('.presentation-slide-wide') > first);
+  assert.ok(css.indexOf('.skeleton-line') > first, 'design.css depois de styles.css.');
   assert.match(css, /\.rm-cell|--rm-/, 'Paleta de risco gerada entra no CSS.');
   // theme-init roda antes de tudo e boot-guard observa o módulo: continuam scripts clássicos, minificados.
   assert.match(site.text(site.assets['theme-init.js']), /techsecure-theme/);

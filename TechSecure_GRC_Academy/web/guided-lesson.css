@@ -1,4 +1,4 @@
-.tour-chooser .tour-body > h3 { margin-block: .8rem .45rem; font-size: .92rem; }
+.tour-chooser .tour-body > h3 { margin-block: .8rem .45rem; font-size: var(--fs-md); }
 .lesson-chooser { display: grid; gap: .45rem; margin-block: .7rem .2rem; padding-block-start: .65rem; border-block-start: 1px solid var(--line); }
 .lesson-chooser summary { cursor: pointer; color: var(--accent); font-weight: 650; }
 .lesson-chapter-list { padding-inline-start: 1.6rem; }
@@ -11,16 +11,16 @@
   max-block-size: min(44rem, calc(100dvh - 28px));
 }
 .info-tip.guided-lesson-dialog.guided-lesson-expanded.tour-mobile { max-block-size: min(60dvh, calc(100dvh - 28px)); }
-.lesson-index { display: grid; gap: .2rem; font-size: .77rem; color: var(--muted); }
-.lesson-index select, .lesson-index input { min-width: 0; min-height: 30px; width: 100%; font-size: .81rem; }
+.lesson-index { display: grid; gap: .2rem; font-size: var(--fs-xs); color: var(--muted); }
+.lesson-index select, .lesson-index input { min-width: 0; min-height: 30px; width: 100%; font-size: var(--fs-xs); }
 .lesson-brief { font-weight: 650; }
 .lesson-vocabulary, .lesson-search-results { margin: .45rem 0; padding: 0; list-style: none; }
 .lesson-vocabulary li + li { margin-block-start: .3rem; }
-.lesson-vocabulary li span { font-size: .8rem; }
-.info-tip-trigger.lesson-term { display: inline-block; border-radius: 1rem; border: 1px solid var(--line); padding: .12rem .45rem; font-size: .78rem; color: var(--accent); background: var(--bg); }
+.lesson-vocabulary li span { font-size: var(--fs-xs); }
+.info-tip-trigger.lesson-term { display: inline-block; border-radius: 1rem; border: 1px solid var(--line); padding: .12rem .45rem; font-size: var(--fs-xs); color: var(--accent); background: var(--bg); }
 .lesson-reading { margin-block-start: .75rem; border-block-start: 1px solid var(--line); padding: .6rem .5rem .1rem; }
 .lesson-reading section + section { margin-block-start: .75rem; }
-.lesson-reading h3, .guided-lesson-dialog .tour-body h3 { margin: 0 0 .25rem; font-size: .94rem; line-height: 1.25; }
+.lesson-reading h3, .guided-lesson-dialog .tour-body h3 { margin: 0 0 .25rem; font-size: var(--fs-md); line-height: 1.25; }
 .lesson-reading p + p { margin-block-start: .45rem; }
 .lesson-reading:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
 .guided-lesson-dialog .tour-body ul:not(.lesson-vocabulary,.lesson-search-results) { padding-inline-start: 1.3rem; }

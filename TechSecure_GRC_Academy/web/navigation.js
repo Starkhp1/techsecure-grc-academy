@@ -3,10 +3,10 @@ const groups = [
     ['Início','inicio','home'], ['Dashboard Geral','dashboard','grid'], ['Minha Jornada','journey','book'],
   ]],
   ['PROJETOS PRÁTICOS', [
-    ['Projeto 1 — Matriz de Riscos','matriz','risk'],
-    ['Projeto 2 — Política de Segurança da Informação','policy','file'],
-    ['Projeto 3 — Auditoria ISO 27001','audit','clipboard'],
-    ['Projeto 4 — NIST CSF 2.0','nist','target'],
+    ['Projeto 1 — Matriz de Riscos','matriz','risk',1],
+    ['Projeto 2 — Política de Segurança da Informação','policy','file',2],
+    ['Projeto 3 — Auditoria ISO 27001','audit','clipboard',3],
+    ['Projeto 4 — NIST CSF 2.0','nist','target',4],
   ]],
   ['GESTÃO E RESULTADOS', [
     ['Planos de Tratamento','plans','clipboard'],
@@ -42,8 +42,9 @@ export function renderSidebarMenu(state, route, icon, guided = false) {
       (!guided || !['journey','estudos','entrevistas'].includes(path)));
     const title = guided && group === 'ESTUDO E PORTFÓLIO' ? 'PORTFÓLIO' : group;
     return `<div class="nav-label">${title}</div>
-    ${entries.map(([label, path, image]) => `<a class="nav-item${path === active ? ' active' : ''}" href="#/${path}"
-    aria-label="${label}${path === 'audit?view=constatacoes' ? countLabel : ''}" title="${label}${path === 'audit?view=constatacoes' ? countLabel : ''}"${path === active ? ' aria-current="page"' : ''}>${icon(image)}<span>${label}${
+    ${entries.map(([label, path, image, project]) => `<a class="nav-item${path === active ? ' active' : ''}" href="#/${path}"${project ? ` data-project="${project}"` : ''}
+    aria-label="${label}${path === 'audit?view=constatacoes' ? countLabel : ''}" title="${label}${path === 'audit?view=constatacoes' ? countLabel : ''}"${path === active ? ' aria-current="page"' : ''}>${project
+      ? `<span class="nav-project-badge" aria-hidden="true">P${project}</span>` : icon(image)}<span>${label}${
       path === 'audit?view=constatacoes' && nonconforming ? `<small class="sidebar-menu-count" aria-hidden="true">${nonconforming}</small>` : ''}</span></a>`).join('')}`;
   }).join('')}</nav>`;
 }

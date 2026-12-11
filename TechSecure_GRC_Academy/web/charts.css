@@ -19,10 +19,10 @@
 
 .grc-chart-heading, .grc-chart-note {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 550;
 }
-.grc-chart-empty-action { display: inline-block; margin-block-start: 6px; font-size: 12px; }
+.grc-chart-empty-action { display: inline-block; margin-block-start: 6px; font-size: var(--fs-sm); }
 
 .grc-nist-code, .grc-chart-number {
   font-family: var(--mono, monospace);
@@ -49,7 +49,7 @@
   border: 1px solid currentColor;
   border-radius: 50%;
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   line-height: 1;
   font-weight: 700;
 }
@@ -73,7 +73,7 @@
   align-items: center;
   gap: 6px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   min-height: 26px;
   padding: 2px 4px;
 }
@@ -130,7 +130,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .grc-chart-meter {
@@ -143,12 +143,12 @@
 
 .grc-chart-meter .grc-chart-track { fill: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
 .grc-chart-meter .grc-chart-fill { fill: var(--grc-mark); }
-.grc-chart-number { text-align: end; font-size: 11px; }
+.grc-chart-number { text-align: end; font-size: var(--fs-xs); }
 
 .grc-series-legend { margin: 0 0 7px; }
 .grc-series-legend label { cursor: pointer; white-space: nowrap; }
 .grc-series-legend input { flex: none; inline-size: 1rem; block-size: 1rem; margin: 0; padding: 0; accent-color: var(--accent); }
-.grc-chart-scale { align-self: center; margin-inline-start: auto; color: var(--muted); font-size: 10px; }
+.grc-chart-scale { align-self: center; margin-inline-start: auto; color: var(--muted); font-size: var(--fs-xs); }
 .grc-nist-chart:has([data-grc-series="current"]:not(:checked)) .grc-series-current,
 .grc-nist-chart:has([data-grc-series="target"]:not(:checked)) .grc-series-target {
   visibility: hidden;
@@ -168,9 +168,10 @@
   stroke-width: 1.2;
 }
 
+/* Em unidades do SVG: o radar encolhe no celular (até cerca de 86% a 360 px), e 13 unidades ainda ficam acima de 11 px na tela. */
 .grc-radar-grid text {
   fill: var(--muted);
-  font: 11px var(--mono, monospace);
+  font: var(--fs-md) var(--mono, monospace);
 }
 
 .grc-radar g[class^="grc-series-"] > polygon {
@@ -202,13 +203,13 @@
 }
 
 .grc-radar-functions a {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .grc-nist-code {
   min-width: 20px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-xs);
 }
 
 .grc-nist-bar-link {
@@ -227,7 +228,7 @@
   align-items: center;
 }
 
-.grc-nist-bars .grc-chart-number { font-size: 10px; }
+.grc-nist-bars .grc-chart-number { font-size: var(--fs-xs); }
 
 .grc-chart-alternative {
   margin-top: 12px;
@@ -239,7 +240,7 @@
   color: var(--accent);
   border-radius: 4px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 650;
 }
 
@@ -249,7 +250,7 @@
   overflow: auto;
 }
 
-.grc-chart-table-scroll table { font-size: 11px; }
+.grc-chart-table-scroll table { font-size: var(--fs-md); }
 .grc-chart-table-scroll :is(th, td) { padding: 7px 8px; }
 .grc-chart-table-scroll caption { text-align: start; color: var(--muted); padding-bottom: 6px; }
 .grc-chart-table-scroll a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }

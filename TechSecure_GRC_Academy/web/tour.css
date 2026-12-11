@@ -43,13 +43,13 @@
 .tour-description { display: grid; gap: .45rem; line-height: 1.35; }
 .tour-description dt { font-weight: 700; }
 .tour-description dd { margin: 0; }
-.tour-progress-label { display: flex; justify-content: space-between; gap: .5rem; color: var(--muted); font-size: .78rem; }
+.tour-progress-label { display: flex; justify-content: space-between; gap: .5rem; color: var(--muted); font-size: var(--fs-xs); }
 .tour-progress progress { display: block; width: 100%; height: .45rem; margin-block: .35rem; accent-color: var(--accent); }
 .tour-intro-meta { font-weight: 700; color: var(--accent); }
 .tour-more { margin-block: .45rem; }
 .tour-more summary { cursor: pointer; font-weight: 700; padding-block: .15rem; }
 .tour-message:empty, .tour-dialog [data-tour-feature]:empty { display: none; }
-.tour-message { font-size: .82rem; line-height: 1.35; margin-top: .45rem; font-weight: 650; }
+.tour-message { font-size: var(--fs-xs); line-height: 1.35; margin-top: .45rem; font-weight: 650; }
 .tour-controls { display: flex; flex-wrap: wrap; gap: .35rem; padding-block-start: .55rem; border-block-start: 1px solid var(--line); }
 .tour-controls .btn { min-block-size: 34px; }
 .tour-dialog :focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
@@ -70,7 +70,7 @@
   cursor: pointer;
 }
 .tour-choice:hover { border-color: var(--accent); }
-.tour-choice span { font-size: .8rem; color: var(--muted); }
+.tour-choice span { font-size: var(--fs-xs); color: var(--muted); }
 .tour-pointer {
   display: none;
   position: absolute;
