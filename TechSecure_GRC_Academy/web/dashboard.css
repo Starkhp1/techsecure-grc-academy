@@ -22,12 +22,9 @@
 .dashboard-posture .business-id { flex: none; }
 .dashboard-posture-link { display: inline-block; font-weight: 700; margin-bottom: 3px; overflow-wrap: anywhere; }
 .dashboard-panels > .card { min-width: 0; }
-.risk-matrix-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
-.risk-matrix-layout > .card { min-width: 0; }
 .matrix-selection-table { min-width: 0; }
 @media (max-width: 900px) {
   .dashboard-todo-list > li { flex-direction: column; align-items: flex-start; }
-  .risk-matrix-layout { grid-template-columns: minmax(0, 1fr); }
 }
 .dashboard-chart .card-head { flex-wrap: wrap; gap: 6px 12px; }
 .dashboard-chart-context { margin-bottom: 10px; font-size: var(--fs-sm); }
@@ -125,11 +122,14 @@
 .kpi-trend-bad { color: var(--red); }
 .dashboard-rule-tip { flex: none; }
 .dashboard-todo-list > li.dashboard-todo-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; justify-content: stretch; align-items: center; gap: 10px; padding-block: 7px; }
-.dashboard-todo-icon { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.dashboard-todo-count { font-size: 15px; min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
+.dashboard-todo-count {
+  box-sizing: border-box; min-inline-size: 2.4em; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--bg); color: var(--ink); font-size: var(--fs-md); font-weight: 700; line-height: 1.5; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .dashboard-todo-label { font-size: var(--fs-md); line-height: 1.4; min-width: 0; }
 .dashboard-todo-ids { color: var(--muted); font-size: var(--fs-sm); }
-.dashboard-todo-urgent .dashboard-todo-icon { background: var(--red); }
+.dashboard-todo-urgent .dashboard-todo-count { border-color: currentColor; }
 .dashboard-todo-urgent .dashboard-todo-count, .dashboard-todo-urgent .dashboard-todo-label > :not(.dashboard-todo-ids) { color: var(--red); }
 .dashboard-todo-urgent .dashboard-todo-label { color: var(--red); font-weight: 600; }
 .dashboard-sections { display: grid; gap: 14px; }
@@ -137,7 +137,7 @@
 @media (max-width: 1180px) { .dashboard-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-kpi:nth-child(3) { border-inline-start: 0; } .dashboard-kpi:nth-child(n + 3) { border-top: 1px solid var(--line); } }
 @media (max-width: 700px) {
   .dashboard-kpi { padding: 10px 12px; }
-  .dashboard-kpi .kpi-value { font-size: 22px; }
+  .dashboard-kpi .kpi-value { font-size: var(--fs-xl); }
   .dashboard-kpi .kpi-detail { font-size: var(--fs-xs); }
   /* No celular, o botão vira uma seta na mesma linha; o nome completo fica no aria-label. */
   .dashboard-todo-cta > span { display: none; }
@@ -145,8 +145,91 @@
   .dashboard-todo-cta { padding: 6px 10px; }
 }
 
-/* Aba Riscos: a matriz à esquerda; criticidade e planos de tratamento empilhados à direita. */
-@media (min-width: 1181px) {
-  .dashboard-risk-panel { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
-  .dashboard-risk-panel > :first-child { grid-row: span 2; }
+/* REDESIGN V2 · Dashboard ------------------------------------------------------------------------------------- */
+
+/* Postura: rótulo acima, número em --fs-kpi e detalhe abaixo. As linhas são compartilhadas (subgrid), então os
+   números das quatro colunas ficam na mesma linha de base mesmo quando um rótulo quebra em duas linhas. */
+.dashboard-kpi-strip { grid-auto-rows: auto; }
+.dashboard-kpi { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: stretch; }
+.dashboard-kpi .kpi-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.dashboard-kpi .kpi-details { display: grid; gap: 4px; align-content: start; min-width: 0; font-size: var(--fs-sm); }
+.dashboard-kpi .kpi-details > p { margin: 0; }
+
+/* O que fazer agora: até 3 pendências à vista; as demais abrem na própria página. */
+.dashboard-todo-more { border-top: 1px solid var(--line); }
+.dashboard-todo-more > summary {
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 36px; padding-block: 6px; cursor: pointer;
+  color: var(--accent); font-size: var(--fs-md); font-weight: 650; list-style: none;
+}
+.dashboard-todo-more > summary::-webkit-details-marker { display: none; }
+.dashboard-todo-more > summary::before { content: '▸'; font-size: var(--fs-sm); }
+.dashboard-todo-more[open] > summary::before { content: '▾'; }
+.dashboard-todo-more > summary:hover { text-decoration: underline; }
+.dashboard-todo-more > .dashboard-todo-list { border-top: 1px solid var(--line); }
+
+/* Abas do Dashboard: controle segmentado fixo no topo da área de conteúdo durante a rolagem.
+   Durante o tour, a barra volta ao fluxo normal para nunca cobrir o elemento destacado. */
+.dashboard-tabs-bar { position: sticky; inset-block-start: 0; z-index: 6; padding-block: 8px; background: var(--bg); }
+body.tour-presenting .dashboard-tabs-bar { position: static; }
+.dashboard-sections [data-tab-panel], .dashboard-sections .card, .dashboard-sections [data-tour-target] { scroll-margin-block-start: 64px; }
+
+/* Mini-indicadores no topo de cada aba: os mesmos números, links e dicas, com o número em --fs-lg. */
+.dashboard-tab-head .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.dashboard-tab-head .stats .stat {
+  flex: 1 1 200px; max-inline-size: 320px; min-block-size: 0; padding: 10px 14px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "value label" "value detail";
+  align-items: center; gap: 2px 12px;
+}
+.dashboard-tab-head .stats .stat .stat-label { grid-area: label; min-block-size: 0; }
+.dashboard-tab-head .stats .stat-value { grid-area: value; font-size: var(--fs-lg); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
+.dashboard-tab-head .stats .stat-detail { grid-area: detail; }
+
+/* Antes e depois do tratamento: duas barras empilhadas com a mesma escala (total de riscos). */
+.dashboard-effect-caveat {
+  margin: 0 0 14px; padding: 8px 12px; border-inline-start: 3px solid var(--accent); border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--soft); color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
+}
+.dashboard-effect-bars { display: grid; gap: 14px; margin-block-end: 10px; }
+.dashboard-effect-row {
+  display: grid; grid-template-columns: 140px minmax(0, 1fr); grid-template-areas: "name bar" ". legend"; align-items: center; gap: 4px 12px;
+}
+.dashboard-effect-name { grid-area: name; font-size: var(--fs-md); font-weight: 650; }
+.dashboard-effect-bar {
+  grid-area: bar; display: flex; gap: 2px; min-block-size: 34px; padding: 2px;
+  border: 1px solid var(--muted); border-radius: var(--radius-control); background: var(--surface);
+}
+.dashboard-effect-legend { grid-area: legend; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.dashboard-effect-segment {
+  flex: 1 1 0; min-inline-size: 2.75rem; display: flex; align-items: center; justify-content: center; border-radius: 5px;
+  font-size: var(--fs-sm); font-weight: 700; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.dashboard-effect-segment:hover { text-decoration: underline; }
+.dashboard-effect-critical { background: var(--risk-critical-solid); color: var(--risk-critical-ink); }
+.dashboard-effect-high { background: var(--risk-high-solid); color: var(--risk-high-ink); }
+.dashboard-effect-moderate { background: var(--risk-moderate-solid); color: var(--risk-moderate-ink); }
+.dashboard-effect-low { background: var(--risk-low-solid); color: var(--risk-low-ink); }
+/* Terceira cor, neutra e hachurada: risco sem avaliação residual (ou sem nível inerente). */
+.dashboard-effect-neutral {
+  background: repeating-linear-gradient(135deg, var(--bg) 0 6px, var(--surface) 6px 12px); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Grade de 3 colunas: na aba Riscos a matriz ocupa duas e a terceira empilha criticidade e planos. */
+.dashboard-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.dashboard-grid3-flat { align-items: stretch; }
+.dashboard-span2 { grid-column: span 2; }
+.dashboard-column { display: grid; gap: 16px; align-content: start; min-width: 0; }
+@media (max-width: 1180px) {
+  .dashboard-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-column { display: contents; }
+  .dashboard-grid3-flat > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* Uma coluna quando a área de conteúdo fica abaixo de ~640 px: até 700 px sem a barra lateral e, entre 701 e 900 px,
+   com a barra lateral de 215 px ainda aberta (duas colunas ali teriam ~240 px e as barras de contagem se sobreporiam). */
+@media (max-width: 900px) {
+  .dashboard-grid3 { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-span2 { grid-column: auto; }
+}
+@media (max-width: 700px) {
+  .dashboard-tab-head .stats .stat { flex-basis: 140px; max-inline-size: none; grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "value" "detail"; }
+  .dashboard-effect-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "bar" "legend"; }
 }

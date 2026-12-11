@@ -266,7 +266,7 @@ function matrixContent(){
 function chartContent(type){
   const riskOptions={risks:S.risks,criteria:S.settings.criteria,tipAttrs:infoTipAttributes,riskHref:riskSelectionHref};
   if(type==='matrix')return matrixContent();
-  if(type==='distribution')return renderRiskDistribution({...riskOptions,selectedLevel:route.query.get('level')});
+  if(type==='distribution')return renderRiskDistribution({...riskOptions,selectedLevel:matrixMode(route.query)==='residual'?null:route.query.get('level')});
   if(type==='audit-metrics')return auditMetricsMarkup();
   if(type==='nist-metrics')return renderNistMetrics(S.phase1?.metrics.nist,S);
   if(type==='plan-metrics')return planMetricsMarkup();
@@ -332,7 +332,7 @@ function riskSelectionHref({probability,impact,level:severity}={}){
 }
 function risks(){
   const query=route.query;
-  const filters=[['p','Probabilidade'],['i','Impacto'],['level','Criticidade'],['q','Busca'],['owner','Responsável'],['status','Exercício'],
+  const filters=[['p','Probabilidade'],['i','Impacto'],['level',matrixMode(query)==='residual'?'Criticidade residual':'Criticidade'],['q','Busca'],['owner','Responsável'],['status','Exercício'],
     ['process','Processo'],['planStatus','Situação do plano'],['strategy','Estratégia']]
     .filter(([key])=>query.get(key)).map(([key,label])=>`${label} ${query.get(key)}`);
   const pending=S.risks.filter(risk=>assessment(risk,S.settings.criteria).score===null).length;

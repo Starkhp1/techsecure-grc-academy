@@ -44,3 +44,12 @@ test('URLs da matriz preservam filtro rápido e retornam da ficha ao recorte',()
   assert.equal(matrixReturnHref(next),next);
   assert.equal(matrixReturnHref('https://example.invalid/risks'),'#/matriz');
 });
+
+// REDESIGN V2: os links do cartão "Antes e depois do tratamento" abrem a matriz residual filtrada pelo nível residual.
+test('No modo residual, o filtro de criticidade usa o nível da avaliação residual; nos demais, o inerente',()=>{
+  assert.deepEqual(ids(gridRows(state,'riscos',params('level=Crítico'))),['R-02','R-11']);
+  assert.deepEqual(ids(gridRows(state,'riscos',params('mode=compare&level=Crítico'))),['R-02','R-11']);
+  assert.deepEqual(ids(gridRows(state,'riscos',params('mode=residual&level=Moderado'))),['R-02']);
+  assert.deepEqual(ids(gridRows(state,'riscos',params('mode=residual&level=Crítico'))),[]);
+  assert.deepEqual(ids(matrixRiskRows(state,params('mode=residual&level=Moderado'),{select:false})),['R-02']);
+});

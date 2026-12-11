@@ -1,4 +1,4 @@
-import { auditCategories } from '../src/grc-calculations.mjs';
+import { auditCategories, riskAssessment, riskLevel } from '../src/grc-calculations.mjs';
 import { renderActionEvolution, renderCountBars, renderWeeklyIndicators } from './charts.js';
 import { gridFilterHref, rowsToCsv } from './data-grid.js';
 import { infoTipAttributes, infoTipButton } from './interactions.js';
@@ -81,10 +81,71 @@ export function renderProjectCards(state, icon, presentation = false, focus = 'a
 const ruleTip = (label, short) => `<button type="button" class="grc-chart-info dashboard-rule-tip" aria-label="${escape(`Regra: ${label}`)}"
   aria-expanded="false" aria-controls="interaction-info-popover" data-infotip-button ${infoTipAttributes({ title: label, short })}><span aria-hidden="true">i</span></button>`;
 
-function chartCard(id, title, html, description = '') {
-  return `<section class="card dashboard-chart" data-dashboard-chart="${id}"${id === 'Matriz_de_riscos' ? ' data-tour-target="dashboard-matrix"' : ''}><div class="card-head"><h2>${title}</h2>
+// Faixa de mini-indicadores no topo de cada aba: os mesmos números, links e dicas, em formato compacto.
+const tabHead = html => html ? `<div class="dashboard-tab-head">${html}</div>` : '';
+
+function chartCard(id, title, html, description = '', extra = '') {
+  return `<section class="card dashboard-chart${extra ? ` ${extra}` : ''}" data-dashboard-chart="${id}"${id === 'Matriz_de_riscos' ? ' data-tour-target="dashboard-matrix"' : ''}><div class="card-head"><h2>${title}</h2>
     ${id!=='Matriz_de_riscos' && html.includes('<table>') ? '<button type="button" class="btn small" data-action="download-dashboard-chart">Baixar dados</button>' : ''}
     </div><div class="card-body">${description ? `<p class="dashboard-chart-context muted">${description}</p>` : ''}${html}</div></section>`;
+}
+
+// Antes e depois do tratamento (REDESIGN V2): o inerente pelo nível registrado e o residual planejado pela última
+// avaliação manual, a mesma posição da matriz residual. Só leitura: nada é recalculado nem gravado.
+// Sem nenhuma avaliação residual registrada, o cartão não aparece (null).
+const effectBands = [['critical', 'Crítico', 'Críticos'], ['high', 'Alto', 'Altos'], ['moderate', 'Moderado', 'Moderados'], ['low', 'Baixo', 'Baixos']];
+export function treatmentEffect(state) {
+  const risks = state.risks ?? [];
+  if (!risks.some(risk => riskMatrixPosition(risk, 'residual'))) return null;
+  const criteria = state.settings?.criteria;
+  const inherent = {}, residual = {};
+  const add = (counts, key) => { counts[key] = (counts[key] ?? 0) + 1; };
+  for (const risk of risks) {
+    add(inherent, riskAssessment(risk, criteria).key);
+    const position = riskMatrixPosition(risk, 'residual');
+    add(residual, position ? riskLevel(position.probability, position.impact, criteria).key : 'missing');
+  }
+  const openPlans = (state.plans ?? []).some(plan => plan.status !== 'Concluído');
+  return { total: risks.length, inherent, residual, openPlans };
+}
+
+const effectQuery = params => '#/matriz?' + new URLSearchParams(params);
+function effectBar(kind, label, counts, total) {
+  const residual = kind === 'residual';
+  const neutral = residual ? ['missing', 'Sem residual registrado', 'Sem residual registrado'] : ['unknown', 'Não avaliado', 'Não avaliados'];
+  const rows = [...effectBands, neutral].filter(([key]) => counts[key]).map(([key, singular, pluralForm]) => {
+    const count = counts[key];
+    const level = key === 'missing' ? null : singular;
+    const target = key === 'missing' ? effectQuery({ mode: 'residual', missing: '1' })
+      : effectQuery(residual ? { mode: 'residual', level } : { level });
+    return { key, count, name: singular, text: plural(count, singular, pluralForm), target };
+  });
+  const segments = rows.map(({ key, count, name, target }) => {
+    const tone = ['missing', 'unknown'].includes(key) ? 'neutral' : key;
+    const mark = { critical: '◉', high: '◆', moderate: '▲', low: '●' }[key] ?? '○';
+    return `<a class="dashboard-effect-segment dashboard-effect-${tone}" href="${escape(target)}" style="flex-grow:${count}"
+      data-effect-segment="${kind}:${key}" aria-label="${escape(`${label} · ${name}: ${count} de ${plural(total, 'risco')}`)}"><span aria-hidden="true">${mark} ${count}</span></a>`;
+  }).join('');
+  return { rows, html: `<div class="dashboard-effect-row" data-effect-bar="${kind}">
+    <span class="dashboard-effect-name">${escape(label)}</span><div class="dashboard-effect-bar">${segments}</div>
+    <p class="dashboard-effect-legend">${rows.map(row => escape(row.text)).join(' · ')}</p></div>` };
+}
+
+function effectCard(effect) {
+  const before = effectBar('inherent', 'Inerente', effect.inherent, effect.total);
+  const after = effectBar('residual', 'Residual planejado', effect.residual, effect.total);
+  // O rótulo de ressalva é obrigatório enquanto houver plano em aberto: o residual ainda é uma expectativa.
+  const caveat = effect.openPlans ? 'Residual planejado: esperado após os controles dos planos, ainda pendentes.'
+    : 'Residual registrado após a conclusão dos planos de tratamento.';
+  const table = `<details class="grc-chart-alternative"><summary>Ver dados em tabela</summary><div class="grc-chart-table-scroll"><table>
+    <caption>Riscos por nível antes e depois do tratamento</caption><thead><tr><th scope="col">Nível</th><th scope="col">Inerente</th><th scope="col">Residual planejado</th></tr></thead>
+    <tbody>${[...effectBands, ['unknown', 'Não avaliado'], ['missing', 'Sem residual registrado']]
+      .filter(([key]) => effect.inherent[key] || effect.residual[key] || !['unknown', 'missing'].includes(key))
+      .map(([key, label]) => `<tr><th scope="row">${label}</th><td>${effect.inherent[key] ?? 0}</td><td>${effect.residual[key] ?? 0}</td></tr>`).join('')}</tbody>
+    </table></div></details>`;
+  return chartCard('Antes_e_depois_do_tratamento', 'Antes e depois do tratamento',
+    `<p class="dashboard-effect-caveat" data-effect-caveat>${caveat}</p><div class="dashboard-effect-bars">${before.html}${after.html}</div>${table}`,
+    'Cada segmento abre a matriz com o recorte do nível. O residual vem da última avaliação manual de cada risco.');
 }
 
 // Modo Privado: as pendências que pedem ação agora, cada uma com o link para a lista já filtrada.
@@ -152,18 +213,31 @@ export function todoItems(state) {
   ];
 }
 
+// Até 3 pendências à vista, cada uma com o seu contador; as demais abrem na própria página ("Ver todas").
+const todoVisible = 3;
 function todoNow(state) {
   const items = todoItems(state);
   const open = items.filter(item => item.count);
   const urgent = new Set(['overdue', 'actions']);
+  const total = open.reduce((sum, item) => sum + item.count, 0);
+  // O número fica no contador; o texto começa sem ele (o leitor de tela ouve "2 planos de tratamento…").
+  const label = item => {
+    const prefix = `${item.count} `;
+    return item.label.startsWith(prefix)
+      ? `<span class="sr-only">${escape(prefix)}</span>${escape(item.label.slice(prefix.length))}` : escape(item.label);
+  };
+  const row = item => `<li data-todo="${item.key}" class="dashboard-todo-item${urgent.has(item.key) ? ' dashboard-todo-urgent' : ''}">
+      <span class="dashboard-todo-count" aria-hidden="true">${item.count}</span>
+      <span class="dashboard-todo-label">${label(item)}${item.ids.length ? ` <span class="dashboard-todo-ids">${item.ids.map(id => `<span class="business-id">${escape(id)}</span>`).join(', ')}</span>` : ''}</span>
+      ${ruleTip(item.label, item.detail)}<a class="btn small dashboard-todo-cta" href="${escape(item.href)}" aria-label="${escape(item.cta)}"><span>${escape(item.cta)}</span></a></li>`;
+  const rest = open.slice(todoVisible);
   const body = open.length
-    ? `<ul class="dashboard-todo-list">${open.map(item => `<li data-todo="${item.key}" class="dashboard-todo-item${urgent.has(item.key) ? ' dashboard-todo-urgent' : ''}">
-      <span class="dashboard-todo-icon" aria-hidden="true"></span>
-      <span class="dashboard-todo-label">${escape(item.label)}${item.ids.length ? ` <span class="dashboard-todo-ids">${item.ids.map(id => `<span class="business-id">${escape(id)}</span>`).join(', ')}</span>` : ''}</span>
-      ${ruleTip(item.label, item.detail)}<a class="btn small dashboard-todo-cta" href="${escape(item.href)}" aria-label="${escape(item.cta)}"><span>${escape(item.cta)}</span></a></li>`).join('')}</ul>`
+    ? `<ul class="dashboard-todo-list">${open.slice(0, todoVisible).map(row).join('')}</ul>
+      ${rest.length ? `<details class="dashboard-todo-more"><summary>Ver todas as pendências (${total})</summary>
+        <ul class="dashboard-todo-list">${rest.map(row).join('')}</ul></details>` : ''}`
     : '<p class="muted">Sem pendências nos pontos acompanhados: planos e ações corretivas atrasados, ações relacionadas com situações diferentes, residual a reavaliar após plano concluído, tentativas sem correção, riscos sem avaliação residual, vínculos sugeridos, possíveis inconsistências e constatações sem prioridade.</p>';
   return `<section class="card dashboard-todo" data-dashboard-todo aria-labelledby="dashboard-todo"><div class="card-head"><h2 id="dashboard-todo">O que fazer agora</h2>
-    ${open.length ? `<span class="muted tiny">${plural(open.reduce((sum, item) => sum + item.count, 0), 'pendência', 'pendências')}</span>` : ''}</div>
+    ${open.length ? `<span class="muted tiny">${plural(total, 'pendência', 'pendências')}</span>` : ''}</div>
     <div class="card-body">${body}</div></section>`;
 }
 
@@ -189,34 +263,36 @@ function posture(state) {
   const [top, ...others] = risks;
   const exposureTip = ruleTip('Maior exposição', 'Riscos ordenados pelo nível inerente registrado. Em empates, vêm primeiro os associados a constatações com maior prioridade, depois os que têm os dois fatores informados e, por último, a ordem dos IDs.');
   const urgencyTip = 'Não conformidade mais urgente: prioridade da constatação, seguida do menor prazo registrado em caso de empate.';
-  const exposure = top ? `<span class="kpi-value">${top.score}/25</span>
-      <span class="pill ${escape(top.key)}">${escape(top.label)}</span>
-      <a class="link kpi-detail" href="${href('risk', top.id)}"><span class="business-id">${escape(top.id)}</span> ${escape(top.name)}</a>
+  // Cada indicador: [número, detalhes]. O rótulo fica acima do número e o detalhe abaixo (REDESIGN V2).
+  const exposure = top ? [`<span class="kpi-value">${top.score}/25</span>
+      <span class="pill ${escape(top.key)}">${escape(top.label)}</span>`,
+      `<a class="link kpi-detail" href="${href('risk', top.id)}"><span class="business-id">${escape(top.id)}</span> ${escape(top.name)}</a>
       ${others.length ? `<p class="kpi-detail muted">Também: ${others.map(risk => `<a class="link" href="${href('risk', risk.id)}"><span class="business-id">${escape(risk.id)}</span></a> (${risk.score})`).join(' · ')}</p>` : ''}
-      ${trend(weekly, week => week.risks?.critical, { better: 'down', format: value => plural(value, 'risco crítico', 'riscos críticos') })}`
-    : '<p class="muted">A exposição é calculada quando há riscos com nível informado.</p><a class="link" href="#/matriz">Consultar a matriz</a>';
-  const conformity = `<a class="kpi-value link" href="#/audit">${results.rate == null ? '—' : `${number.format(results.rate)}%`}</a>
-      <p class="kpi-detail">${escape(conformityText(results.conforming, results.evaluated))}</p>
+      ${trend(weekly, week => week.risks?.critical, { better: 'down', format: value => plural(value, 'risco crítico', 'riscos críticos') })}`]
+    : ['', '<p class="muted">A exposição é calculada quando há riscos com nível informado.</p><a class="link" href="#/matriz">Consultar a matriz</a>'];
+  const conformity = [`<a class="kpi-value link" href="#/audit">${results.rate == null ? '—' : `${number.format(results.rate)}%`}</a>`,
+    `<p class="kpi-detail">${escape(conformityText(results.conforming, results.evaluated))}</p>
       ${urgentFinding ? `<p class="kpi-detail muted" title="${escape(urgencyTip)}">NC mais urgente: <a class="link" href="${href('audit', urgentFinding.id)}"><span class="business-id">${escape(urgentFinding.id)}</span> · ${escape(urgentFinding.title)}</a></p>` : ''}
-      ${trend(weekly, week => week.auditRate, { better: 'up', format: value => number.format(value), unit: ' p.p.' })}`;
-  const nist = metrics ? `<span class="kpi-value">${number.format(metrics.gap)}</span>
-      <p class="kpi-detail">pontos de lacuna média (atual ${number.format(metrics.current)} · alvo ${number.format(metrics.target)})</p>
+      ${trend(weekly, week => week.auditRate, { better: 'up', format: value => number.format(value), unit: ' p.p.' })}`];
+  const nist = metrics ? [`<span class="kpi-value">${number.format(metrics.gap)}</span>`,
+    `<p class="kpi-detail">pontos de lacuna média (atual ${number.format(metrics.current)} · alvo ${number.format(metrics.target)})</p>
       ${gap ? `<p class="kpi-detail muted">Maior lacuna: <a class="link" href="#/nist?function=${escape(gap.code)}" ${infoTipAttributes({ title: gapName, short: translation })}>${escape(gapName)}</a> (${number.format(gap.gap)})</p>` : ''}
-      ${trend(weekly, week => week.nist?.gap, { better: 'down', format: value => number.format(value) })}`
-    : '<p class="muted">A lacuna é calculada com pares de níveis atual e alvo.</p>';
+      ${trend(weekly, week => week.nist?.gap, { better: 'down', format: value => number.format(value) })}`]
+    : ['', '<p class="muted">A lacuna é calculada com pares de níveis atual e alvo.</p>'];
   let fourth;
   if (state.readOnly) {
     const actions = state.dashboard.actions;
-    fourth = ['Ações em aberto', 'neutral', `<a class="kpi-value link" href="#/audit?view=acoes">${actions.pending + actions.inProgress}</a>
-      <p class="kpi-detail">de ${plural(actions.count, 'ação de auditoria e NIST', 'ações de auditoria e NIST')} · ${actions.completed} ${actions.completed === 1 ? 'concluída' : 'concluídas'}</p>`];
+    fourth = ['Ações em aberto', 'neutral', [`<a class="kpi-value link" href="#/audit?view=acoes">${actions.pending + actions.inProgress}</a>`,
+      `<p class="kpi-detail">de ${plural(actions.count, 'ação de auditoria e NIST', 'ações de auditoria e NIST')} · ${actions.completed} ${actions.completed === 1 ? 'concluída' : 'concluídas'}</p>`]];
   } else {
     const plans = overduePlans(state.plans ?? []).length;
     const actions = overdueActions(state).length;
     const total = plans + actions;
-    fourth = ['Prazos vencidos', total ? 'critical' : 'low', `<a class="kpi-value link" href="${escape(gridFilterHref(actions && !plans ? '#/audit?view=acoes' : '#/plans', actions && !plans ? 'acoes' : 'tratamento', { deadlineState: 'Atrasado' }))}">${total}</a>
-      <p class="kpi-detail">${plural(plans, 'plano de tratamento', 'planos de tratamento')} · ${plural(actions, 'ação corretiva', 'ações corretivas')}</p>`];
+    fourth = ['Prazos vencidos', total ? 'critical' : 'low', [`<a class="kpi-value link" href="${escape(gridFilterHref(actions && !plans ? '#/audit?view=acoes' : '#/plans', actions && !plans ? 'acoes' : 'tratamento', { deadlineState: 'Atrasado' }))}">${total}</a>`,
+      `<p class="kpi-detail">${plural(plans, 'plano de tratamento', 'planos de tratamento')} · ${plural(actions, 'ação corretiva', 'ações corretivas')}</p>`]];
   }
-  const card = (label, tone, body, tip = '') => `<div class="dashboard-kpi kpi-tone-${tone}"><h3>${escape(label)}${tip}</h3>${body}</div>`;
+  const card = (label, tone, [figure, details], tip = '') => `<div class="dashboard-kpi kpi-tone-${tone}"><h3>${escape(label)}${tip}</h3>
+    <div class="kpi-figure">${figure}</div><div class="kpi-details">${details}</div></div>`;
   return `<section class="card dashboard-posture" data-tour-target="posture" aria-labelledby="dashboard-posture-title"><div class="card-head"><h2 id="dashboard-posture-title">Postura de risco em 10 segundos</h2></div>
     <div class="dashboard-kpi-strip">${card('Maior exposição', top?.key ?? 'neutral', exposure, exposureTip)}${card('Conformidade da amostra', 'neutral', conformity)}
     ${card('Lacuna NIST', 'neutral', nist)}${card(fourth[0], fourth[1], fourth[2])}</div></section>`;
@@ -316,21 +392,23 @@ export function renderDashboard(state, { heading, chart, icon, date, guided = fa
   const showEvolution = !state.readOnly || evolution.length;
   const evolutionChart = showEvolution ? renderActionEvolution({ days: evolution, tipAttrs: infoTipAttributes }) : '';
   const current = dashboardSections.some(([id]) => id === section) ? section : 'riscos';
+  const effect = treatmentEffect(state);
   const panels = {
-    riscos: `${indicators(state, ['Riscos cadastrados', 'Planos de tratamento'])}<div class="grid2 dashboard-panels risk-matrix-layout dashboard-risk-panel">
-      ${chartCard('Matriz_de_riscos', 'Matriz de riscos 5×5', chart('matrix'), 'Posição definida pela probabilidade e pelo impacto registrados.')}
-      ${chartCard('Criticidade_dos_riscos', 'Riscos por criticidade', chart('distribution'), 'Inclui níveis calculados e pontuações consolidadas.')}
-      ${chartCard('Planos_de_tratamento', 'Situação dos planos de tratamento', treatmentChart(treatment))}</div>`,
-    auditoria: `${indicators(state, ['Critérios de auditoria avaliados', 'Conformidade da amostra', 'Não conformidades', 'Ações corretivas propostas'])}<div class="grid2 dashboard-panels">
+    riscos: `${tabHead(indicators(state, ['Riscos cadastrados', 'Planos de tratamento']))}${effect ? effectCard(effect) : ''}
+      <div class="dashboard-grid3 dashboard-panels">
+      ${chartCard('Matriz_de_riscos', 'Matriz de riscos 5×5', chart('matrix'), 'Posição definida pela probabilidade e pelo impacto registrados.', 'dashboard-span2')}
+      <div class="dashboard-column">${chartCard('Criticidade_dos_riscos', 'Riscos por criticidade', chart('distribution'), 'Inclui níveis calculados e pontuações consolidadas.')}
+      ${chartCard('Planos_de_tratamento', 'Situação dos planos de tratamento', treatmentChart(treatment))}</div></div>`,
+    auditoria: `${tabHead(indicators(state, ['Critérios de auditoria avaliados', 'Conformidade da amostra', 'Não conformidades', 'Ações corretivas propostas']))}<div class="dashboard-grid3 dashboard-grid3-flat dashboard-panels">
       ${chartCard('Resultados_da_auditoria', 'Resultados da auditoria', auditResults)}
       ${chartCard('NCs_por_categoria', 'Não conformidades por categoria', categories, 'Cada critério conta uma vez por categoria de controle do Anexo A.')}
       ${chartCard('Evolucao_das_acoes', showEvolution ? 'Evolução das ações' : 'Situação das ações', actionStatuses(actions) + evolutionChart,
         showEvolution ? 'Ações de auditoria e NIST. O gráfico reúne até 14 datas com mudanças registradas, em horário de Brasília.' : 'Ações de auditoria e NIST na simulação.')}</div>`,
     nist: `<section class="dashboard-stack" aria-labelledby="dashboard-nist"><h2 id="dashboard-nist">Perfil NIST CSF 2.0</h2>
-      ${chart('nist-metrics')}<div class="grid2 dashboard-panels">
+      ${tabHead(chart('nist-metrics'))}<div class="grid2 dashboard-panels">
       ${chartCard('Radar_NIST', 'Radar das seis funções', chart('nist-radar'))}
       ${chartCard('Atual_e_alvo_NIST', 'Atual × alvo por função', chart('nist-bars'))}</div></section>`,
-    projetos: `${indicators(state, ['Projetos elaborados', 'Seções da PSI'])}
+    projetos: `${tabHead(indicators(state, ['Projetos elaborados', 'Seções da PSI']))}
       ${state.readOnly ? '' : chartCard('Evolucao_semanal', 'Evolução semanal dos indicadores', renderWeeklyIndicators({ weeks: state.dashboard.weekly ?? [] }),
         'Um retrato é registrado quando os indicadores mudam, sem apagar os anteriores. Cada linha mostra o último retrato da semana (segunda a domingo).')}
       ${presentation ? '' : `<section class="card"><div class="card-head"><h2>Atividades recentes</h2><a href="#/history" class="link tiny">Ver histórico</a></div>
@@ -340,7 +418,7 @@ export function renderDashboard(state, { heading, chart, icon, date, guided = fa
   return heading('TECHSECURE GRC ACADEMY', 'Dashboard geral', 'Indicadores da simulação educacional.',
     (presentation ? '' : '<a class="btn" href="#/journey">Minha jornada</a>')+'<a class="btn" href="#/reports">Indicadores e relatórios</a>') +
     `<div class="dashboard-stack">${posture(state)}${presentation ? '' : todoNow(state)}
-    <div class="dashboard-sections">${tabList('dashboard', dashboardSections, current, 'Seções do Dashboard')}
+    <div class="dashboard-sections"><div class="dashboard-tabs-bar">${tabList('dashboard', dashboardSections, current, 'Seções do Dashboard')}</div>
     ${dashboardSections.map(([id]) => tabPanel('dashboard', id, current, `<div class="dashboard-stack">${panels[id]}</div>`)).join('')}</div>
     </div>`;
 }

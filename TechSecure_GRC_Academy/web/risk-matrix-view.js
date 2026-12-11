@@ -1,4 +1,4 @@
-import { riskAssessment } from '../src/grc-calculations.mjs';
+import { riskAssessment, riskLevel } from '../src/grc-calculations.mjs';
 import { riskMatrixPosition } from './risk-matrix.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 
@@ -6,6 +6,13 @@ export const matrixRoutes = new Set(['matriz','risks','dashboard','portfolio']);
 export const matrixFilterKeys = ['process','owner','planStatus','strategy'];
 export const matrixMode = query => ['residual','compare'].includes(query.get('mode')) ? query.get('mode') : 'inherent';
 export const matrixSelection = query => ['p','i','missing'].some(key=>query.has(key));
+// Nível usado pelo filtro "level": no modo residual, o da última avaliação residual (a mesma cor da célula);
+// nos demais modos, o nível inerente registrado. Sem avaliação residual, o risco não tem nível residual.
+export function matrixLevel(risk, mode, criteria) {
+  if (mode!=='residual') return riskAssessment(risk,criteria).label;
+  const position = riskMatrixPosition(risk,'residual');
+  return position ? riskLevel(position.probability,position.impact,criteria).label : null;
+}
 const collate = value => String(value??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 const sortLabels = (a,b) => a.localeCompare(b,'pt-BR');
 
@@ -35,7 +42,7 @@ export function matrixRiskRows(state, query, { select = true } = {}) {
   }
   return risks.filter(risk=>{
     if (text&&!collate([risk.id,risk.name,risk.asset,risk.description].join(' ')).includes(text)) return false;
-    if (severity&&riskAssessment(risk,state.settings.criteria).label!==severity) return false;
+    if (severity&&matrixLevel(risk,mode,state.settings.criteria)!==severity) return false;
     if ((process&&risk.process!==process)||(owner&&canonicalResponsible(risk.owner)!==owner)||(status&&risk.status!==status)) return false;
     if (planStatus||strategy) {
       const linked = plansByRisk.get(risk.id) ?? [];
