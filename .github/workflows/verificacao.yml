@@ -1,5 +1,5 @@
 # Verificação: sintaxe, segredos, testes, links e build público.
-# Este fluxo não publica nada: o site só é publicado quando um fluxo de publicação for criado e aprovado.
+# Este fluxo não publica nada: o site é publicado pelo fluxo "Publicar site" (publicar-site.yml) a cada push no main.
 #
 # - "check" roda em todo push e pull request, sem navegador (os testes de tela são pulados).
 # - "navegador" roda a suíte inteira com os testes de tela, só no push para main e quando acionado à mão

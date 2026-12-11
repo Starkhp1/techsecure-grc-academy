@@ -105,10 +105,11 @@ O site público é estático: não tem servidor, login nem banco. Ele é gerado 
          run:
            working-directory: TechSecure_GRC_Academy
        steps:
-         - uses: actions/checkout@v6
-         - uses: actions/setup-node@v6
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
            with:
              node-version: 24
+         - run: npm ci --ignore-scripts
          - run: npm run check
          - run: node scripts/build-public.mjs --sem-banco
          - uses: actions/upload-pages-artifact@v3
