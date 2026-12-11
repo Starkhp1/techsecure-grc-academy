@@ -8,29 +8,54 @@
 .rm-main { container-type: inline-size; inline-size: 100%; max-inline-size: var(--rm-width); min-width: 0; }
 .rm-tools, .rm-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .rm-tools { justify-content: space-between; gap: .45rem; margin-block-end: 10px; }
+/* Modo da matriz no controle segmentado de V1 (REDESIGN V3), com o sublinhado na cor do projeto. */
 .rm-modes {
-  display: inline-grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--bg);
+  display: inline-flex; flex: none; gap: 2px; padding: 3px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg);
 }
 .rm-modes a {
-  display: grid;
-  place-items: center;
-  padding: 0 clamp(.3rem, 1.6cqi, .65rem);
-  min-block-size: 30px;
-  color: var(--muted);
-  white-space: nowrap;
-  font-size: var(--fs-xs);
-  font-weight: 650;
+  display: grid; place-items: center; min-block-size: 36px; padding: 4px 14px; border-radius: 6px;
+  color: var(--muted); white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-decoration: none;
 }
-.rm-modes a:first-child { border-radius: 7px 0 0 7px; }
-.rm-modes a:last-child { border-radius: 0 7px 7px 0; }
-.rm-modes a + a { border-inline-start: 1px solid var(--line); }
-.rm-modes a:hover { color: var(--ink); }
-.rm-modes a[aria-current="location"] { background: var(--accent); color: var(--surface); }
-.rm-modes a:focus-visible { position: relative; z-index: 1; outline-offset: 2px; }
+.rm-modes a:hover { background: color-mix(in srgb, var(--surface-raised) 60%, transparent); color: var(--ink); }
+.rm-modes a[aria-current="location"] {
+  background: var(--surface-raised); color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--tab-accent, var(--accent)), 0 1px 2px #0f2a3d1f;
+}
+.rm-modes a:focus-visible { position: relative; z-index: 1; outline-offset: -2px; }
+.grc-risk-matrix[data-matrix-layout="project"] { --tab-accent: var(--project-1); }
+/* Topo do cartão: título, modo e "Filtros" à esquerda; legenda das faixas à direita (abaixo quando não cabe). */
+.rm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-block-end: 10px; min-inline-size: 0; }
+.rm-head-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-inline-size: 0; }
+.rm-title { margin: 0; font-size: var(--fs-lg); }
+.rm-head .rm-legend { margin: 0; }
+/* Filtros: botão com contador no topo do cartão; chips removíveis e os quatro filtros logo abaixo. */
+.rm-filter-toggle { gap: 6px; }
+.rm-filter-toggle::after {
+  content: ''; display: inline-block; inline-size: .4rem; block-size: .4rem; margin-inline-start: 2px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-20%) rotate(45deg);
+}
+.rm-filter-toggle[aria-expanded="true"]::after { transform: translateY(20%) rotate(225deg); }
+.rm-filter-count {
+  display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding-inline: 6px; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.rm-filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
+.rm-filter-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 30px; padding: 2px 5px 2px 11px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: var(--fs-sm); text-decoration: none;
+}
+.rm-filter-chip strong { font-weight: 650; }
+.rm-filter-chip > span[aria-hidden] {
+  display: grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: 50%;
+  background: var(--line); color: var(--ink); font-size: var(--fs-md); line-height: 1;
+}
+.rm-filter-chip:hover > span:first-child { text-decoration: underline; }
+.rm-filter-chip:hover > span[aria-hidden] { background: var(--ink); color: var(--surface); }
+.rm-filter-chips { margin-block-end: 10px; }
+.rm-filters[hidden] { display: none; }
+/* Downloads da matriz (dados e imagem) ao pé da grade, junto da alternativa em tabela. */
+.rm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 10px; }
 .rm-export { position: relative; }
 .rm-export .rm-export-toggle { display: none; }
 .rm-downloads .btn { white-space: nowrap; }
@@ -97,6 +122,8 @@
 .grc-risk-matrix[data-matrix-view="compare"] .grc-matrix-count { position: relative; z-index: 3; padding-inline: 2px; border-radius: 3px; background: var(--rm-display-fill, var(--rm-fill)); }
 .grc-risk-matrix .grc-matrix-cell:has(.rm-chips) .grc-matrix-count { transform: translateY(-7px); }
 .grc-risk-matrix .grc-matrix-score, .rm-mark { position: absolute; inset-block-start: 4px; font-size: var(--fs-xs); font-weight: 650; line-height: 1; }
+/* Pontuação da célula em --fs-sm (REDESIGN V3); a forma da faixa (●▲◆◉) continua no canto oposto. */
+.grc-risk-matrix .grc-matrix-score { font-size: var(--fs-sm); font-weight: 700; }
 .grc-risk-matrix .grc-matrix-score { inset-inline-start: 4px; }
 .rm-mark { inset-inline-end: 4px; }
 .rm-chips {
@@ -117,7 +144,7 @@
   border-radius: 4px;
   background: color-mix(in srgb, white 84%, var(--rm-fill));
   color: var(--risk-palette-ink);
-  font-size: clamp(var(--fs-xs), 2.3cqi, var(--fs-sm));
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1;
   text-align: center;
@@ -176,22 +203,26 @@
 .rm-risk-list dd { margin: 0; }
 .rm-panel-active { box-shadow: inset 3px 0 0 var(--accent); padding-inline-start: 9px; }
 
+.grc-risk-matrix[data-matrix-layout="project"] > :is(.rm-head, .rm-filter-chips, .rm-filters) { grid-column: 1 / -1; }
 @media (min-width: 1024px) {
+  /* A 1280 × 900 e acima, o cabeçalho do projeto, os indicadores e a matriz com o resumo cabem na primeira tela. */
+  .grc-risk-matrix[data-matrix-layout="project"] { --rm-width: clamp(440px, calc(100svh - 452px), 560px); }
+  .content:has(> .project-risk-matrix-card) { padding-block-start: 18px; }
+  .content:has(> .project-risk-matrix-card) > .page-head { margin-block-end: 14px; }
+  .project-risk-matrix-card > .card-body { padding-block: 12px; }
+  .demo-banner ~ .project-risk-matrix-card [data-matrix-layout="project"] {
+    --rm-width: clamp(430px, calc(100svh - 512px), 560px);
+  }
+}
+/* Painel "Riscos da célula selecionada": fixo à direita da matriz a partir de 1180 px; abaixo dela nas telas menores. */
+@media (min-width: 1180px) {
   .grc-risk-matrix[data-matrix-layout="project"] {
-    --rm-width: clamp(440px, calc(100svh - 400px), 560px);
     grid-template-columns: minmax(0, var(--rm-width)) minmax(16rem, 1fr);
     align-items: start;
     column-gap: clamp(12px, 1.6vw, 22px);
   }
-  [data-matrix-layout="project"] .rm-panel { margin-block-start: 0; max-inline-size: 28rem; }
+  [data-matrix-layout="project"] .rm-panel { position: sticky; inset-block-start: 12px; margin-block-start: 0; max-inline-size: 28rem; }
   [data-matrix-layout="project"] .grc-matrix-alternative { grid-column: 1; }
-  .content:has(> .project-risk-matrix-card) { padding-block-start: 18px; }
-  .content:has(> .project-risk-matrix-card) > .page-head { margin-block-end: 14px; }
-  .project-risk-matrix-card > .card-head { padding-block: 8px; }
-  .project-risk-matrix-card > .card-body { padding-block: 10px; }
-  .demo-banner ~ .project-risk-matrix-card [data-matrix-layout="project"] {
-    --rm-width: clamp(430px, calc(100svh - 470px), 560px);
-  }
 }
 @media (max-width: 1023px) {
   .rm-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -204,7 +235,9 @@
 }
 @media (max-width: 480px) {
   .rm-tools { flex-wrap: nowrap; }
-  .rm-modes a { font-size: var(--fs-xs); }
+  .rm-modes a { min-block-size: 40px; padding: 4px 11px; font-size: var(--fs-sm); }
+  .rm-filter-chip { min-block-size: 40px; }
+  .rm-foot .rm-downloads { inset: calc(100% + 4px) auto auto 0; }
   .rm-export .rm-export-toggle { display: inline-flex; }
   .rm-downloads {
     position: absolute;
@@ -222,7 +255,7 @@
   .grc-risk-matrix .rm-chips, .rm-axis-name { display: none; }
   .grc-risk-matrix .grc-matrix-cell:has(.rm-chips) .grc-matrix-count { transform: none; }
   .grc-risk-matrix .grc-matrix-cell:has(.rm-chip-more) .rm-mark { inset-inline-end: 4px; }
-  .grc-risk-matrix .grc-matrix-score, .rm-mark { font-size: var(--fs-xs); }
+  .rm-mark { font-size: var(--fs-xs); }
   .rm-board { grid-template-columns: auto 1.25rem minmax(0, 1fr); }
   .rm-p-title, .rm-i-title { font-size: var(--fs-xs); }
   .rm-scale-key {

@@ -15,6 +15,21 @@ export function pageHeader(eyebrow, title, sub = '', actions = '') {
     <button type="button" class="btn small head-more" data-action="head-more" aria-expanded="false" hidden>Mais ações</button></div>`;
 }
 
+// Cabeçalho de projeto (REDESIGN V3): faixa de 4 px e selo na cor do projeto, título, ações primárias, menu "Mais"
+// com as secundárias e as abas internas. Mantém .page-head, .page-head-titles e .head-actions: o ajuste do celular
+// (adaptLayout e "Mais ações") e o foco do conteúdo continuam iguais aos das outras páginas.
+export function projectHeader(number, { eyebrow, title, subtitle = '', actions = '', more = [], tabs = '', seal = '' } = {}) {
+  const items = more.filter(Boolean);
+  const menu = items.length ? `<details class="xlsx-menu head-menu"><summary class="btn">Mais</summary>
+    <div class="xlsx-options" role="group" aria-label="Mais ações do projeto">${items.join('')}</div></details>` : '';
+  return `<div class="page-head project-head" data-project="${escape(number)}">
+    <div class="project-head-main"><span class="project-seal" aria-hidden="true"><span class="project-seal-number">${escape(String(number).padStart(2, '0'))}</span>${seal}</span>
+      <div class="page-head-titles"><span class="eyebrow">${escape(eyebrow)}</span><h1>${escape(title)}</h1>${subtitle ? `<p>${escape(subtitle)}</p>` : ''}</div></div>
+    <div class="head-actions">${actions}${menu}</div>
+    <button type="button" class="btn small head-more" data-action="head-more" aria-expanded="false" hidden>Mais ações</button>
+    ${tabs ? `<div class="project-head-tabs">${tabs}</div>` : ''}</div>`;
+}
+
 // Cartão que pode ser recolhido. mobile=true: aberto no desktop e recolhido no celular. O tour e a Aula guiada
 // abrem o cartão sozinhos quando o passo aponta para algo dentro dele.
 export function foldCard({ title, meta = '', body, className = '', mobile = true, id = '' }) {

@@ -87,18 +87,28 @@ test('A matriz se adapta a quatro larguras e preserva seleção, teclado, toque 
         const layout = await matrix.evaluate(node=>{
           const box = selector=>node.querySelector(selector).getBoundingClientRect().toJSON();
           const nav = [...node.querySelectorAll('[data-matrix-mode]')].map(link=>link.offsetTop);
-          const columns = getComputedStyle(node.querySelector('.rm-filters')).gridTemplateColumns.split(' ').length;
           return {
             board:box('.rm-board'), main:box('.rm-main'), cell:box('[data-matrix-cell]'),
             panel:box('[data-matrix-panel]'), summary:box('.rm-summary'), legend:box('.rm-legend-wrap'),
-            viewport:document.documentElement.clientWidth, scrollWidth:document.documentElement.scrollWidth, nav, columns,
+            viewport:document.documentElement.clientWidth, scrollWidth:document.documentElement.scrollWidth, nav,
           };
         });
         assert.ok(Math.abs(layout.cell.width-layout.cell.height)<1);
         assert.ok(layout.board.left>=0 && layout.board.right<=layout.viewport+1 && layout.scrollWidth<=width+1);
         assert.equal(new Set(layout.nav).size,1);
-        assert.equal(layout.columns,width>=1024?4:2);
-        if (width>=1024) {
+        // REDESIGN V3: os quatro filtros ficam na barra recolhível "Filtros", fechada quando o endereço não traz
+        // filtro. Abertos, mantêm 4 colunas a partir de 1024 px e 2 abaixo disso.
+        const filtersToggle = matrix.locator('[data-matrix-filters-toggle]');
+        assert.equal(await filtersToggle.getAttribute('aria-expanded'),'false');
+        assert.equal(await matrix.locator('.rm-filters').isHidden(),true);
+        await filtersToggle.click();
+        assert.equal(await filtersToggle.getAttribute('aria-expanded'),'true');
+        const columns = await matrix.locator('.rm-filters').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
+        assert.equal(columns,width>=1024?4:2);
+        await filtersToggle.click();
+        assert.equal(await matrix.locator('.rm-filters').isHidden(),true);
+        // REDESIGN V3: o painel da célula fica à direita da matriz a partir de 1180 px e abaixo dela nas telas menores.
+        if (width>=1180) {
           assert.ok(layout.board.width<=600 && layout.panel.left>=layout.main.right);
           assert.ok(Math.abs(layout.main.top-layout.panel.top)<2);
         } else assert.ok(layout.panel.top>=layout.main.bottom);

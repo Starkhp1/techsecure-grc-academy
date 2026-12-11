@@ -2,6 +2,9 @@ import { DEFAULT_CRITERIA, riskAssessment } from '../src/grc-calculations.mjs';
 import { infoTipButton } from './interactions.js';
 import { canonicalResponsible } from '../src/responsible-names.mjs';
 import { skeleton } from './components.js';
+import { gridFilterHref } from './data-grid.js';
+import { overduePlans } from './plan-deadlines.js';
+import { matrixLevel } from './risk-matrix-view.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -61,8 +64,8 @@ function acceptanceTable(criteria, risks) {
     }).join('')}</tbody></table></div>`;
 }
 
-export function renderRiskMethodology(criteria = DEFAULT_CRITERIA, risks = []) {
-  return `<details class="risk-methodology"><summary>Como a matriz calcula o nível de risco e quando um risco pode ser aceito</summary>
+export function renderRiskMethodology(criteria = DEFAULT_CRITERIA, risks = [], id = '') {
+  return `<details class="risk-methodology"${id ? ` id="${escape(id)}"` : ''}><summary>Como a matriz calcula o nível de risco e quando um risco pode ser aceito</summary>
     <p>Probabilidade e impacto variam de 1 a 5. A multiplicação determina o nível de risco inerente.</p>
     <ul><li>Baixo: 1–${criteria.low}</li><li>Moderado: ${criteria.low + 1}–${criteria.moderate}</li>
       <li>Alto: ${criteria.moderate + 1}–${criteria.high}</li><li>Crítico: ${criteria.high + 1}–25</li></ul>
@@ -82,21 +85,72 @@ export const criticalSystems = [
   { name: 'Conectividade com a internet e acesso remoto', area: 'Toda a empresa', rto: '4 horas', rpo: 'Não se aplica (não armazena dados)', riskIds: ['R-05'] },
 ];
 
-export function renderCriticalSystems(riskId = null) {
+export function renderCriticalSystems(riskId = null, { fold = false } = {}) {
   const systems = riskId ? criticalSystems.filter(system => system.riskIds.includes(riskId)) : criticalSystems;
   if (!systems.length) return '';
   const glossary = (label, id) => infoTipButton(label, { glossaryId: id }, 'term-tip');
   const riskLink = id => `<a class="link business-id" href="#/risk/${encodeURIComponent(id)}">${escape(id)}</a>`;
-  return `<section class="card risk-critical-systems" aria-labelledby="critical-systems-${riskId ? escape(riskId) : 'todos'}">
-    <div class="card-head"><div><h2 id="critical-systems-${riskId ? escape(riskId) : 'todos'}">${riskId ? 'Sistemas críticos ligados a este risco' : 'Sistemas críticos e objetivos de recuperação'}</h2>
-      <p>Valores hipotéticos, sem ${glossary('BIA', 'bia')}. Mostram como ${glossary('RTO', 'rto')} e ${glossary('RPO', 'rpo')} se ligam aos riscos de indisponibilidade (R-05) e de ransomware (R-03).</p></div>
-      <span class="pill blue">Dado hipotético da simulação</span></div>
+  const titleId = `critical-systems-${riskId ? escape(riskId) : 'todos'}`;
+  const title = riskId ? 'Sistemas críticos ligados a este risco' : 'Sistemas críticos e objetivos de recuperação';
+  const intro = `<p>Valores hipotéticos, sem ${glossary('BIA', 'bia')}. Mostram como ${glossary('RTO', 'rto')} e ${glossary('RPO', 'rpo')} se ligam aos riscos de indisponibilidade (R-05) e de ransomware (R-03).</p>`;
+  const seal = '<span class="pill blue">Dado hipotético da simulação</span>';
+  // Na página da matriz o cartão fica num <details> aberto, com o selo visível no resumo (REDESIGN V3).
+  const head = fold ? `<details class="card fold-card risk-critical-systems" open><summary class="fold-card-summary"><h2 id="${titleId}">${title}</h2>${seal}
+      <span class="fold-card-chevron" aria-hidden="true"></span></summary><div class="card-body risk-critical-intro">${intro}</div>`
+    : `<section class="card risk-critical-systems" aria-labelledby="${titleId}">
+    <div class="card-head"><div><h2 id="${titleId}">${title}</h2>
+      ${intro}</div>
+      ${seal}</div>`;
+  return `${head}
     <div class="table-wrap"><table><thead><tr><th scope="col">Sistema</th><th scope="col">Área</th><th scope="col">RTO</th><th scope="col">RPO</th><th scope="col">Riscos</th></tr></thead>
     <tbody>${systems.map(system => `<tr><th scope="row">${escape(system.name)}</th><td>${escape(system.area)}</td><td>${escape(system.rto)}</td>
       <td>${escape(system.rpo)}</td><td>${system.riskIds.map(riskLink).join(' ')}</td></tr>`).join('')}</tbody></table></div>
     <div class="card-body"><p class="muted tiny">A PSI-10 (cláusula 10.5) pede que backups e recuperação considerem RTO e RPO; o teste de restauração é avaliado no critério AUD-06.
       <a class="link" href="#/policy/PSI-10">Abrir a PSI-10</a> · <a class="link" href="#/audit/AUD-06">Abrir o AUD-06</a></p></div>
-  </section>`;
+  ${fold ? '</details>' : '</section>'}`;
+}
+
+// Faixa de indicadores do Projeto 1 (REDESIGN V3). Cada valor leva ao recorte filtrado: a matriz por nível
+// (inerente ou residual) ou a planilha de planos. Só leitura: os números vêm dos registros, sem gravar nada.
+const levelOrder = [['Crítico', 'Crítico', 'Críticos'], ['Alto', 'Alto', 'Altos'], ['Moderado', 'Moderado', 'Moderados'], ['Baixo', 'Baixo', 'Baixos']];
+const countWord = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`;
+const matrixQuery = params => '#/matriz?' + new URLSearchParams(params);
+
+export function riskProjectIndicators(state) {
+  const risks = state.risks ?? [];
+  const plans = state.plans ?? [];
+  const criteria = state.settings?.criteria ?? DEFAULT_CRITERIA;
+  const tally = mode => risks.reduce((counts, risk) => {
+    const label = matrixLevel(risk, mode, criteria) ?? 'missing';
+    counts[label] = (counts[label] ?? 0) + 1;
+    return counts;
+  }, {});
+  const inherent = tally('inherent');
+  const residual = tally('residual');
+  const link = (href, text, label = text) => `<a href="${escape(href)}" aria-label="${escape(label)}">${escape(text)}</a>`;
+  const residualParts = levelOrder.filter(([key]) => residual[key]).map(([key, singular, plural]) =>
+    link(matrixQuery({ mode: 'residual', level: key }), countWord(residual[key], singular, plural), `Residual planejado: ${countWord(residual[key], singular, plural)}`));
+  if (residual.missing && residualParts.length) residualParts.push(link(matrixQuery({ mode: 'residual', missing: '1' }),
+    `${residual.missing} sem residual`, `Residual planejado: ${residual.missing} sem avaliação residual`));
+  const pending = plans.filter(plan => plan.status === 'Pendente').length;
+  const progress = plans.filter(plan => plan.status === 'Em andamento').length;
+  const late = overduePlans(plans).length;
+  const planHref = filters => gridFilterHref('#/plans', 'tratamento', filters);
+  const planParts = plans.length ? [
+    link(planHref({ status: 'Pendente' }), countWord(pending, 'pendente', 'pendentes'), `Planos: ${countWord(pending, 'pendente', 'pendentes')}`),
+    progress ? link(planHref({ status: 'Em andamento' }), `${progress} em andamento`, `Planos: ${progress} em andamento`) : '',
+    link(planHref({ deadlineState: 'Atrasado' }), countWord(late, 'atrasado', 'atrasados'), `Planos: ${countWord(late, 'atrasado', 'atrasados')}`),
+  ].filter(Boolean) : [link('#/plans', 'Nenhum plano cadastrado', 'Planos: nenhum plano cadastrado')];
+  const number = (label, value, href, tone = '') => `<li class="p1-indicator${tone ? ` p1-tone-${tone}` : ''}"><span class="p1-indicator-label">${tone ? `<span class="p1-mark" aria-hidden="true">${{ critical: '◉', high: '◆' }[tone]}</span>` : ''}${escape(label)}</span>
+    <a class="p1-indicator-value" href="${escape(href)}" aria-label="${escape(`${label}: ${value}`)}">${escape(value)}</a></li>`;
+  const text = (label, parts) => `<li class="p1-indicator"><span class="p1-indicator-label">${escape(label)}</span>
+    <span class="p1-indicator-text">${parts.join('<span aria-hidden="true"> · </span>')}</span></li>`;
+  return `<ul class="p1-indicators" aria-label="Indicadores do Projeto 1">
+    ${number('Riscos', risks.length, '#/matriz')}
+    ${number('Críticos inerentes', inherent['Crítico'] ?? 0, matrixQuery({ level: 'Crítico' }), 'critical')}
+    ${number('Altos inerentes', inherent['Alto'] ?? 0, matrixQuery({ level: 'Alto' }), 'high')}
+    ${text('Residual planejado', residualParts.length ? residualParts : [link(matrixQuery({ mode: 'residual' }), 'Sem avaliação residual', 'Residual planejado: sem avaliação residual')])}
+    ${text('Planos', planParts)}</ul>`;
 }
 
 export function renderRiskDetails(risk, criteria = DEFAULT_CRITERIA) {

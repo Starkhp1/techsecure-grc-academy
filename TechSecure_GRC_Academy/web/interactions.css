@@ -49,6 +49,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Dica da célula da matriz (REDESIGN V3): até 260 px, posicionada fora da grade pelo interactions.js. */
+.info-tip.info-tip-matrix { max-width: min(260px, calc(100vw - 18px)); }
+/* A dica aparece já no lugar calculado. Com movimento reduzido, a regra global dá a todas as propriedades uma
+   transição de 0,01 ms; na dica, isso a deixava por um quadro na posição anterior, às vezes sobre a célula. */
+#interaction-info-popover { transition-property: none; }
+
 .info-tip strong { font-size: inherit; }
 .info-tip p { margin: 0.2rem 0 0; white-space: pre-line; }
 .info-tip-more { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }

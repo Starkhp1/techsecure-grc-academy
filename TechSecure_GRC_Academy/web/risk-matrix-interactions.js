@@ -1,6 +1,7 @@
 import { rowsToCsv } from './data-grid.js';
 import { download } from './exports.js';
 import { simulationNotice } from './export-data.js';
+import { rememberMatrixFilters } from './risk-matrix.js';
 
 const matrixSelector = '[data-risk-matrix]';
 const cellSelector = '[data-matrix-cell]';
@@ -290,6 +291,9 @@ export function installRiskMatrixInteractions(root,{csvPrivacy,onError=()=>{}}={
     hovers.delete(matrix);
     update(matrix);
   });
+  root.addEventListener('change',event=>{
+    if (event.target.closest?.('[data-matrix-filter]')) rememberMatrixFilters(true);
+  });
   root.addEventListener('focusin',event=>{
     const matrix = event.target.closest(matrixSelector);
     if (!matrix) return;
@@ -340,6 +344,16 @@ export function installRiskMatrixInteractions(root,{csvPrivacy,onError=()=>{}}={
       exportToggle.setAttribute('aria-expanded',String(exportToggle!==openExport));
       return;
     }
+    const filtersToggle = event.target.closest('[data-matrix-filters-toggle]');
+    if (filtersToggle) {
+      // Abre ou recolhe os quatro filtros; a escolha vale até a página ser recarregada.
+      const open = filtersToggle.getAttribute('aria-expanded')!=='true';
+      filtersToggle.setAttribute('aria-expanded',String(open));
+      const region = filtersToggle.ownerDocument.getElementById(filtersToggle.getAttribute('aria-controls'));
+      if (region) region.hidden = !open;
+      rememberMatrixFilters(open);
+      return;
+    }
     const matrix = event.target.closest(matrixSelector);
     if (!matrix) return;
     const file = event.target.closest('[data-matrix-png],[data-matrix-csv]');
@@ -370,6 +384,8 @@ export function installRiskMatrixInteractions(root,{csvPrivacy,onError=()=>{}}={
     const riskLink = event.target.closest(riskSelector);
     if (riskLink) highlightRisk(matrix,riskLink.dataset.matrixRisk,riskLink);
     if (event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return;
+    const chip = event.target.closest('[data-matrix-chip]');
+    if (chip?.getAttribute('href')?.startsWith('#/')) { pendingFocus = {hash:chip.getAttribute('href'),chip:true}; return; }
     const cellLink = event.target.closest(triggerSelector+', [data-matrix-overflow]');
     const link = cellLink ?? riskLink ?? event.target.closest('[data-matrix-clear], [data-matrix-missing], a[data-matrix-mode]');
     const hash = link?.getAttribute('href');
@@ -395,8 +411,11 @@ export function installRiskMatrixInteractions(root,{csvPrivacy,onError=()=>{}}={
       initialized.add(matrix);
       if (!root.classList.contains('tour-background')) playEntry(matrix,win);
       if (restored || pendingFocus?.hash!==win.location.hash || root.classList.contains('tour-background')) continue;
-      const {p,i,mode,risk,closing,overflow,scrollToPanel,missing} = pendingFocus;
-      if (mode) {
+      const {p,i,mode,risk,closing,overflow,scrollToPanel,missing,chip} = pendingFocus;
+      if (chip) {
+        const control = matrix.querySelector('[data-matrix-filters-toggle]');
+        if (control) { control.focus({preventScroll:true}); restored=true; }
+      } else if (mode) {
         const control = [...matrix.querySelectorAll('a[data-matrix-mode]')].find(item=>item.dataset.matrixMode===mode);
         if (control) { control.focus({preventScroll:true}); restored=true; }
       } else if (risk) {

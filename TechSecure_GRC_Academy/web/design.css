@@ -477,6 +477,14 @@ body .pill.teal { background: var(--status-recorded-bg); color: var(--status-rec
   border: 1px solid #ffffff38; border-radius: 5px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; line-height: 1;
 }
 .nav-item.active .nav-project-badge { border-color: currentColor; }
+/* Projeto 1 (REDESIGN V3): selo P1 e barra do item ativo na cor do projeto, na variante clara da barra lateral.
+   Texto #e4dfff sobre o lilás a 16%: contraste acima de 8:1 com e sem o fundo do item ativo. */
+.nav-item[data-project="1"] { --nav-bar: var(--project-1-nav); }
+.nav-item[data-project="1"] .nav-project-badge {
+  border-color: color-mix(in srgb, var(--project-1-nav) 60%, transparent);
+  background: color-mix(in srgb, var(--project-1-nav) 16%, transparent); color: #e4dfff;
+}
+.nav-item[data-project="1"].active .nav-project-badge { border-color: var(--project-1-nav); }
 
 /* Abas internas em controle segmentado: fundo --bg, aba ativa em --surface-raised com sublinhado de 2 px.
    --tab-accent troca a cor do sublinhado (cor do projeto no Projeto 1). */

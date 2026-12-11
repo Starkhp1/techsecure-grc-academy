@@ -7,6 +7,7 @@ import {tutorPanel,tutorHistoryPanel,tutorAction,tutorSubmit} from './tutor.js';
 import {renderLesson,lessonAction,updateLessonProgress} from './lesson.js';
 import {renderRiskMatrix,renderRiskDistribution,renderNistRadar,renderNistBars} from './charts.js';
 import {installRiskMatrixInteractions} from './risk-matrix-interactions.js';
+import {rememberMatrixFilters} from './risk-matrix.js';
 import {matrixFilterKeys,matrixFilterOptions,matrixHref,matrixMode,matrixReturnHref,matrixRiskRows,matrixRoutes,matrixSelection} from './risk-matrix-view.js';
 import {infoTipAttributes,installInteractions,renderInteractionRecord} from './interactions.js';
 import {dataGridRows,fitDataGrids,initDataGrids} from './data-grid.js';
@@ -14,7 +15,7 @@ import {changeEntities,groupChanges} from './change-groups.js';
 import {explainTerms} from './term-hints.js';
 import {installIdDisplay} from './display-ids.js';
 import {gridRows,gridTypes,renderWorkspaceGrid,workspaceGridColumns} from './grid-views.js';
-import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology,renderCriticalSystems} from './risk-project.js';
+import {renderRiskDetails,renderResidualRisk,renderRiskReference,renderRiskAttachments,renderRiskChanges,renderRiskMethodology,renderCriticalSystems,riskProjectIndicators} from './risk-project.js';
 import {renderRiskRelations} from './risk-relations.js';
 import {installPolicyView,policyComparisonState,policyOrigins,policyVersionContexts,policySectionHref,policySectionState,renderPolicyView,renderStoredPolicyVersion} from './policy-view.js';
 import {renderPolicyDiff} from './policy-diff.js';
@@ -30,7 +31,7 @@ import {renderRelatedActions} from './related-actions.js';
 import {projectOfRoute} from '../src/study-links.mjs';
 import {traceDiagram} from './trace-diagram.js';
 import {openPresentation} from './presentation.js';
-import {activateTab,adaptLayout,bottomNav,emptyState,narrowQuery,pageHeader,skeleton,tabKeydown,toggleHeadActions} from './components.js';
+import {activateTab,adaptLayout,bottomNav,emptyState,narrowQuery,pageHeader,projectHeader,skeleton,tabKeydown,toggleHeadActions} from './components.js';
 import {renderSidebarMenu} from './navigation.js';
 import {demoHome,demoMode,publicMode,siteInfo,stateUrl,tourContentUrl,demoContent,isDemoRoute,isDemoAction,isDemoForm} from './demo.js';
 import {aboutKind,renderProjectAbout,setAboutOpen} from './project-about.js';
@@ -95,7 +96,7 @@ function loadDemoTourProgress(){
 function loadDemoLessonProgress(){
   try{return JSON.parse(sessionStorage.getItem(demoLessonKey))}catch{return null}
 }
-const paths={'theme-auto':'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z M12 3v18 M12 7h4 M12 11h6 M12 15h5',home:'M3 11 12 3l9 8 M5 10v11h5v-6h4v6h5V10',shield:'M12 3 3 7v5c0 6 9 10 9 10s9-4 9-10V7l-9-4Z M8 12l3 3 5-6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',book:'M4 3h7a3 3 0 0 1 3 3v16a5 5 0 0 0-5-3H4V3Z M14 6a3 3 0 0 1 3-3h4v16h-2a5 5 0 0 0-5 3',risk:'m12 3 10 18H2L12 3Z M12 9v5 M12 17h.01',file:'M14 2H5v20h14V7l-5-5Z M14 2v6h5 M8 12h8 M8 16h8',check:'m5 12 4 4 10-10',clipboard:'M9 4H5v18h14V4h-4 M9 2h6v5H9z M8 12h8 M8 17h5',chart:'M3 3v18h18 M7 15l4-5 4 3 6-8',target:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l9-9 M16 3h5v5',briefcase:'M3 7h18v14H3z M8 7V3h8v4 M3 12c6 3 12 3 18 0 M11 12h2v4h-2z',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v6l4 2',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3l1-2h4l1 2 3 2 3 1v4l-1 2 1 3v3l-3 1-3 2-1 2h-4l-1-2-3-2-3-1v-4l1-2-1-3V6l3-1 3-2Z',arrow:'M4 12h16 M14 6l6 6-6 6',left:'M20 12H4 M10 6l-6 6 6 6',save:'M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-8h10v8',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',bell:'M18 8a6 6 0 0 0-12 0v7l-2 3h16l-2-3V8 M10 21h4',chevron:'m9 5 7 7-7 7',menu:'M3 6h18 M3 12h18 M3 18h18',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',plus:'M12 4v16 M4 12h16',close:'m5 5 14 14 M19 5 5 19',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6 M12 7h.01',spark:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z',users:'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M2 21v-3a7 7 0 0 1 14 0v3 M17 3a4 4 0 0 1 0 8 M19 14a6 6 0 0 1 3 5v2',logout:'M9 3H3v18h6 M8 12h13 M16 7l5 5-5 5',edit:'m15 4 5 5 M4 15 16 3l5 5L9 20l-6 1 1-6Z',lock:'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',refresh:'M20 7a9 9 0 1 0 1 8 M20 2v6h-6'};
+const paths={'theme-auto':'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z M12 3v18 M12 7h4 M12 11h6 M12 15h5',home:'M3 11 12 3l9 8 M5 10v11h5v-6h4v6h5V10',shield:'M12 3 3 7v5c0 6 9 10 9 10s9-4 9-10V7l-9-4Z M8 12l3 3 5-6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',matrix:'M4 4h16v16H4z M4 9.3h16 M4 14.7h16 M9.3 4v16 M14.7 4v16',book:'M4 3h7a3 3 0 0 1 3 3v16a5 5 0 0 0-5-3H4V3Z M14 6a3 3 0 0 1 3-3h4v16h-2a5 5 0 0 0-5 3',risk:'m12 3 10 18H2L12 3Z M12 9v5 M12 17h.01',file:'M14 2H5v20h14V7l-5-5Z M14 2v6h5 M8 12h8 M8 16h8',check:'m5 12 4 4 10-10',clipboard:'M9 4H5v18h14V4h-4 M9 2h6v5H9z M8 12h8 M8 17h5',chart:'M3 3v18h18 M7 15l4-5 4 3 6-8',target:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l9-9 M16 3h5v5',briefcase:'M3 7h18v14H3z M8 7V3h8v4 M3 12c6 3 12 3 18 0 M11 12h2v4h-2z',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v6l4 2',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3l1-2h4l1 2 3 2 3 1v4l-1 2 1 3v3l-3 1-3 2-1 2h-4l-1-2-3-2-3-1v-4l1-2-1-3V6l3-1 3-2Z',arrow:'M4 12h16 M14 6l6 6-6 6',left:'M20 12H4 M10 6l-6 6 6 6',save:'M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-8h10v8',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',bell:'M18 8a6 6 0 0 0-12 0v7l-2 3h16l-2-3V8 M10 21h4',chevron:'m9 5 7 7-7 7',menu:'M3 6h18 M3 12h18 M3 18h18',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',plus:'M12 4v16 M4 12h16',close:'m5 5 14 14 M19 5 5 19',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6 M12 7h.01',spark:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z',users:'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M2 21v-3a7 7 0 0 1 14 0v3 M17 3a4 4 0 0 1 0 8 M19 14a6 6 0 0 1 3 5v2',logout:'M9 3H3v18h6 M8 12h13 M16 7l5 5-5 5',edit:'m15 4 5 5 M4 15 16 3l5 5L9 20l-6 1 1-6Z',lock:'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',refresh:'M20 7a9 9 0 1 0 1 8 M20 2v6h-6'};
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.file}"/></svg>`;
 const fmt=n=>n==null?'Pendente':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const date=d=>d?new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Data não informada';
@@ -248,17 +249,29 @@ function shell(content){
 }
 function matrix(){return chart('matrix')}
 function chart(type){return `<div data-grc-chart="${type}">${chartContent(type)}</div>`}
+// Filtros ativos da matriz do Projeto 1, cada um com o endereço que o remove e mantém o restante do recorte.
+function matrixActiveFilters(name,query,mode){
+  const keep={mode,probability:query.get('p'),impact:query.get('i'),risk:query.get('risk'),missing:query.get('missing')==='1'};
+  return [['level',mode==='residual'?'Criticidade residual':'Criticidade'],['process','Processo'],['owner','Responsável'],
+    ['planStatus','Status do plano'],['strategy','Estratégia de tratamento']].filter(([key])=>query.get(key)).map(([key,label])=>{
+    const next=new URLSearchParams(query);
+    next.delete(key);
+    return {label,value:query.get(key),href:matrixHref(name,next,keep)};
+  });
+}
 function matrixContent(){
   const {name,query}=route;
   const mode=matrixMode(query);
   const href=selection=>matrixHref(name,query,selection);
+  const project=name==='matriz'||name==='risks';
   const html=renderRiskMatrix({
     risks:matrixRiskRows(S,query,{select:false}),criteria:S.settings.criteria,tipAttrs:infoTipAttributes,
     mode,probability:Number(query.get('p')),impact:Number(query.get('i')),selectedRisk:query.get('risk'),
     missing:query.get('missing')==='1',riskHref:href,
     filters:Object.fromEntries(matrixFilterKeys.map(key=>[key,query.get(key)])),filterOptions:matrixFilterOptions(S),
     riskDetailHref:(risk,position)=>'#/risk/'+encodeURIComponent(risk.id)+'?'+new URLSearchParams({matrix:href({...position,risk:risk.id})}),
-    layout:name==='matriz'||name==='risks'?'project':'compact',guided:tour.active,readOnly:Boolean(S.readOnly),
+    layout:project?'project':'compact',guided:tour.active,readOnly:Boolean(S.readOnly),
+    heading:project?'<h2 class="rm-title" id="p1-matriz-titulo">Matriz 5 × 5</h2>':'',activeFilters:project?matrixActiveFilters(name,query,mode):[],
   });
   return html+(!tour.active && ['dashboard','portfolio'].includes(name) && matrixSelection(query)
     ? `<div class="matrix-selection-table spaced">${tableGrid('riscos','Riscos do recorte da matriz')}</div>` : '');
@@ -330,6 +343,15 @@ function riskSelectionHref({probability,impact,level:severity}={}){
   const path='matriz';
   return '#/'+path+(parameters.size?'?'+parameters:'');
 }
+// Leva à seção da página e põe o foco nela; uma seção recolhível (<details>) é aberta antes.
+function scrollToSection(target){
+  if(target.tagName==='DETAILS')target.open=true;
+  const focus=target.tagName==='DETAILS'?target.querySelector('summary'):target;
+  if(focus===target&&!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');
+  const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  target.scrollIntoView({block:'start',behavior:calm?'auto':'smooth'});
+  focus?.focus({preventScroll:true});
+}
 function risks(){
   const query=route.query;
   const filters=[['p','Probabilidade'],['i','Impacto'],['level',matrixMode(query)==='residual'?'Criticidade residual':'Criticidade'],['q','Busca'],['owner','Responsável'],['status','Exercício'],
@@ -337,19 +359,25 @@ function risks(){
     .filter(([key])=>query.get(key)).map(([key,label])=>`${label} ${query.get(key)}`);
   const pending=S.risks.filter(risk=>assessment(risk,S.settings.criteria).score===null).length;
   const band=about('matriz');
-  const controls=band.toggle+(tour.active?'':`<a href="#/exercise/R-07" class="btn">${icon('book')} Atividades</a>`)+
-    btn(icon('plus')+' Novo risco','edit-risk','','primary')+projectExportButtons('project1');
-  return heading('PROJETO 01 · GESTÃO DE RISCOS','Matriz de riscos corporativos','',controls)+band.panel+`
-    <section class="card project-risk-matrix-card"><div class="card-head"><h2>Matriz 5 × 5</h2><div class="row wrap">${status('Critério v'+S.settings.criteria.version,'teal')}${tourStartButton()}</div></div>
-      <div class="card-body">${matrix()}${renderRiskMethodology(S.settings.criteria,S.risks)}</div></section>
+  const total=S.risks.length;
+  // Abas internas (REDESIGN V3): Matriz, Riscos e Critério rolam até a seção desta página; as demais abrem a rota.
+  const section=(id,label,current=false)=>`<a class="btn small" href="#/matriz" data-scroll-to="${id}"${current?' aria-current="page"':''}>${label}</a>`;
+  const tabs=`<nav class="record-subnav" aria-label="Seções do Projeto 1">${section('p1-matriz','Matriz',true)}${section('p1-riscos','Riscos')}
+    <a class="btn small" href="#/plans">Planos de tratamento</a>${section('p1-criterio','Critério e aceitação')}<a class="btn small" href="#/project1">Relatório final</a></nav>${S.tourCopy?'<div class="tour-entry">'+tourStartButton()+'</div>':''}`;
+  return projectHeader(1,{eyebrow:'PROJETO 01 · GESTÃO DE RISCOS',title:'Matriz de riscos corporativos',
+    subtitle:total?`${total} ${total===1?'risco da TechSecure avaliado':'riscos da TechSecure avaliados'} por probabilidade e impacto, com tratamento planejado.`:'Dados hipotéticos da simulação.',
+    actions:btn(icon('plus')+' Novo risco','edit-risk','','primary')+projectExportButtons('project1'),
+    more:[band.toggle,tour.active?'':`<a href="#/exercise/R-07" class="btn">${icon('book')} Atividades</a>`],seal:icon('matrix'),tabs})+band.panel+riskProjectIndicators(S)+`
+    <section class="card project-risk-matrix-card" id="p1-matriz" aria-labelledby="p1-matriz-titulo">
+      <div class="card-body">${matrix()}${renderRiskMethodology(S.settings.criteria,S.risks,'p1-criterio')}</div></section>
     <div class="record-filter spaced">
       ${filters.length?`<span>${e(filters.join(' · '))}</span>`:''}
       ${filters.length?`<a href="${matrixHref(route.name,new URLSearchParams(),{mode:matrixMode(query)})}" class="btn small">Limpar filtros</a>`:''}
       ${pending&&query.get('level')!=='Não avaliado'?`<a class="btn small risk-unrated-link" href="${riskSelectionHref({level:'Não avaliado'})}">Não avaliados · ${pending}</a>`:''}
     </div>
-    <section class="card">${tableGrid('riscos','Riscos corporativos')}</section>
-    <section class="card spaced"><div class="card-head"><h2>Distribuição de criticidade</h2></div><div class="card-body">${distribution()}</div></section>
-    <div class="spaced">${renderCriticalSystems()}</div>`;
+    <section class="card" id="p1-riscos">${tableGrid('riscos','Riscos corporativos')}</section>
+    <div class="p1-bottom-grid spaced"><section class="card"><div class="card-head"><h2>Distribuição de criticidade</h2></div><div class="card-body">${distribution()}</div></section>
+    ${renderCriticalSystems(null,{fold:true})}</div>`;
 }
 function riskPage(){
   const r=S.risks.find(r=>r.id===route.id);
@@ -910,9 +938,16 @@ case 'edit-audit-plan':openAuditForm('audit-plan',id);return;
   panel.hidden=!open;
   setAboutOpen(d.project,open);
   for(const control of root.querySelectorAll('[data-action="toggle-about"][data-project="'+d.project+'"]'))control.setAttribute('aria-expanded',String(open));
+  // No Projeto 1, "Sobre este projeto" fica no menu "Mais": o menu fecha e, ao recolher, o foco volta ao botão dele.
+  const menu=b.closest('details.head-menu');
+  if(menu)menu.open=false;
   const title=panel.querySelector('h2');
   if(open){title?.setAttribute('tabindex','-1');title?.focus()}
-  else root.querySelector('.page-head [data-action="toggle-about"]')?.focus();
+  else{
+    const toggle=root.querySelector('.page-head [data-action="toggle-about"]');
+    const closed=toggle?.closest('details:not([open])');
+    (closed?closed.querySelector('summary'):toggle)?.focus();
+  }
   return;
  }
  case 'export-csv':{
@@ -974,6 +1009,12 @@ const pendingClicks=new WeakSet();
 document.addEventListener('click',async event=>{
   // O menu Exportar fecha ao clicar fora dele ou num dos seus links de download.
   for(const menu of document.querySelectorAll?.('.xlsx-menu[open]')??[])if(!menu.contains(event.target)||event.target.closest('a[href]'))menu.open=false;
+  // Abas internas do Projeto 1 (Matriz, Riscos, Critério): rolam até a seção desta página sem trocar a rota.
+  const section=event.target.closest?.('a[data-scroll-to]');
+  if(section&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+    const target=document.getElementById(section.dataset.scrollTo);
+    if(target){event.preventDefault();scrollToSection(target);return}
+  }
   const b=event.target.closest('[data-action]');
   if(!b)return;
   if(b.tagName!=='A')event.preventDefault();
@@ -1137,6 +1178,8 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('hashchange',()=>{
   const current=readRoute();
   const insideMatrix=matrixRoutes.has(current.name)&&current.name===route?.name;
+  // Quem chega à matriz vindo de outra tela vê os filtros no padrão (abertos se o endereço trouxer filtro).
+  if(!insideMatrix)rememberMatrixFilters(null);
   const scroll=window.scrollY;
   clearTimeout(saveTimer);
   closeModal();

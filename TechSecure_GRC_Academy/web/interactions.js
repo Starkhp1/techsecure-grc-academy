@@ -293,6 +293,34 @@ export function installInteractions({ getState }) {
   let tipPinned = false;
   let focusResult = false;
 
+  // Célula da matriz (REDESIGN V3): a dica fica fora da grade, à direita dela ou acima, na altura ou na coluna da
+  // célula, e nunca cobre células vizinhas. Sem espaço nesses lados, vai para a esquerda ou para baixo da grade.
+  function placeOutsideGrid(grid, cell, limit, margin) {
+    const area = grid.getBoundingClientRect();
+    const width = popup.offsetWidth, height = popup.offsetHeight;
+    const viewport = document.documentElement.clientWidth;
+    const clampY = y => Math.max(margin, Math.min(y, limit - height - margin));
+    const clampX = x => Math.max(margin, Math.min(x, viewport - width - margin));
+    const centered = clampX(cell.left + (cell.width - width) / 2);
+    const candidates = [
+      [area.right + margin, clampY(cell.top), area.right + margin + width <= viewport - margin],
+      [centered, area.top - margin - height, area.top - margin - height >= margin],
+      [area.left - margin - width, clampY(cell.top), area.left - margin - width >= margin],
+      [centered, area.bottom + margin, area.bottom + margin + height <= limit - margin],
+    ];
+    let [x, y] = candidates.find(([, , fits]) => fits) ?? [];
+    if (x === undefined) {
+      // Grade maior que a tela: a dica fica do lado com mais espaço (acima ou abaixo), com altura limitada e rolagem.
+      const room = { above: area.top - margin * 2, below: limit - area.bottom - margin * 2 };
+      const below = room.below >= room.above;
+      popup.style.maxHeight = `${Math.max(80, below ? room.below : room.above)}px`;
+      x = centered;
+      y = below ? area.bottom + margin : area.top - margin - popup.offsetHeight;
+    }
+    popup.style.left = `${Math.round(x)}px`;
+    popup.style.top = `${Math.round(Math.max(margin, y))}px`;
+  }
+
   function positionTip() {
     if (popup.hidden) return;
     if (!tipTrigger?.isConnected) { hideTip(); return; }
@@ -304,6 +332,9 @@ export function installInteractions({ getState }) {
       ? Math.min(boundary.clientHeight, panel.getBoundingClientRect().top)
       : boundary.clientHeight;
     popup.style.maxHeight = '';
+    const grid = tipTrigger.matches('[data-matrix-trigger]') && tipTrigger.closest('[data-matrix-grid]');
+    popup.classList.toggle('info-tip-matrix', Boolean(grid));
+    if (grid) { placeOutsideGrid(grid, tipTrigger.getBoundingClientRect(), limit, margin); return; }
     const blockSize = popup.offsetHeight;
     const inlineSize = popup.offsetWidth;
     const below = bottom + margin + blockSize <= limit;

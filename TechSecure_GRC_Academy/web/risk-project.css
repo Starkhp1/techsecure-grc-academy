@@ -37,3 +37,84 @@
 .risk-acceptance td:nth-child(2) { white-space: nowrap; }
 .risk-critical-systems .card-head p { max-width: 72ch; }
 :is(.risk-critical-systems, .risk-acceptance) tbody th { font: inherit; font-weight: 600; color: inherit; background: none; text-transform: none; letter-spacing: normal; text-align: left; }
+
+/* REDESIGN V3 · identidade do Projeto 1. A cor do projeto fica só no cromo: faixa, selo e sublinhado da aba ativa. */
+.project-head {
+  --tab-accent: var(--project-1);
+  padding: 12px 20px 10px; background: var(--surface); border: 1px solid var(--line); border-block-start: 4px solid var(--project-1);
+  border-radius: var(--radius-panel); box-shadow: var(--shadow);
+}
+.project-head-main { display: flex; align-items: center; gap: 14px; min-inline-size: 0; }
+.project-head .eyebrow { margin-block-end: 4px; }
+.project-head h1 { line-height: 1.2; }
+.project-head .page-head-titles p { margin-block-start: 3px; }
+.project-seal {
+  display: grid; place-items: center; align-content: center; gap: 1px; flex: none; inline-size: 44px; block-size: 44px;
+  border-radius: 10px; background: color-mix(in srgb, var(--project-1) 12%, var(--surface)); color: var(--project-1);
+}
+.project-seal-number { font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; line-height: 1; }
+.project-seal svg { inline-size: 18px; block-size: 18px; }
+.project-head-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-inline-size: 0; }
+.project-head-tabs .record-subnav { margin: 0; }
+.project-head-tabs .tour-entry { margin: 0; }
+/* As ações ficam numa linha só, ao lado do título a partir de 1024 px; abaixo dele nas telas menores. */
+@media (min-width: 701px) {
+  .project-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  .project-head-main { flex: 1 1 300px; }
+  .project-head .head-actions { flex: none; flex-wrap: nowrap; }
+  .project-head-tabs { flex: 1 0 100%; }
+}
+@media (min-width: 701px) and (max-width: 1100px) { .project-head h1 { font-size: 24px; } }
+/* Celular: selo e título na 1ª linha, ação principal e "Mais ações" na 2ª, abas na 3ª. O "Tour guiado" vai para
+   "Mais ações", como nas outras páginas. O subtítulo fica só a partir de 701 px: o mesmo total de riscos aparece no
+   primeiro indicador, logo abaixo, e assim o conteúdo começa na primeira metade da tela. */
+@media (max-width: 700px) {
+  .project-head { padding: 8px 12px; row-gap: 6px; }
+  .project-head-main { grid-column: 1 / -1; grid-row: 1; gap: 10px; }
+  .project-head h1 { font-size: 20px; }
+  .project-head .page-head-titles p { display: none; }
+  .project-head .head-actions { grid-column: 1; grid-row: 2; }
+  .project-head .head-more:not([hidden]) { grid-column: 2; grid-row: 2; }
+  .project-head-tabs { grid-column: 1 / -1; grid-row: 3; }
+  .project-head-tabs .record-subnav { max-inline-size: 100%; padding: 2px; }
+}
+
+/* Faixa de indicadores: cada valor é um link para o recorte filtrado. */
+.p1-indicators { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; padding: 0; list-style: none; }
+.p1-indicator {
+  display: grid; align-content: start; gap: 4px; min-inline-size: 0; padding: 10px 14px;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow);
+}
+.p1-indicator-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.p1-mark {
+  display: inline-grid; place-items: center; inline-size: 16px; block-size: 16px; border-radius: 4px;
+  font-size: var(--fs-xs); line-height: 1; letter-spacing: 0;
+}
+.p1-tone-critical .p1-mark { background: var(--risk-critical-solid); color: var(--risk-critical-ink); }
+.p1-tone-high .p1-mark { background: var(--risk-high-solid); color: var(--risk-high-ink); }
+.p1-indicator a { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 4px; }
+.p1-indicator a:hover { text-decoration-color: currentColor; }
+.p1-indicator-value { justify-self: start; font-size: var(--fs-lg); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.p1-indicator-text { font-size: var(--fs-md); font-weight: 650; line-height: 1.5; }
+.p1-indicator-text a { white-space: nowrap; }
+@media (max-width: 1023px) { .p1-indicators { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) {
+  .p1-indicators { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .p1-indicator { padding: 8px 10px; }
+  .p1-indicator:last-child { grid-column: 1 / -1; }
+}
+
+/* Abaixo da matriz: distribuição e sistemas críticos lado a lado; uma coluna abaixo de 1050 px. */
+.p1-bottom-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 18px; }
+.p1-bottom-grid > .card { min-inline-size: 0; }
+.risk-critical-systems > .fold-card-summary .pill { margin-inline-start: auto; }
+.risk-critical-systems > .risk-critical-intro { padding-block-end: 0; }
+.risk-critical-systems > .risk-critical-intro p { margin: 0; max-inline-size: 72ch; color: var(--muted); font-size: var(--fs-sm); }
+/* Tabela de sistemas: quebra só entre palavras; o prazo (RTO) e os IDs dos riscos ficam numa linha. */
+.risk-critical-systems tbody :is(th, td) { overflow-wrap: normal; white-space: normal; }
+.risk-critical-systems tbody td:is(:nth-child(3), :nth-child(5)) { white-space: nowrap; }
+.p1-bottom-grid .risk-critical-systems :is(th, td) { padding-inline: 12px; }
+@media (max-width: 1050px) { .p1-bottom-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Abas internas que levam a uma seção desta página: a seção não fica colada no topo da janela. */
+#p1-matriz, #p1-riscos, #p1-criterio { scroll-margin-block-start: 16px; }

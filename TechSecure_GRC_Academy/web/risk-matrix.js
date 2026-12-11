@@ -88,15 +88,34 @@ function residualInvite(risks, criteria, mode, riskHref, readOnly) {
       <span>${escape(risk.name ?? '')} · ${level.score}/25 · ${escape(level.label)}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
 
-function controls(mode, href, filters, filterOptions) {
-  return `<div class="rm-tools"><nav class="rm-modes" aria-label="Modo da matriz">${modes.map(([key, label]) =>
-    `<a data-matrix-mode="${key}" href="${escape(href({ mode: key }))}"${key === mode ? ' aria-current="location"' : ''}>${label}</a>`).join('')}</nav>
-    ${exportTools}</div>
-    <div class="rm-filters" role="group" aria-label="Filtros rápidos da matriz">${filterLabels.map(([key, label]) => {
-      const options = (filterOptions[key] ?? []).map(option => typeof option === 'string' ? { value: option, label: option } : option);
-      return `<label><span>${label}</span><select data-matrix-filter="${key}"><option value="">Todos</option>${options.map(option =>
-        `<option value="${escape(option.value)}"${filters[key] === option.value ? ' selected' : ''}>${escape(option.label ?? option.value)}</option>`).join('')}</select></label>`;
-    }).join('')}</div>`;
+// Escolha do usuário sobre os filtros (abertos ou recolhidos), mantida enquanto ele continua na matriz; null volta
+// ao padrão: abertos só quando o endereço traz um dos quatro filtros.
+let filtersOpened = null;
+export function rememberMatrixFilters(open) { filtersOpened = open == null ? null : Boolean(open); }
+
+// Projeto 1 (REDESIGN V3): no topo do cartão, o título, o modo em controle segmentado e o botão "Filtros" à
+// esquerda; a legenda das faixas à direita.
+function projectHead(mode, href, heading, legendHtml, filterToggle) {
+  return `<div class="rm-head"><div class="rm-head-start">${heading}<nav class="rm-modes" aria-label="Modo da matriz">${modes.map(([key, label]) =>
+    `<a data-matrix-mode="${key}" href="${escape(href({ mode: key }))}"${key === mode ? ' aria-current="location"' : ''}>${label}</a>`).join('')}</nav>${filterToggle}</div>
+    ${legendHtml}</div>`;
+}
+
+// Filtros recolhíveis: o botão "Filtros" mostra quantos estão ativos, cada filtro ativo vira um chip que o remove,
+// e os quatro filtros abrem logo abaixo. Abrem expandidos quando o endereço já traz um dos quatro filtros.
+function filterControls(filters, filterOptions, activeFilters) {
+  const open = filtersOpened ?? filterLabels.some(([key]) => filters[key]);
+  const count = activeFilters.length;
+  const toggle = `<button type="button" class="btn small rm-filter-toggle" data-matrix-filters-toggle aria-expanded="${open}" aria-controls="risk-matrix-filters">Filtros${count
+    ? ` <span class="rm-filter-count">${count}<span class="interaction-visually-hidden"> ${count === 1 ? 'ativo' : 'ativos'}</span></span>` : ''}</button>`;
+  const chips = count ? `<ul class="rm-filter-chips" aria-label="Filtros ativos">${activeFilters.map(({ label, value, href }) => `<li><a class="rm-filter-chip" data-matrix-chip href="${escape(href)}"
+    aria-label="${escape(`Remover filtro ${label}: ${value}`)}"><span>${escape(label)}: <strong>${escape(value)}</strong></span><span aria-hidden="true">×</span></a></li>`).join('')}</ul>` : '';
+  const panel = `<div class="rm-filters" id="risk-matrix-filters" role="group" aria-label="Filtros rápidos da matriz"${open ? '' : ' hidden'}>${filterLabels.map(([key, label]) => {
+    const options = (filterOptions[key] ?? []).map(option => typeof option === 'string' ? { value: option, label: option } : option);
+    return `<label><span>${label}</span><select data-matrix-filter="${key}"><option value="">Todos</option>${options.map(option =>
+      `<option value="${escape(option.value)}"${filters[key] === option.value ? ' selected' : ''}>${escape(option.label ?? option.value)}</option>`).join('')}</select></label>`;
+  }).join('')}</div>`;
+  return { toggle, chips, panel };
 }
 
 function zoneEdges(cell, byPosition) {
@@ -234,7 +253,7 @@ function alternative(model, href, riskHref, mode) {
 export function renderRiskMatrix(options = {}) {
   const { risks = [], criteria = DEFAULT_CRITERIA, probability, impact, filters = {}, filterOptions = {}, selectedRisk,
     missing = false, guided = false, riskHref: href = defaultHref, riskDetailHref: riskHref = defaultRiskDetailHref,
-    tipAttrs = infoTipAttributes, fullHref = '#/matriz', readOnly = false } = options;
+    tipAttrs = infoTipAttributes, fullHref = '#/matriz', readOnly = false, heading = '', activeFilters = [] } = options;
   const layout = !guided && options.layout === 'project' ? 'project' : 'compact';
   const mode = modes.some(([key]) => key === options.mode) ? options.mode : 'inherent';
   const model = buildRiskMatrix(risks, criteria, mode);
@@ -252,19 +271,23 @@ export function renderRiskMatrix(options = {}) {
   const [pLabels, iLabels] = axes();
   const invite = (mode === 'residual' && !model.positioned) || (mode === 'compare' && !model.comparisons.length)
     ? residualInvite(risks, criteria, mode, riskHref, readOnly) : '';
-  return `<div class="grc-chart grc-risk-matrix" data-risk-matrix data-matrix-layout="${layout}" data-matrix-view="${mode}"><div class="rm-main">
-    ${guided ? '' : layout === 'compact' ? compactControls(fullHref) : controls(mode, href, filters, filterOptions)}
-    <p class="rm-meta"><span>Escala educacional de 1 a 5</span><strong>${countText(model.total)} no recorte</strong></p>
+  const project = layout === 'project';
+  const legendHtml = legend(bands, model.cells);
+  const filterUi = project && filterControls(filters, filterOptions, activeFilters);
+  return `<div class="grc-chart grc-risk-matrix" data-risk-matrix data-matrix-layout="${layout}" data-matrix-view="${mode}">
+    ${project ? projectHead(mode, href, heading, legendHtml, filterUi.toggle) + filterUi.chips + filterUi.panel : ''}<div class="rm-main">
+    ${!project && heading ? `<div class="rm-head">${heading}</div>` : ''}${guided || project ? '' : compactControls(fullHref)}
+    <p class="rm-meta"><span>Escala educacional de 1 a 5${heading ? ` · Critério v${escape(criteria.version ?? 1)}` : ''}</span><strong>${countText(model.total)} no recorte</strong></p>
     ${invite || `<div class="rm-board-shell"><div class="rm-board" data-tour-target="risks-matrix"><span class="rm-p-title">Probabilidade</span>
       <div class="rm-y-axis" aria-hidden="true">${pLabels}</div><div class="rm-plot">
       <div class="grc-matrix-grid" role="group" aria-label="Matriz de probabilidade e impacto em escala de um a cinco" data-matrix-grid>
        ${model.cells.map(cell => renderCell(cell, { criteria, mode, href, riskHref, tipAttrs, selected, selectedRisk, firstFocus, byPosition })).join('')}
       </div>${comparisonVectors(model.comparisons)}</div><div class="rm-x-axis" aria-hidden="true">${iLabels}</div><span class="rm-i-title">Impacto</span></div></div>
-    ${legend(bands, model.cells)}
+    ${project ? '' : legendHtml}
     <p class="grc-chart-summary rm-summary" aria-live="polite">${countText(model.positioned)} na matriz${breakdown.length ? `: ${breakdown.join(', ')}` : ''}.</p>`}
     ${mode === 'compare' && model.comparisons.length ? '<p class="grc-chart-summary">A contagem usa posições inerentes. As setas indicam o destino residual registrado. Os anéis indicam posições iguais.</p>' : ''}
     ${model.omitted.length ? `<p class="grc-chart-summary">${mode === 'residual' ? countText(model.omitted.length) + ' sem avaliação residual.' : countText(model.omitted.length) + ' fora da matriz por falta de probabilidade ou impacto.'} <a class="link" data-matrix-missing aria-expanded="${missing}" href="${escape(outsideHref)}">${mode === 'residual' ? 'Sem avaliação residual' : 'Listar riscos fora da matriz'}</a></p>` : ''}
-    ${invite ? '' : scaleKey()}</div>
+    ${invite ? '' : scaleKey()}${project ? `<div class="rm-foot">${exportTools}</div>` : ''}</div>
     ${detailPanel(selected, missing, model.omitted, { href, mode, keyRisk: selectedRisk, riskHref, layout })}
     ${guided ? '' : alternative(model, href, riskHref, mode)}</div>`;
 }

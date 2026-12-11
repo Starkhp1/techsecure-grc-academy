@@ -254,16 +254,21 @@ test('No navegador (modo Privado): menu Exportar com CSV, faixa aberta só na pr
     assert.equal(await menu.evaluate(node => node.open), false, 'O menu fecha depois da escolha.');
 
     // "Recolher" deixa só o botão do cabeçalho; após recarregar (segunda visita) a faixa começa recolhida.
+    // No Projeto 1 (REDESIGN V3) o botão "Sobre este projeto" fica no menu "Mais", que está fechado: ao recolher,
+    // o foco volta ao botão do menu, o controle visível que reabre a faixa.
+    const moreMenu = page.locator('.page-head .head-menu');
     await band.getByRole('button', { name: 'Recolher' }).click();
     assert.equal(await band.isHidden(), true);
     assert.equal(await headerToggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.action), 'toggle-about');
+    assert.equal(await page.evaluate(() => document.activeElement?.matches('.page-head .head-menu > summary')), true);
     await page.reload();
     await page.locator('#app .page-head h1').waitFor();
     assert.equal(await band.isHidden(), true);
+    await moreMenu.locator('summary').click();
     await headerToggle.click();
     assert.equal(await band.isVisible(), true);
     assert.equal(await headerToggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await moreMenu.evaluate(node => node.open), false, 'O menu "Mais" fecha depois da escolha.');
 
     // Política: menu com PDF, DOCX e Excel; nenhum CSV.
     await page.goto(url + '/#/policy');
