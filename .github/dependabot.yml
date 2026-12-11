@@ -1,7 +1,6 @@
 # Atualizações automáticas de dependências: o Dependabot abre pull requests semanais, e o dono do
-# repositório aceita cada uma no GitHub depois do Actions verde (job "check" na própria pull request).
-# Para rodar também os testes de navegador antes de aceitar: Actions > Verificação > Run workflow,
-# escolhendo a branch da pull request.
+# repositório aceita cada uma no GitHub depois do Actions verde. Na própria pull request rodam os dois
+# jobs do fluxo Verificação: "check" e "navegador" (testes de tela).
 version: 2
 updates:
   # Ações usadas nos fluxos do GitHub (checkout, setup-node).
