@@ -65,6 +65,19 @@
   .project-head-tabs { flex: 1 0 100%; }
 }
 @media (min-width: 701px) and (max-width: 1100px) { .project-head h1 { font-size: 24px; } }
+/* A partir de 1024 px nada quebra linha: selo ao lado do sobretítulo e do título, ações na mesma altura, subtítulo
+   numa linha própria com toda a largura (menos o selo) e as abas por último. Com a barra lateral aberta em 1024 px,
+   o subtítulo não cabia ao lado das ações e quebrava em duas linhas. */
+@media (min-width: 1024px) {
+  .project-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 14px; }
+  .project-head-main, .project-head .page-head-titles { display: contents; }
+  .project-head .project-seal { grid-column: 1; grid-row: 1 / span 2; }
+  .project-head .eyebrow { grid-column: 2; grid-row: 1; }
+  .project-head h1 { grid-column: 2; grid-row: 2; }
+  .project-head .page-head-titles p { grid-column: 2 / -1; grid-row: 3; }
+  .project-head .head-actions { grid-column: 3; grid-row: 1 / span 2; margin-inline-start: 6px; }
+  .project-head-tabs { grid-column: 1 / -1; grid-row: 4; margin-block-start: 10px; }
+}
 /* Celular: selo e título na 1ª linha, ação principal e "Mais ações" na 2ª, abas na 3ª. O "Tour guiado" vai para
    "Mais ações", como nas outras páginas. O subtítulo fica só a partir de 701 px: o mesmo total de riscos aparece no
    primeiro indicador, logo abaixo, e assim o conteúdo começa na primeira metade da tela. */

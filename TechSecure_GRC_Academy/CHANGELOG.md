@@ -2,6 +2,26 @@
 
 A versão da aplicação tem uma única fonte: o campo `version` do `package.json`. Ela aparece no rodapé, nas exportações e nos nomes dos arquivos para download.
 
+## 2.2.0 · 2026-12-11
+
+Redesenho visual. Muda só a apresentação (CSS, marcação e textos da interface): cálculos, rotas, endpoints, esquema do banco e registros históricos continuam iguais, e nenhuma informação saiu da tela.
+
+### Visual
+- **Base unificada (V1):** tokens de cor, espaço, raio e sombra num único lugar, com o tema escuro correspondente. Escala tipográfica de 11 a 32 px, sem nenhum texto abaixo de 11 px. Algarismos tabulares nos números. Barra lateral com selos P1 a P4 e barra no item ativo. Botões com no mínimo 36 px (40 px no celular). Abas num controle segmentado.
+- **Dashboard (V2):** postura de risco com os números na mesma linha de base. "O que fazer agora" mostra até 3 pendências, e as demais ficam em "Ver todas as pendências". As abas ficam fixas no topo ao rolar e cada aba traz mini-indicadores. Grade de 3 colunas (2 até 1180 px e 1 até 900 px).
+- **Antes e depois do tratamento (V2):** cartão na aba Riscos do Dashboard com o inerente e o residual planejado por nível, em barras com links para a matriz filtrada. Traz a ressalva de que o residual depende dos planos ainda pendentes e uma tabela com os dados. O cartão só aparece quando há avaliação residual registrada.
+- **Identidade do Projeto 1 (V3):** cabeçalho com faixa e selo na cor do projeto, ações principais e menu "Mais". A partir de 1024 px, nada no cabeçalho quebra linha. As abas Matriz, Riscos, Planos de tratamento, Critério e aceitação e Relatório final têm o sublinhado na cor do projeto. Abaixo do cabeçalho, 5 indicadores com link para o recorte filtrado.
+- **Matriz (V3):** Inerente, Residual e Comparar no controle segmentado, com a legenda ao lado. Os filtros ficam numa barra recolhível com contador e chips removíveis, que abre sozinha quando o endereço traz filtro. A partir de 1180 px, o painel da célula selecionada fica fixo à direita. A dica da célula tem no máximo 260 px e fica fora da grade, sem cobrir células.
+- **Abaixo da matriz (V3):** a distribuição de criticidade e os sistemas críticos ficam lado a lado. Os sistemas críticos estão num cartão recolhível, aberto, com o selo "Dado hipotético da simulação".
+- **Celular:** o cabeçalho do Projeto 1 ocupa três linhas: título, ação principal com "Mais ações" e abas. O conteúdo começa na primeira metade da tela.
+
+### Corrigido
+- **Matriz com movimento reduzido:** a dica da célula ficava por um quadro sobre a célula e recebia o clique. A dica não tem mais transição.
+- **Filtro de criticidade no modo residual:** passa a comparar com o nível residual, que é a cor da célula residual. Antes, o link "Residual planejado · Moderado" abria uma lista vazia.
+
+### Testes
+- Novos testes: o cartão "Antes e depois do tratamento" (inerente 1/9/0/0, residual planejado 0/2/8/0 e ressalva) e a ausência dele sem residual; selo, abas e 5 indicadores do Projeto 1 com os recortes certos; barra de filtros aberta com `?process=`; nenhum texto abaixo de 11 px no Dashboard e na matriz; dica da matriz sem cobrir células, com o mesmo critério geométrico dos testes do tour.
+
 ## 2.1.0 · 2026-12-10
 
 Modernização da interface, do desempenho e da engenharia. Os cálculos, os dados de referência e o banco local não mudaram.

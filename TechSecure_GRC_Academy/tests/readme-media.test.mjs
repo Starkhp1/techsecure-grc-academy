@@ -57,9 +57,9 @@ test('README: bloco do site público vem do siteUrl e não muda o resto do texto
   }
 });
 
-test('Versão 2.1.0 com fonte única: package.json, app e CHANGELOG', () => {
+test('Versão 2.2.0 com fonte única: package.json, app e CHANGELOG', () => {
   const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(manifest.version, '2.1.0');
+  assert.equal(manifest.version, '2.2.0');
   assert.equal(appVersion, manifest.version);
   const changelog = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
   assert.equal(/^## (\d+\.\d+\.\d+)/m.exec(changelog)?.[1], manifest.version);
