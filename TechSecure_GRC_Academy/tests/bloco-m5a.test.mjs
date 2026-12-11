@@ -27,7 +27,8 @@ const exportOnly = ['export-pdf.js', 'export-docx.js', 'export-report.js', 'expo
 async function built(t) {
   const outDir = mkdtempSync(path.join(tmpdir(), 'techsecure-m5a-'));
   t.after(() => rmSync(outDir, { recursive: true, force: true, maxRetries: 3 }));
-  const site = await buildPublic({ outDir, config: { basePath }, ogImage: 'fallback' });
+  // siteUrl vazio, explícito: o site.config.json versionado traz o endereço publicado, cujo caminho não é /portfolio-grc/.
+  const site = await buildPublic({ outDir, config: { basePath, siteUrl: '' }, ogImage: 'fallback' });
   return { ...site, text: file => readFileSync(path.join(outDir, ...file.split('/')), 'utf8') };
 }
 

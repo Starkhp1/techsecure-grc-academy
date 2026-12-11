@@ -26,7 +26,8 @@ async function built(t, config = {}) {
 const attributeValues = (html, attribute) => [...html.matchAll(new RegExp(`\\s${attribute}="([^"]*)"`,'g'))].map(match=>match[1]);
 
 test('Build público gera site estático com caminhos relativos, assets versionados e arquivos de hospedagem', async t=>{
-  const site = await built(t);
+  // Cenário sem siteUrl e na raiz, explícito: o site.config.json versionado traz o endereço publicado.
+  const site = await built(t,{basePath:'/',siteUrl:''});
   for (const file of ['index.html','404.html','og-image.png','.nojekyll','_headers','vercel.json','manifest.webmanifest','sw.js',
     ...Object.values(site.assets)]) assert.ok(existsSync(path.join(site.outDir,...file.split('/'))),file);
   assert.match(site.hash,/^[0-9a-f]{12}$/);

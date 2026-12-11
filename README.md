@@ -5,7 +5,7 @@ Portfólio de governança, riscos e conformidade (GRC). Numa empresa fictícia d
 > **Projeto educacional simulado.** Todos os dados são hipotéticos. O conteúdo não representa auditoria real, certificação nem experiência profissional.
 
 <!-- site-publico:inicio -->
-**Site público:** o endereço será informado aqui depois da publicação. Enquanto isso, rode o projeto no computador (instruções abaixo) e abra o Modo Demonstração.
+**Site público:** [https://starkhp1.github.io/techsecure-grc-academy/](https://starkhp1.github.io/techsecure-grc-academy/)
 <!-- site-publico:fim -->
 
 ![Tour rápido pelos quatro projetos](TechSecure_GRC_Academy/docs/img/tour-rapido.gif)

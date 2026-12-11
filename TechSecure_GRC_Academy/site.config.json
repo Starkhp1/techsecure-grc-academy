@@ -3,8 +3,8 @@
   "tagline": "Analista de GRC em formação. Do risco à ação corretiva: ISO/IEC 27001, NIST CSF 2.0 e auditoria baseada em evidências, aplicados a uma empresa fictícia.",
   "siteTitle": "Meu Portfólio GRC · TechSecure",
   "description": "Portfólio educacional de GRC com quatro projetos simulados na empresa fictícia TechSecure: matriz de riscos, política de segurança da informação, auditoria interna ISO/IEC 27001 e avaliação NIST CSF 2.0.",
-  "siteUrl": "",
-  "basePath": "/",
+  "siteUrl": "https://starkhp1.github.io/techsecure-grc-academy/",
+  "basePath": "/techsecure-grc-academy/",
   "githubUrl": "https://github.com/Starkhp1",
   "linkedinUrl": "",
   "resumeFile": ""

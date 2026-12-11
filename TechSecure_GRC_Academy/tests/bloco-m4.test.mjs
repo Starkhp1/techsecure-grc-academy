@@ -20,7 +20,8 @@ const basePath = '/portfolio-grc/';
 async function built(t, config = {}) {
   const outDir = mkdtempSync(path.join(tmpdir(), 'techsecure-m4-'));
   t.after(() => rmSync(outDir, { recursive: true, force: true, maxRetries: 3 }));
-  const site = await buildPublic({ outDir, config: { basePath, ...config }, ogImage: 'fallback' });
+  // siteUrl vazio, explícito: o site.config.json versionado traz o endereço publicado, cujo caminho não é /portfolio-grc/.
+  const site = await buildPublic({ outDir, config: { basePath, siteUrl: '', ...config }, ogImage: 'fallback' });
   const read = file => readFileSync(path.join(outDir, ...file.split('/')));
   return { ...site, read, text: file => read(file).toString('utf8') };
 }

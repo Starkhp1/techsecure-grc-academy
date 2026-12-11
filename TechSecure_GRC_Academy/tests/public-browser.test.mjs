@@ -29,7 +29,8 @@ test('Chromium navega no site público servido em subpasta, sem API nem erros, c
   const {chromium} = await import(pathToFileURL(playwrightPath));
   const outDir = mkdtempSync(path.join(tmpdir(),'techsecure-public-browser-'));
   t.after(()=>rmSync(outDir,{recursive:true,force:true,maxRetries:3}));
-  const site = await buildPublic({outDir,config:{basePath},ogImage:'fallback'});
+  // siteUrl vazio, explícito: o site.config.json versionado traz o endereço publicado, cujo caminho não é /portfolio-grc/.
+  const site = await buildPublic({outDir,config:{basePath,siteUrl:''},ogImage:'fallback'});
   // Como o app: estado + conteúdo do tour (arquivo próprio, lido ao abrir o tour).
   const readAsset = name => JSON.parse(readFileSync(path.join(outDir,...site.assets[name].split('/')),'utf8'));
   const state = { ...readAsset('state.json'), ...readAsset('tour-content.json') };

@@ -149,7 +149,8 @@ test('No navegador: todas as telas dos dois modos, em 1440 e 390 px e nos temas 
   const user = createUser(app.store, { name: 'Conta de teste', username: 'qa-3d', password: 'senha-local-teste-3d' }, true);
   const { token } = createSession(app.store, user.id);
   const privateUrl = await app.start();
-  await buildPublic({ outDir: site, config: { basePath: '/portfolio-grc/' }, ogImage: 'fallback' });
+  // siteUrl vazio, explícito: o site.config.json versionado traz o endereço publicado, cujo caminho não é /portfolio-grc/.
+  await buildPublic({ outDir: site, config: { basePath: '/portfolio-grc/', siteUrl: '' }, ogImage: 'fallback' });
   const publicUrl = await preview.start();
   const shared = ['dashboard', 'matriz', 'matriz?mode=residual', 'matriz?mode=compare', 'risk/R-02', 'plans', 'policy', 'policy/PSI-06',
     'audit', 'audit?view=plano', 'audit?view=constatacoes', 'audit?view=acoes', 'audit/AUD-04', 'audit/NC-01', 'nist', 'nist?view=plano',
